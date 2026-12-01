@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import type { Spec } from "../src/types";
 
 const gapHeaders = [
@@ -37,6 +38,30 @@ async function openGapComparison(page: Page) {
   return table;
 }
 
+async function downloadGapComparison(page: Page) {
+  const pending = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "밴드갭 비교 CSV", exact: true })
+    .click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("crystal-gap-comparison.csv");
+  const text = await readFile((await download.path())!, "utf8");
+  const [header, ...lines] =
+    text.replace(/^\uFEFF/, "").match(/(?:"(?:[^"]|"")*"|[^"\r\n])+/g) ?? [];
+  const fieldsIn = (line: string) =>
+    Array.from(
+      line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^",]*))(?=,|$)/g),
+      ([, quoted, plain]) => quoted?.replaceAll('""', '"') ?? plain,
+    );
+  const columns = fieldsIn(header);
+  const rows = lines.map((line) => {
+    const fields = fieldsIn(line);
+    expect(fields).toHaveLength(columns.length);
+    return Object.fromEntries(columns.map((column, i) => [column, fields[i]]));
+  });
+  return { text, rows };
+}
+
 function namedRow(table: Locator, name: string) {
   return table.getByRole("row").filter({ hasText: name });
 }
@@ -67,7 +92,7 @@ test("crystal gap comparison displays both measured gaps and differences from tw
   await expect(page.getByLabel("계산 작업")).toHaveValue("bands");
   const prefix = `다이아몬드 밴드갭 ${Date.now()}`;
   const gammaName = `${prefix} Γ`;
-  const denseName = `${prefix} 2³`;
+  const denseName = `${prefix} 2³, "비교"`;
   await page.getByLabel("계산 이름").fill(gammaName);
   await page.getByRole("button", { name: "계산 시작" }).click();
   const gamma = await completedBands(page);
@@ -119,6 +144,26 @@ test("crystal gap comparison displays both measured gaps and differences from tw
     (-expectedDelta[0]).toFixed(6),
     (-expectedDelta[1]).toFixed(6),
   ]);
+  const { text, rows } = await downloadGapComparison(page);
+  expect(text).toContain(`"${prefix} 2³, ""비교"""`);
+  expect(rows.find((row) => row.job_id === gamma.id)).toMatchObject({
+    job_name: gammaName,
+    scf_gap_ev: String(gamma.result.sampled_scf_gap_ev),
+    combined_gap_ev: String(gamma.result.bands.gap_ev),
+    scf_gap_delta_ev: String(-expectedDelta[0]),
+    combined_gap_delta_ev: String(-expectedDelta[1]),
+    reference_job_id: dense.id,
+    reference_job_name: denseName,
+    reference_scf_gap_ev: String(dense.result.sampled_scf_gap_ev),
+    reference_combined_gap_ev: String(dense.result.bands.gap_ev),
+  });
+  expect(rows.find((row) => row.job_id === dense.id)).toMatchObject({
+    job_name: denseName,
+    scf_gap_delta_ev: "0",
+    combined_gap_delta_ev: "0",
+    elapsed_seconds: String(dense.result.elapsed_seconds),
+    peak_rss_mib: String(dense.result.peak_memory_mb),
+  });
   expect(errors).toEqual([]);
 });
 
@@ -169,7 +214,7 @@ test("crystal gap comparison fixtures distinguish compatible, mismatched and leg
       },
     },
   });
-  const reference = fixture(1, "기준 밴드 fixture");
+  const reference = fixture(1, '=기준, "밴드 fixture"\n참고');
   const compatible = fixture(2, "일치하는 경로 fixture");
   const mismatch = fixture(3, "다른 경로 fixture");
   const legacy = fixture(4, "이전 경로 기록 fixture");
@@ -248,10 +293,37 @@ test("crystal gap comparison fixtures distinguish compatible, mismatched and leg
   await expect(namedRow(table, failed.spec.name)).toContainText(
     "최종 SCF 수렴 기록 없음",
   );
+  const unfiltered = await downloadGapComparison(page);
+  expect(unfiltered.rows.map((row) => row.job_id)).toEqual(
+    fixtures.map((job) => job.id),
+  );
+  expect(unfiltered.rows[0]).toMatchObject({
+    job_name: `'${reference.spec.name}`,
+    reference_job_name: `'${reference.spec.name}`,
+  });
+  for (const { job, reason } of exclusions) {
+    expect(unfiltered.rows.find((row) => row.job_id === job.id)).toMatchObject({
+      scf_gap_ev: "7.5",
+      combined_gap_ev: "6.4",
+      scf_gap_delta_ev: "",
+      combined_gap_delta_ev: "",
+      comparison_diagnosis: reason,
+    });
+  }
+  expect(unfiltered.rows.find((row) => row.job_id === failed.id)).toMatchObject(
+    {
+      scf_gap_ev: "",
+      combined_gap_ev: "",
+      scf_gap_delta_ev: "",
+      combined_gap_delta_ev: "",
+    },
+  );
   await page.getByLabel("비교 가능한 계산만 보기").check();
   await expect(namedRow(table, compatible.spec.name)).toBeVisible();
   for (const { job } of exclusions) {
     await expect(namedRow(table, job.spec.name)).toHaveCount(0);
   }
   await expect(namedRow(table, failed.spec.name)).toHaveCount(0);
+  const filtered = await downloadGapComparison(page);
+  expect(filtered.rows).toEqual(unfiltered.rows.slice(0, 2));
 });

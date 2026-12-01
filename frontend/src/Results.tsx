@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { Data } from "plotly.js";
 import Chart from "./Chart";
+import { downloadCrystalGapCsv } from "./crystalGapCsv";
 import type { Catalog, Job, JobEvent, Result } from "./types";
 import { taskLabels } from "./types";
 import {
@@ -550,20 +551,40 @@ export function Compare({
         ? current
         : referenceChoices[0]));
   const compare = gapMode ? crystalGapComparisonProblem : comparisonProblem;
+  const referenceGaps = gapMode && reference ? crystalGaps(reference) : null;
+  const gapChange = (value: number | null, base: number | null | undefined) =>
+    value === null || base == null ? null : value - base;
   const rows = candidates
-    .map((job) => ({
-      job,
-      problem: reference
+    .map((job) => {
+      const problem = reference
         ? compare(reference, job)
         : ((gapMode ? crystalGapRecordProblem(job) : null) ??
-          "수렴한 기준 계산 없음"),
-    }))
+          "수렴한 기준 계산 없음");
+      const diagnosis =
+        problem ??
+        (job.id === reference?.id
+          ? "기준"
+          : gapMode
+            ? "비교 조건 일치"
+            : "구조·전자 모델·버전 일치");
+      const gaps = gapMode ? crystalGaps(job) : null;
+      const base = problem ? null : referenceGaps;
+      return {
+        job,
+        problem,
+        diagnosis,
+        gaps: gaps && {
+          ...gaps,
+          scfDelta: gapChange(gaps.scf, base?.scf),
+          combinedDelta: gapChange(gaps.combined, base?.combined),
+        },
+      };
+    })
     .filter(
       (row) =>
         !(gapMode ? gapCompatibleOnly : compatibleOnly) || row.problem === null,
     );
   const perAtom = reference?.spec.domain === "crystal";
-  const referenceGaps = gapMode && reference ? crystalGaps(reference) : null;
   const shownEnergy = (job: Job) =>
     typeof job.result?.energy_hartree === "number"
       ? job.result.energy_hartree / (perAtom ? job.spec.atoms.length : 1)
@@ -572,8 +593,6 @@ export function Compare({
     typeof value === "number" && Number.isFinite(value)
       ? value.toFixed(digits)
       : "—";
-  const gapChange = (value: number | null, base: number | null | undefined) =>
-    value === null || base == null ? "—" : fixed(value - base, 6);
   return (
     <div className="advanced-results">
       <div className="panel-heading">
@@ -641,6 +660,16 @@ export function Compare({
               />
               비교 가능한 계산만 보기
             </label>
+            {gapMode && (
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={rows.length === 0}
+                onClick={() => downloadCrystalGapCsv(rows, reference)}
+              >
+                밴드갭 비교 CSV
+              </button>
+            )}
           </div>
           <div className="table-wrap">
             <table
@@ -680,8 +709,7 @@ export function Compare({
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ job, problem }) => {
-                  const gaps = gapMode ? crystalGaps(job) : null;
+                {rows.map(({ job, problem, diagnosis, gaps }) => {
                   return (
                     <tr
                       key={job.id}
@@ -727,20 +755,13 @@ export function Compare({
                         <>
                           <td className="number-cell">{fixed(gaps.scf, 6)}</td>
                           <td className="number-cell">
-                            {problem
-                              ? "—"
-                              : gapChange(gaps.scf, referenceGaps?.scf)}
+                            {fixed(gaps.scfDelta, 6)}
                           </td>
                           <td className="number-cell">
                             {fixed(gaps.combined, 6)}
                           </td>
                           <td className="number-cell">
-                            {problem
-                              ? "—"
-                              : gapChange(
-                                  gaps.combined,
-                                  referenceGaps?.combined,
-                                )}
+                            {fixed(gaps.combinedDelta, 6)}
                           </td>
                           <td className="number-cell">
                             {fixed(job.result?.elapsed_seconds, 1)}
@@ -764,14 +785,7 @@ export function Compare({
                           </td>
                         </>
                       )}
-                      <td>
-                        {problem ??
-                          (job.id === reference?.id
-                            ? "기준"
-                            : gapMode
-                              ? "비교 조건 일치"
-                              : "구조·전자 모델·버전 일치")}
-                      </td>
+                      <td>{diagnosis}</td>
                     </tr>
                   );
                 })}
