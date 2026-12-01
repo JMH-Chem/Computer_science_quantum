@@ -144,6 +144,23 @@ test("vibrations: optimized water becomes a new input, actual Hessian IR and mod
   expect(errors).toEqual([]);
 });
 
+test("materials settings: expert k mesh stays selected in learning view", async ({
+  page,
+}) => {
+  await openWorkbench(page);
+  await page.getByRole("button", { name: "재료", exact: true }).click();
+  await page.getByLabel("예제 선택").selectOption("diamond");
+  const kmesh = page.getByLabel("k점 격자");
+  await expect(kmesh.locator('option[value="4,4,4"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "전문가", exact: true }).click();
+  await kmesh.selectOption("4,4,4");
+  await expect(
+    page.getByText("촘촘한 격자는 계산 시간과 메모리 사용량을 늘립니다."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "학습", exact: true }).click();
+  await expect(kmesh).toHaveValue("4,4,4");
+});
+
 test("materials: actual diamond DOS has correct states, band-edge labels and CSV", async ({
   page,
 }) => {

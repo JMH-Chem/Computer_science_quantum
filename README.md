@@ -8,7 +8,7 @@
 
 [현재 완성 범위와 다음 순서](docs/release-readiness.md) · [Psi4와 실제 8개 독립 비교](docs/independent-validation.md)
 
-[v0.3.1 논문값 비교·수치 수정](docs/literature-validation.md) · [일반 사용자 이해도 검토](docs/layperson-review.md) · [최신 검사: Python 374개·브라우저 19개](docs/validation.md)
+[v0.3.1 논문값 비교·수치 수정](docs/literature-validation.md) · [일반 사용자 이해도 검토](docs/layperson-review.md) · [최신 검사: Python 374개·브라우저 20개](docs/validation.md)
 
 [이전 v0.3 전체 테스트: Python 315개·브라우저 18개·독립 비교 8개](docs/acceptance-2026-11-14.md)
 
@@ -103,6 +103,8 @@ v0.3에서는 위 기저 실험 외에 물의 적분 격자·함수형·HF/MP2/C
 진동·열화학은 먼저 HF 또는 지원 DFT로 구조를 최적화한 뒤 **최종 구조로 새 계산**을 눌러 조화 진동 작업을 선택하는 흐름이 유용합니다. IR을 요청하면 실제 변위 구조의 SCF 쌍극자를 계산하므로 시간이 더 걸립니다. 정상 모드의 이동은 임의 진폭의 모식도이며, 허수 모드는 음수 진동수로 표시합니다. 정지점이 아니거나 0 이하의 진동 모드가 있으면 RRHO 열화학 값은 제공하지 않습니다.
 
 결정의 DOS는 균일 SCF k점 격자의 값이며, 밴드 경로에서 나온 점을 균일 가중치로 섞지 않습니다. 상태 수·전자 수 적분과 Gaussian 표시 폭을 함께 확인할 수 있습니다. 밴드의 에너지 기준과 DOS의 에너지 기준은 표시된 VBM 정의를 따릅니다.
+
+전문가 보기에서는 4×4×4 k점 격자도 선택할 수 있습니다. 격자를 촘촘하게 하면 계산 시간과 메모리 사용량이 늘어납니다. [다이아몬드 k점 세분 측정값](docs/diamond-kmesh-refinement.json)
 
 계산의 **보고서**는 외부 서비스 없이 인쇄할 수 있는 HTML입니다. **재현 ZIP**에는 입력·결과·이벤트·기저·산출물과 SHA-256 목록이 들어갑니다. 실행 중인 작업의 파일 묶음은 종료 후 제공합니다.
 

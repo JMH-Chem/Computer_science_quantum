@@ -2,6 +2,15 @@
 
 이 파일은 실행한 검증과 앞으로 실행할 항목을 구분한다. 테스트 코드가 존재하거나 설치 명령이 성공했다는 사실만으로 수치 계산과 화면 동작을 검증했다고 표시하지 않는다.
 
+## 2026-12-02 v0.3.1 후속 검증
+
+- Linux에서 전체 Python 검사 374개가 한 번의 실행에서 167.50초에 통과했다. Starlette의 `httpx` 사용 중단 예정 경고가 1개 있었다. Ruff, TypeScript·Vite, 변경 파일의 Prettier 검사도 통과했다.
+- 독립 Psi4 1.11 비교 분자 8개와 두 엔진의 PBE 격자 세분 검사를 현재 Python 소스에서 다시 통과했다. 전체 에너지 차이의 최댓값은 2.75×10⁻⁸ Eh였다. [비교 기록](independent-validation.md#v031-재검증)
+- 전문가 화면에 4³ k점 격자를 추가한 뒤 전체 Chromium 검사 20개가 2.6분에 통과했다. 격자 선택 유지, 새 H₂ 계산, 물 최적화→IR, 다이아몬드 DOS, 포름알데히드 TDA→NTO, 내보내기·재접속·취소를 확인했다. 별도 실제 Chromium 검사에서는 포름알데히드를 TDDFT로 바꿔 여기 상태 4개와 두 번째 상태의 NTO CUBE 두 개를 확인했다.
+- 별도로 다이아몬드 기본 예제(GTH-SZV, FFT 15³)에서 전문가 화면의 4³을 선택해 실제 작업을 제출했다. 저장된 입력과 결과가 모두 4³이고 결과에 64개 SCF k점이 있었으며, 새로고침 후 격자 선택과 완료 상태가 복원됐다.
+- 새 화면을 포함한 wheel을 빌드하고 새 Linux 가상환경에 잠금 의존성 42개와 함께 설치했다. H₂의 에너지는 −1.116759307507584 Eh였고, 설치된 JavaScript는 빌드와 일치했다. 로컬 wheel SHA-256은 `a98dd8025dc5e4f285d656c24fa7818b2cf5eb38193dad2de0534de72b7883df`다.
+- 다이아몬드는 구조·기저·FFT를 고정해 4³·5³·6³ 모두 계산을 완료했다. 인접 격자의 표본 간접 KS 갭 변화는 0.01176 eV와 0.00294 eV였고, 두 값 모두 세분 진단 기준 0.025 eV 이내였다. [측정값과 출처](diamond-kmesh-refinement.json)
+
 ## v0.3.1 문헌 비교 후 재검증
 
 2026-11-14(한국 시간), 문헌 비교에서 발견한 응답·주기계 오류를 수정하고 Linux에서
@@ -245,10 +254,10 @@ PySCF의 응답 풀이기는 보정 벡터의 제곱 노름을 `lindep`와 비�
 
 아래 항목은 실제 Windows 장비에서 수행하기 전까지 미검증 상태다.
 
-1. WSL2 Ubuntu의 Linux 파일시스템에서 새 체크아웃과 잠금 설치.
-2. Windows 브라우저에서 로컬 서버 접속과 SSE 재접속.
-3. H₂O와 다이아몬드 예제, CUBE 생성, 결과 다운로드.
-4. 창·서버·WSL 종료 후 작업 상태와 데이터 보존 확인.
-5. 실제 WSL 메모리 배정과 스레드 수에서 메모리·반응성 확인.
+1. Windows PowerShell의 `wsl --version`, `wsl -l -v`와 Windows 버전, 물리 메모리, 브라우저 버전을 기록한다. WSL Ubuntu에서 `cat /etc/os-release`, `free -h`로 배포판과 할당 메모리를 확인한다.
+2. WSL 홈 아래의 새 체크아웃에서 커밋 SHA를 기록한다. `uv sync --frozen`, `npm --prefix frontend ci`, `npm --prefix frontend run build`를 실행하고 `uv run --frozen quantum-lab doctor --json` 결과를 보관한다. 설치 패키지를 시험할 때는 별도 가상환경에서 [잠금 파일과 wheel 설치 절차](../README.md#화면을-포함한-설치-패키지)를 따른다.
+3. `mkdir -p .cache`를 실행한 뒤 `data_dir=$(mktemp -d "$PWD/.cache/wsl2-XXXXXX")`로 새 데이터 폴더를 만든다. 재시작 때 다시 쓸 수 있도록 절대 경로를 기록하고 `uv run --frozen quantum-lab serve --data-dir "$data_dir"`로 서버를 실행한다. Windows의 Edge나 Chrome에서 `http://localhost:8000`에 접속해 H₂O·다이아몬드 예제를 실행하고 CUBE 및 결과 파일을 다운로드한다. 완료 상태와 에너지·밴드·DOS를 보관한다.
+4. 실행 중 탭을 닫았다가 같은 작업을 열어 완료 상태와 이벤트 복구를 확인한다. 새 작업을 만들어 대기 중·실행 중 취소를 각각 확인한다. 테스트 서버 또는 테스트 WSL 배포판을 종료한 뒤 같은 데이터 경로로 재시작해 완료 작업의 결과 파일과 계산 도중 중단한 작업의 `interrupted` 상태를 확인한다.
+5. 각 계산의 입력, 설정한 메모리·스레드 수, `result.json`의 `elapsed_seconds`·`peak_memory_mb`와 브라우저 조작 중 멈춤 여부를 기록한다. 실패한 단계에는 작업 상태와 관련 로그를 첨부한다.
 
 Linux 검증 결과를 WSL2 검증 결과로 대신 기재하지 않는다.

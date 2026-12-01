@@ -1,0 +1,435 @@
+{
+  "created_utc": "2026-12-01T16:14:40.026052+00:00",
+  "checkout_commit": "9166aff3e8f33edb4eef4e0a6c57f196dae281a9",
+  "status": "passed",
+  "scope": "Independent-engine verification for these small, closed-shell molecular cases only; not experimental accuracy or all-method certification.",
+  "execution": {
+    "platform": {
+      "operating_system": "Linux",
+      "architecture": "x86_64"
+    },
+    "threads_per_worker": 1,
+    "memory_budget_mb_per_worker": 1500,
+    "app_environment": {
+      "quantum_lab_version": "0.3.1",
+      "python_version": "3.12.14",
+      "python_implementation": "cpython",
+      "operating_system": "Linux",
+      "architecture": "x86_64",
+      "packages": {
+        "pyscf": "2.15.0",
+        "numpy": "2.5.4",
+        "scipy": "1.18.1",
+        "ase": "3.29.0",
+        "geometric": "1.1.1",
+        "basis-set-exchange": "0.12"
+      },
+      "source_sha256": {
+        "__init__.py": "85de15a2468baf42a233decba25bb15b0f6b2a3d5d3ca213c8419e074343bf7a",
+        "api.py": "2a823dd9dc70a24b5ef901c6168d470008ea4145a4098682f8bde8722285d727",
+        "catalog.py": "e9d499dea803773573911b938c846856cc43300a355ea3e2015ff24874d88322",
+        "cli.py": "94844861226afe22ea22063625f1e2b19716096044ab591f2de0baf69aaa9b87",
+        "engines/__init__.py": "ac47cbf9400f17a64345f0ad5f2eb3f04699a9eb4d9a53391fc1266137b7e9b3",
+        "engines/correlated.py": "936a4880cb36818bd82b29a4bba8795292187b3eb08cb4da1ffb4b82a41a8b15",
+        "engines/educational.py": "3bae60f9052b545926dfafcf48c7f57043a7aa548357cd0b4314ff2e2eca1552",
+        "engines/molecular.py": "2d622363a9d2d81c42005b36451bfbdc62b751037542f34339d40ff9892e5642",
+        "engines/periodic.py": "fda0ef6fa6af053aa983ba4cfc22d1e6b300521c00c05e8c652523441042b60e",
+        "engines/periodic_analysis.py": "9c332d5dcb2602829c76c0162d50bce983d05c6742fe5c35c51c6670297b5572",
+        "engines/properties.py": "2a1e5b87134ff3e4ea44e2341988e98629d8ab3c799896ee6297685251058729",
+        "engines/response.py": "3845cc585f40e1ae1960f2fe2aad610ebdeb40d41b987c65958d62e9cef0fe88",
+        "engines/symmetry.py": "0fdde775d222fd5aea4bb6f28855fc196d7f62e32c67f53b670b9868ae8c5c1f",
+        "examples.py": "f96c49431fb2b7c0fd5b725779360142cd27c093926488e64803fe1e9765e696",
+        "experiment_science.py": "6dfbaa663fc190ea4a10dd9e4a99ed780712e33e2f5d117e7d3c53bfcab6a24a",
+        "experiments.py": "fc3d0e9cb1cbb1510f21f45d337cdd55210ed52e662b1b0e1deeb46a79a913f4",
+        "jobs.py": "5f7f9c7ec74607e6c1de6c343301bcf3359a5682d40f53bb9d1b0b690f4e96d2",
+        "models.py": "0cddc9eb666634315f9e169aa0750137cbd708325baa6c9a1569909008caf31c",
+        "provenance.py": "1384da95c58f57b887938a0492eef39d25e1694a6e49dc7c2ecd78b762289383",
+        "reports.py": "65951ca1a5537d5dad22424ff3dd8db6429d927033bd62d957bf55f8c67a8dc8",
+        "storage.py": "dffd3f0754fdaf3cf420149dc5f7b13c0211dfd136a0a5a0a78b6e320f994da0",
+        "structures.py": "4c1373a63e22a80221d198f85ff58b40abdced02ef6643fc05e88191e6b92bc2",
+        "worker.py": "274879a0444c5ca33e28b83e97d4437df27a8efc916892c5f4aed98fb1e41dce"
+      },
+      "source_hash_scope": "Quantum Lab Python source files read at worker startup; dependencies recorded by version"
+    },
+    "psi4": {
+      "version": "1.11",
+      "python": "3.12.16"
+    },
+    "psi4_package_receipts_matching_manifest": 101,
+    "psi4_environment_files_sha256": {
+      "validation/psi4-linux-64.lock": "9f3ffa0d49d4664b7555468e908343e28ffe6adf22018e8fd768d0002cb54e3a",
+      "validation/psi4-package-manifest.json": "7a98969f03e0268b6c675e014fb0cce7372d9a107049a3c12d1c68fbe6388b92"
+    },
+    "runner_provenance": {
+      "start_sha256": "92a0690e8faafa81afa529736e02704fe78c43e9617044c85aa6e7e2ec2629ba",
+      "finish_sha256": "92a0690e8faafa81afa529736e02704fe78c43e9617044c85aa6e7e2ec2629ba",
+      "unchanged": true
+    }
+  },
+  "provenance": {
+    "same_inputs_as_baseline": true,
+    "baseline_report": {
+      "path": "docs/cross-engine-results.json",
+      "sha256": "8532a49f70a61fb08eb1379ae78591b03f9d8e5b0be1cb61ce790ae50cb51ab1"
+    },
+    "app_source_matches_checkout_commit": true,
+    "source_files_unchanged_in_all_cases": true,
+    "raw_report": {
+      "sha256": "a9b515af09ce8eb86d8926afe4e3a9f54930386d05b0edce668473e5caf80b22"
+    }
+  },
+  "cases": [
+    {
+      "case": "h2_rhf_sto3g",
+      "status": "passed",
+      "input_sha256": "02d5406ec75f0fbba5a3a23aa778f6a6696008624aef5282c6cb1b5db3acee41",
+      "basis_sha256": "01f4d54e9b3dfce98f2165ba92f6231b3b7f9653e53a1771ec7f8612124e529d",
+      "gbs_sha256": "654af175b5b3373894cb3c7bd40b53797a2f89687678b15fa882f65dfb393da8",
+      "basis_functions": 2,
+      "electron_count": 2,
+      "frozen_orbitals": 0,
+      "app": {
+        "energy_hartree": -1.116759307507584,
+        "nuclear_repulsion_hartree": 0.7151043390810812,
+        "process_wall_seconds": 0.8167721099999881,
+        "process_peak_rss_mib": 97.2265625
+      },
+      "psi4": {
+        "energy_hartree": -1.116759307507602,
+        "nuclear_repulsion_hartree": 0.7151043390810812,
+        "process_wall_seconds": 0.9249948400000108,
+        "process_peak_rss_mib": 104.84765625
+      },
+      "differences": {
+        "energy_hartree": {
+          "app_minus_psi4": 1.8207657603852567e-14,
+          "absolute_difference": 1.8207657603852567e-14,
+          "tolerance": 1e-08,
+          "passed": true
+        },
+        "nuclear_repulsion_hartree": {
+          "app_minus_psi4": 0.0,
+          "absolute_difference": 0.0,
+          "tolerance": 1e-10,
+          "passed": true
+        }
+      }
+    },
+    {
+      "case": "water_rhf_def2svp",
+      "status": "passed",
+      "input_sha256": "4e22e7b66f98339ce8dfa8e3eac15165ffd183399d5db1fd2080fa2724dad093",
+      "basis_sha256": "4e8ce1e85dc796c5d9338aae7d2a3dea2a551e04c147ce06f1efccb8c3d2b871",
+      "gbs_sha256": "e06f14134c040e31cf78f6c815a4adeb520f6a0b700c4f9c4e5e9b3692673f53",
+      "basis_functions": 24,
+      "electron_count": 10,
+      "frozen_orbitals": 0,
+      "app": {
+        "energy_hartree": -75.96097516698589,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 0.7195659449999994,
+        "process_peak_rss_mib": 98.66015625
+      },
+      "psi4": {
+        "energy_hartree": -75.96097516698582,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 1.2184500810000145,
+        "process_peak_rss_mib": 135.234375
+      },
+      "differences": {
+        "energy_hartree": {
+          "app_minus_psi4": -7.105427357601002e-14,
+          "absolute_difference": 7.105427357601002e-14,
+          "tolerance": 1e-08,
+          "passed": true
+        },
+        "nuclear_repulsion_hartree": {
+          "app_minus_psi4": 0.0,
+          "absolute_difference": 0.0,
+          "tolerance": 1e-10,
+          "passed": true
+        }
+      }
+    },
+    {
+      "case": "formaldehyde_rhf_def2svp",
+      "status": "passed",
+      "input_sha256": "917602238f62e76a19268bd10d8c40f650ab6d3b0784d7bb3394885cc2f556a3",
+      "basis_sha256": "44519f6014aa114eff54e1f9f658877e0cfb7d15b0f5d395407ae3592e10c24a",
+      "gbs_sha256": "490279bf117f67fc68e7df15738ba73e109e5428c8c858390d7c876e2f4866a8",
+      "basis_functions": 38,
+      "electron_count": 16,
+      "frozen_orbitals": 0,
+      "app": {
+        "energy_hartree": -113.7779875649754,
+        "nuclear_repulsion_hartree": 31.195533300773853,
+        "process_wall_seconds": 0.7664220789999945,
+        "process_peak_rss_mib": 99.90234375
+      },
+      "psi4": {
+        "energy_hartree": -113.77798756497563,
+        "nuclear_repulsion_hartree": 31.195533300773853,
+        "process_wall_seconds": 1.067144847999998,
+        "process_peak_rss_mib": 138.98046875
+      },
+      "differences": {
+        "energy_hartree": {
+          "app_minus_psi4": 2.2737367544323206e-13,
+          "absolute_difference": 2.2737367544323206e-13,
+          "tolerance": 1e-08,
+          "passed": true
+        },
+        "nuclear_repulsion_hartree": {
+          "app_minus_psi4": 0.0,
+          "absolute_difference": 0.0,
+          "tolerance": 1e-10,
+          "passed": true
+        }
+      }
+    },
+    {
+      "case": "water_mp2_def2svp",
+      "status": "passed",
+      "input_sha256": "e78ad3ea618114b5a7e1b38eff11fd6265a3b5de406dbdf9830ae327303128f8",
+      "basis_sha256": "4e8ce1e85dc796c5d9338aae7d2a3dea2a551e04c147ce06f1efccb8c3d2b871",
+      "gbs_sha256": "e06f14134c040e31cf78f6c815a4adeb520f6a0b700c4f9c4e5e9b3692673f53",
+      "basis_functions": 24,
+      "electron_count": 10,
+      "frozen_orbitals": 0,
+      "app": {
+        "energy_hartree": -76.16459001532087,
+        "reference_energy_hartree": -75.96097516698589,
+        "correlation_energy_hartree": -0.20361484833497911,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 0.716190575999974,
+        "process_peak_rss_mib": 98.14453125
+      },
+      "psi4": {
+        "energy_hartree": -76.16459001545577,
+        "reference_energy_hartree": -75.96097516698582,
+        "correlation_energy_hartree": -0.2036148484699538,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 1.1671918720000463,
+        "process_peak_rss_mib": 135.875
+      },
+      "differences": {
+        "energy_hartree": {
+          "app_minus_psi4": 1.3490364381141262e-10,
+          "absolute_difference": 1.3490364381141262e-10,
+          "tolerance": 1e-07,
+          "passed": true
+        },
+        "nuclear_repulsion_hartree": {
+          "app_minus_psi4": 0.0,
+          "absolute_difference": 0.0,
+          "tolerance": 1e-10,
+          "passed": true
+        },
+        "reference_energy_hartree": {
+          "app_minus_psi4": -7.105427357601002e-14,
+          "absolute_difference": 7.105427357601002e-14,
+          "tolerance": 1e-08,
+          "passed": true
+        },
+        "correlation_energy_hartree": {
+          "app_minus_psi4": 1.3497469808498863e-10,
+          "absolute_difference": 1.3497469808498863e-10,
+          "tolerance": 1e-07,
+          "passed": true
+        }
+      }
+    },
+    {
+      "case": "water_mp2_frozen1_def2svp",
+      "status": "passed",
+      "input_sha256": "08e1e03518ff4470148f27c23a79b570526c738c0579bc1c59acb7c046b7c8be",
+      "basis_sha256": "4e8ce1e85dc796c5d9338aae7d2a3dea2a551e04c147ce06f1efccb8c3d2b871",
+      "gbs_sha256": "e06f14134c040e31cf78f6c815a4adeb520f6a0b700c4f9c4e5e9b3692673f53",
+      "basis_functions": 24,
+      "electron_count": 10,
+      "frozen_orbitals": 1,
+      "app": {
+        "energy_hartree": -76.16213007010643,
+        "reference_energy_hartree": -75.96097516698589,
+        "correlation_energy_hartree": -0.20115490312053907,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 0.8173103160000323,
+        "process_peak_rss_mib": 98.78515625
+      },
+      "psi4": {
+        "energy_hartree": -76.16213007024096,
+        "reference_energy_hartree": -75.96097516698582,
+        "correlation_energy_hartree": -0.2011549032551443,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 1.2179475760000287,
+        "process_peak_rss_mib": 135.87890625
+      },
+      "differences": {
+        "energy_hartree": {
+          "app_minus_psi4": 1.3453416158881737e-10,
+          "absolute_difference": 1.3453416158881737e-10,
+          "tolerance": 1e-07,
+          "passed": true
+        },
+        "nuclear_repulsion_hartree": {
+          "app_minus_psi4": 0.0,
+          "absolute_difference": 0.0,
+          "tolerance": 1e-10,
+          "passed": true
+        },
+        "reference_energy_hartree": {
+          "app_minus_psi4": -7.105427357601002e-14,
+          "absolute_difference": 7.105427357601002e-14,
+          "tolerance": 1e-08,
+          "passed": true
+        },
+        "correlation_energy_hartree": {
+          "app_minus_psi4": 1.3460521586239338e-10,
+          "absolute_difference": 1.3460521586239338e-10,
+          "tolerance": 1e-07,
+          "passed": true
+        }
+      }
+    },
+    {
+      "case": "water_ccsd_sto3g",
+      "status": "passed",
+      "input_sha256": "69d737769f07fc94a9ce90c063bde448d7b3763b427c5cfa722402e6ae8959da",
+      "basis_sha256": "041b7182c1a4a0bb152c3ae881f649517a0f45d3ae6c3e0f8c71b4e8db761f82",
+      "gbs_sha256": "e8000c6d577e8699a742fe2ec2b3ad60fa9b48fe513b158f1d5df3e933b8912b",
+      "basis_functions": 7,
+      "electron_count": 10,
+      "frozen_orbitals": 0,
+      "app": {
+        "energy_hartree": -75.01253065083482,
+        "reference_energy_hartree": -74.96306315413325,
+        "correlation_energy_hartree": -0.049467496701566915,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 0.9167498719999685,
+        "process_peak_rss_mib": 97.61328125
+      },
+      "psi4": {
+        "energy_hartree": -75.01253065083635,
+        "reference_energy_hartree": -74.96306315413347,
+        "correlation_energy_hartree": -0.049467496702886284,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 1.721234734999996,
+        "process_peak_rss_mib": 132.6328125
+      },
+      "differences": {
+        "energy_hartree": {
+          "app_minus_psi4": 1.5347723092418164e-12,
+          "absolute_difference": 1.5347723092418164e-12,
+          "tolerance": 1e-07,
+          "passed": true
+        },
+        "nuclear_repulsion_hartree": {
+          "app_minus_psi4": 0.0,
+          "absolute_difference": 0.0,
+          "tolerance": 1e-10,
+          "passed": true
+        },
+        "reference_energy_hartree": {
+          "app_minus_psi4": 2.1316282072803006e-13,
+          "absolute_difference": 2.1316282072803006e-13,
+          "tolerance": 1e-08,
+          "passed": true
+        },
+        "correlation_energy_hartree": {
+          "app_minus_psi4": 1.3193682257828243e-12,
+          "absolute_difference": 1.3193682257828243e-12,
+          "tolerance": 1e-07,
+          "passed": true
+        }
+      }
+    },
+    {
+      "case": "water_pbe_grid5",
+      "status": "passed",
+      "input_sha256": "ff5575d277fdcae23a45ea021a8eff5969d53e6c050bfc1cba210b8580b09789",
+      "basis_sha256": "4e8ce1e85dc796c5d9338aae7d2a3dea2a551e04c147ce06f1efccb8c3d2b871",
+      "gbs_sha256": "e06f14134c040e31cf78f6c815a4adeb520f6a0b700c4f9c4e5e9b3692673f53",
+      "basis_functions": 24,
+      "electron_count": 10,
+      "frozen_orbitals": 0,
+      "app": {
+        "energy_hartree": -76.27201437289621,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 1.7698700919999624,
+        "process_peak_rss_mib": 174.01171875
+      },
+      "psi4": {
+        "energy_hartree": -76.27201436670559,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 3.028097281999976,
+        "process_peak_rss_mib": 281.16796875
+      },
+      "differences": {
+        "energy_hartree": {
+          "app_minus_psi4": -6.190617796164588e-09,
+          "absolute_difference": 6.190617796164588e-09,
+          "tolerance": 5e-06,
+          "passed": true
+        },
+        "nuclear_repulsion_hartree": {
+          "app_minus_psi4": 0.0,
+          "absolute_difference": 0.0,
+          "tolerance": 1e-10,
+          "passed": true
+        }
+      }
+    },
+    {
+      "case": "water_pbe_grid6",
+      "status": "passed",
+      "input_sha256": "7dac0050a721ba678e5d3438b864668a0aa8c833f60827f7087207e983c911b3",
+      "basis_sha256": "4e8ce1e85dc796c5d9338aae7d2a3dea2a551e04c147ce06f1efccb8c3d2b871",
+      "gbs_sha256": "e06f14134c040e31cf78f6c815a4adeb520f6a0b700c4f9c4e5e9b3692673f53",
+      "basis_functions": 24,
+      "electron_count": 10,
+      "frozen_orbitals": 0,
+      "app": {
+        "energy_hartree": -76.2720143256536,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 2.0734186839999893,
+        "process_peak_rss_mib": 183.12109375
+      },
+      "psi4": {
+        "energy_hartree": -76.2720143531372,
+        "nuclear_repulsion_hartree": 9.188258417746113,
+        "process_wall_seconds": 6.339193654999974,
+        "process_peak_rss_mib": 552.91015625
+      },
+      "differences": {
+        "energy_hartree": {
+          "app_minus_psi4": 2.7483594067234662e-08,
+          "absolute_difference": 2.7483594067234662e-08,
+          "tolerance": 5e-06,
+          "passed": true
+        },
+        "nuclear_repulsion_hartree": {
+          "app_minus_psi4": 0.0,
+          "absolute_difference": 0.0,
+          "tolerance": 1e-10,
+          "passed": true
+        }
+      }
+    }
+  ],
+  "dft_grid_refinement": {
+    "status": "passed",
+    "checks": {
+      "app": {
+        "absolute_energy_change_hartree": 4.724260804778169e-08,
+        "tolerance_hartree": 2e-06,
+        "passed": true
+      },
+      "psi4": {
+        "absolute_energy_change_hartree": 1.3568396184382436e-08,
+        "tolerance_hartree": 2e-06,
+        "passed": true
+      }
+    },
+    "note": "Different atom-centered quadratures; refinement is evidence for these geometries only."
+  }
+}

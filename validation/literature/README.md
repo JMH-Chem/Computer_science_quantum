@@ -62,6 +62,18 @@ aVTZ는 aug-cc-pVTZ, aVDZ는 aug-cc-pVDZ다. 입력의 Å 좌표와 전체 정�
 검사가 처음부터 사전 등록된 것처럼 표현하지 않는다. 포름알데히드의 최초 미수렴
 시도(3상태·10⁻¹⁰)와 최종 입력(1상태·10⁻⁸)도 구분한다.
 
+## 다이아몬드 5³·6³ 세분 실험
+
+`diamond-k4.json`을 그대로 실행해 공개 CLI 기준값을 얻는다. 5³·6³은 `src/`의
+별도 복사본에서 `JobSpec.kmesh_bounds`의 축 상한만 6으로 높이고, 그 복사본을
+`PYTHONPATH`에서 먼저 읽어 실행한다. 각 입력은 `diamond-k4.json`을 복사해 이름과
+`kmesh`만 바꾼다. 작업마다 새 데이터 폴더를 사용해 CLI의 입력·이벤트·결과·환경
+파일을 보존한다.
+
+4³→5³과 5³→6³에 각각 0.025 eV 기준을 사용한다. `bands.gap_ev`의 변화, SCF 격자
+전용 갭, DOS 적분, 소요 시간과 최대 RSS를 기록한다. PySCF 메모리 설정은 6000 MB로
+고정했고 Linux Cloud에서 각 실험을 순차 실행했다. [실측값과 입력·소스 체크섬](../../docs/diamond-kmesh-refinement.json)
+
 ## 문헌·데이터 귀속
 
 **QUEST.** Pierre-François Loos, Anthony Scemama, Aymeric Blondel, Yann Garniron,

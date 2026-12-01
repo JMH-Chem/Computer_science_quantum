@@ -49,6 +49,7 @@ export default function Settings({
     [elementBasis, setElementBasis] = useState("");
   const [importing, setImporting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const kmeshValue = spec.kmesh.join(",");
   const update = (partial: Partial<Spec>) => setSpec({ ...spec, ...partial });
   const load = (s: Spec) => {
     setSpec(s);
@@ -678,7 +679,7 @@ export default function Settings({
             k점 격자
             <select
               aria-label="k점 격자"
-              value={spec.kmesh.join(",")}
+              value={kmeshValue}
               onChange={(e) =>
                 update({ kmesh: e.target.value.split(",").map(Number) })
               }
@@ -686,7 +687,16 @@ export default function Settings({
               <option value="1,1,1">Γ · 1 × 1 × 1 (빠른 예제)</option>
               <option value="2,2,2">2 × 2 × 2</option>
               <option value="3,3,3">3 × 3 × 3</option>
+              {(expert || kmeshValue === "4,4,4") && (
+                <option value="4,4,4">4 × 4 × 4 (64개 k점)</option>
+              )}
+              {!["1,1,1", "2,2,2", "3,3,3", "4,4,4"].includes(kmeshValue) && (
+                <option value={kmeshValue}>{spec.kmesh.join(" × ")}</option>
+              )}
             </select>
+            {kmeshValue === "4,4,4" && (
+              <small>촘촘한 격자는 계산 시간과 메모리 사용량을 늘립니다.</small>
+            )}
           </label>
         </>
       )}
