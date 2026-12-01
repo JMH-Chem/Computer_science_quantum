@@ -59,3 +59,35 @@
 .structure-graph-editor > button + button {
   margin-left: 5px;
 }
+
+.conformer-batches {
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+
+.conformer-batches h3 {
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+
+.conformer-batch-actions {
+  margin-top: 8px;
+}
+
+.conformer-batch-table {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.conformer-batch-table th,
+.conformer-batch-table td {
+  font-variant-numeric: tabular-nums;
+  padding: 5px;
+  text-align: left;
+}
+
+.conformer-batch-table small {
+  display: block;
+  min-width: 7rem;
+}

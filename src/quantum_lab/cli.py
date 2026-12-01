@@ -120,7 +120,10 @@ def _run_job(input_name: str, data_dir: str, json_events: bool) -> int:
 
     try:
         text = sys.stdin.read() if input_name == "-" else Path(input_name).read_text(encoding="utf-8")
-        spec = JobSpec.model_validate_json(text)
+        record = json.loads(text)
+        if isinstance(record, dict) and "id" in record and "status" in record and "spec" in record:
+            record = record["spec"]
+        spec = JobSpec.model_validate(record)
         if spec.task == "volume":
             raise ValueError("Standalone volume jobs require a stored parent; use the API /volumes endpoint.")
     except (OSError, ValueError, ValidationError) as exc:

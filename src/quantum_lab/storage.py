@@ -208,7 +208,7 @@ class Store:
         record["cancel_requested"] = bool(record["cancel_requested"])
         return record
 
-    def create_experiment(self, payload: dict, specs: list[dict]) -> dict:
+    def create_experiment(self, payload: dict, specs: list[dict], *, definition: dict | None = None) -> dict:
         """Publish the complete group only after all durable inputs exist.
 
         A process crash before the database commit can leave unreferenced files,
@@ -234,8 +234,10 @@ class Store:
                 stamp = now()
                 # Imported here to avoid coupling the Store module's import
                 # order to the scientific summary module.
-                from .experiment_science import freeze_definition
-                definition = freeze_definition(payload["template_id"], specs)
+                if definition is None:
+                    from .experiment_science import freeze_definition
+
+                    definition = freeze_definition(payload["template_id"], specs)
                 db.execute("""INSERT INTO experiments
                     (id, name, template_id, prediction, request_id, created_at, cancel_requested,
                      base_spec, bases, request_payload, definition)
@@ -280,9 +282,27 @@ class Store:
             """, (experiment_id,)).fetchall()
         return self._experiment_record(row), [self._record(job) for job in jobs]
 
-    def list_experiments(self) -> list[dict]:
+    def find_experiment_request(self, request_id: str) -> dict | None:
         with self.connection() as db:
-            rows = db.execute("SELECT * FROM experiments ORDER BY created_at DESC, rowid DESC").fetchall()
+            row = db.execute("SELECT * FROM experiments WHERE request_id=?", (request_id,)).fetchone()
+        return self._experiment_record(row) if row else None
+
+    def list_experiments(
+        self, *, template_id: str | None = None, exclude_template_ids: tuple[str, ...] = (),
+    ) -> list[dict]:
+        conditions, parameters = [], []
+        if template_id is not None:
+            conditions.append("template_id=?")
+            parameters.append(template_id)
+        if exclude_template_ids:
+            placeholders = ", ".join("?" for _ in exclude_template_ids)
+            conditions.append(f"template_id NOT IN ({placeholders})")
+            parameters.extend(exclude_template_ids)
+        where = " WHERE " + " AND ".join(conditions) if conditions else ""
+        with self.connection() as db:
+            rows = db.execute(
+                f"SELECT * FROM experiments{where} ORDER BY created_at DESC, rowid DESC", parameters,
+            ).fetchall()
         return [self._experiment_record(row) for row in rows]
 
     def cancel_experiment_jobs(self, experiment_id: str) -> list[str]:

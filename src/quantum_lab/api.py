@@ -70,6 +70,12 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
     def health():
         return {"status": "ok", "version": __version__, "queue": "single-worker", "storage": "sqlite"}
 
+    @app.post("/api/inputs/validate")
+    def validate_input(spec: JobSpec):
+        if spec.task == "volume":
+            raise HTTPException(422, "3D 격자는 원본 계산의 체크포인트가 필요합니다. 원본 계산 입력을 불러오세요.")
+        return spec.model_dump(mode="json")
+
     @app.get("/api/jobs")
     def list_jobs():
         return app.state.store.list()
@@ -223,10 +229,14 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
             raise HTTPException(422, str(exc)) from exc
 
     from .catalog import router as catalog_router
+    from .conformer_batches import router as conformer_batches_router
     from .experiments import router as experiments_router
+    from .qe_convergence import router as qe_convergence_router
     from .reports import router as reports_router
     from .structures import router as structures_router
     app.include_router(catalog_router, prefix="/api")
+    app.include_router(qe_convergence_router, prefix="/api")
+    app.include_router(conformer_batches_router, prefix="/api")
     app.include_router(experiments_router, prefix="/api")
     app.include_router(reports_router, prefix="/api")
     app.include_router(structures_router, prefix="/api")

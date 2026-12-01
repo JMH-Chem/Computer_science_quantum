@@ -1,0 +1,47 @@
+.qe-series {
+  display: grid;
+  gap: 12px;
+  padding: 18px 22px;
+}
+.qe-series p {
+  margin: 0;
+  line-height: 1.55;
+}
+.qe-series form,
+.qe-series-results {
+  display: grid;
+  gap: 10px;
+}
+.qe-series form > button,
+.qe-series-actions > button,
+.qe-series-actions > a {
+  justify-self: start;
+}
+.qe-series form textarea {
+  min-height: 6em;
+  resize: vertical;
+  font-family: inherit;
+}
+.qe-series-history {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.qe-series-table {
+  overflow-x: auto;
+}
+.qe-series-table tbody th {
+  background: none;
+}
+.qe-series-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.qe-series-diagnostic {
+  display: block;
+  max-width: 36ch;
+  white-space: normal;
+}
+.qe-series-error {
+  color: var(--danger, #a52f22);
+}

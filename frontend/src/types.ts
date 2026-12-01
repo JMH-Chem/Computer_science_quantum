@@ -370,13 +370,12 @@ export const TERMINAL = new Set([
   "interrupted",
 ]);
 export const defaultSpec: Spec = {
-  name: "물 분자 · HF",
+  name: "H₂ · 첫 SCF 계산",
   domain: "molecule",
   task: "single_point",
   atoms: [
-    { symbol: "O", position: [0, 0, 0] },
-    { symbol: "H", position: [0, -0.757, 0.587] },
-    { symbol: "H", position: [0, 0.757, 0.587] },
+    { symbol: "H", position: [0, 0, 0] },
+    { symbol: "H", position: [0, 0, 0.74] },
   ],
   lattice: null,
   charge: 0,

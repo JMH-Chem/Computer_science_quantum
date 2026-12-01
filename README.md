@@ -2,19 +2,23 @@
 
 분자와 작은 결정의 양자화학 계산을 실행하고, 수렴 과정과 전자구조를 브라우저에서 탐색하는 로컬 연구·학습 프로그램입니다. Python/PySCF 계산부와 React 화면을 사용합니다. 외부 AI 서비스나 GPU가 필요하지 않습니다.
 
+**처음이라면 두 수소 원자 사이 거리를 골라 보세요.** 설치 없이 원자 그림과 실제 계산 에너지가 함께 바뀝니다. [수소 분자의 결합 거리 체험](https://jmh-chem.github.io/Computer_science_quantum/)
+
+직접 계산하려면 Linux x86-64용 설치 묶음을 내려받으세요. [v0.4.0 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.4.0/quantum-lab-0.4.0-linux.zip) · [설치와 실행](#설치와-실행)
+
 [실제 계산 화면: 포름알데히드의 흡수 스펙트럼과 NTO](docs/images/workspace.png)
 
 [현재 계산 화면](docs/images/workspace-redesign.png) · [화면 정리 내용](docs/design-refresh.md)
 
 [현재 완성 범위와 다음 순서](docs/release-readiness.md) · [Psi4와 실제 8개 독립 비교](docs/independent-validation.md)
 
-[v0.3.1 논문값 비교·수치 수정](docs/literature-validation.md) · [일반 사용자 이해도 검토](docs/layperson-review.md) · [최신 검사: Python 403개·브라우저 24개](docs/validation.md)
+[v0.3.1 논문값 비교·수치 수정](docs/literature-validation.md) · [일반 사용자 이해도 검토](docs/layperson-review.md) · [계산·브라우저 검증 기록](docs/validation.md)
 
 [이전 v0.3 전체 테스트: Python 315개·브라우저 18개·독립 비교 8개](docs/acceptance-2026-11-14.md)
 
 **SCF 반복은 실제 시간이 아닙니다.** 화면은 계산 중 에너지 상승과 진동도 그대로 보여줍니다. TDDFT의 여기 에너지·전이 세기와 교육용 S1→S0 모식도는 실제 들뜬 상태 이완 궤적이나 수명 계산과 구분합니다.
 
-## 기능과 지원 범위 — v0.3.1
+## 기능과 지원 범위 — v0.4.0
 
 | 대상 | 현재 계산과 탐색 |
 | --- | --- |
@@ -40,6 +44,19 @@ PySCF 결정 경로는 작은 중성 비금속의 고정 셀 PBE입니다. 금�
 v0.3.1에서는 낮은 여기 상태가 누락될 수 있는 응답 계산을 수정했습니다. 이전 버전의 EOM·TDA·TDHF·TDDFT 결과는 새 계산으로 상태 순서를 확인하세요. 과거 결과는 변경하지 않고 화면에 재계산 안내를 표시합니다. [재현 사례와 수정 근거](docs/literature-validation.md)를 참고하세요.
 
 ## 설치와 실행
+
+Linux x86-64에서는 위 설치본을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
+
+```bash
+bash install-linux.sh
+.quantum-lab-venv/bin/quantum-lab serve
+```
+
+브라우저에서 [내 컴퓨터의 Quantum Lab](http://127.0.0.1:8000/)을 열고 **H₂ 첫 계산 시작**을 누릅니다. 계산과 기록은 이 컴퓨터에 보관됩니다. 설치본 안의 `guide.html`은 브라우저로 열어 오프라인에서도 체험할 수 있습니다.
+
+### 소스에서 실행
+
+저장소를 복제한 뒤 루트 폴더에서 아래 명령을 실행합니다. [공식 저장소](https://github.com/JMH-Chem/Computer_science_quantum)
 
 Python **3.12**, Node.js **24 LTS**, npm, [uv](https://docs.astral.sh/uv/)가 필요합니다. 저장소 루트에서 실행합니다.
 
@@ -67,13 +84,13 @@ uv run quantum-lab serve
 
 WSL2의 Ubuntu 환경 안에 저장소와 Python·Node 도구를 설치한 뒤 위 명령을 실행하고, Windows 브라우저에서 접속합니다. 대량의 임시 파일 입출력을 줄이려면 저장소와 계산 데이터를 WSL Linux 파일시스템에 두는 편이 좋습니다.
 
-이 저장소는 WSL2를 목표 환경으로 문서화하지만 **현재 실제 Windows WSL2에서 설치·실행을 검증했다고 주장하지 않습니다.** Linux에서 통과한 검증과 WSL2 확인 항목은 [검증 기록](docs/validation.md)에 구분합니다. 네이티브 Windows 실행도 별도 지원 검증 대상입니다.
+Windows WSL2 실기기 설치·실행은 추가 검증이 필요합니다. Linux에서 통과한 검증과 WSL2 확인 항목은 [검증 기록](docs/validation.md)에 구분합니다. 네이티브 Windows 실행도 별도 지원 검증 대상입니다.
 
 ## 첫 계산
 
-**수소 결합 체험**에서 실제로 미리 계산한 다섯 거리의 구조와 에너지를 살펴볼 수 있습니다. `guide.html`은 계산 서버 없이 정적 웹에서 실행되며, 앱 안에서는 같은 조건을 실제로 계산하는 학습 실험으로 연결됩니다. [정적 체험과 데이터 출처](docs/hydrogen-guide.md)
+**수소 분자의 결합 거리**에서 실제로 미리 계산한 다섯 거리의 구조와 에너지를 살펴볼 수 있습니다. `guide.html`은 계산 서버 없이 정적 웹에서 실행되며, 앱 안에서는 같은 조건을 실제로 계산하는 학습 실험으로 연결됩니다. [정적 체험과 데이터 출처](docs/hydrogen-guide.md)
 
-1. 처음이라면 학습 모드의 **H₂ 예제 불러오기**를 누릅니다. 입력을 준비하는 동작이며, **계산 시작**을 눌러야 실제 계산합니다. 예제 목록에서 H₂O 등 다른 구조도 선택할 수 있습니다.
+1. 처음 화면에는 수소 분자가 준비되어 있습니다. **H₂ 첫 계산 시작**을 눌러 실행하고 **결과 보기**로 이동합니다. 다른 예제를 골랐거나 입력을 바꾸면 **계산 시작**으로 해당 조건을 실행합니다.
 2. 계산을 실행하고 에너지와 수렴 지표를 확인합니다. 반복 번호는 계산 알고리즘의 단계입니다.
 3. 수렴 후 결과를 열어 밀도나 특정 오비탈의 등가면을 생성합니다. 3D 격자는 요청 시 별도 계산하므로 생성 시간이 걸릴 수 있습니다.
 4. 포름알데히드 TDA/TDDFT 예제로 여기 상태와 흡수 스펙트럼을 확인합니다. 스펙트럼의 폭을 바꾸는 것은 표시 설정이며 계산된 여기 에너지와 oscillator strength를 바꾸지 않습니다.
@@ -134,16 +151,24 @@ npm --prefix frontend run build
 uv run python scripts/package_release.py
 ```
 
-`dist/`의 새 버전 폴더에 wheel, `requirements.lock.txt`, 소스·자산 SHA-256 manifest를 만듭니다. 기존 패키지를 덮어쓰거나 외부로 업로드하지 않습니다. 이 세 파일을 다른 Linux 환경으로 옮긴 뒤 Python 3.12 가상환경에서 설치할 수 있습니다.
+`dist/`에 새 버전 폴더를 만들고 Linux 설치 ZIP, wheel, 잠금 파일, 검증 매니페스트와 독립 실행 체험 HTML을 저장합니다. ZIP의 `install-linux.sh`는 파일 해시를 확인하고 패키지 전용 가상환경에 설치합니다. 수동 설치 시 Python 3.12 환경에서 아래 명령을 사용합니다.
 
 ```bash
 uv venv --python 3.12 .venv
 uv pip sync --python .venv/bin/python --require-hashes requirements.lock.txt
-uv pip install --python .venv/bin/python --no-deps quantum_lab-0.3.1-py3-none-any.whl
+uv pip install --python .venv/bin/python --no-deps quantum_lab-0.4.0-py3-none-any.whl
 .venv/bin/quantum-lab serve
 ```
 
 wheel에는 화면 자산이 들어 있으므로 설치한 컴퓨터에서 Node.js로 다시 빌드할 필요가 없습니다. Python 의존성은 별도로 설치하며, 오프라인 설치는 해당 플랫폼의 의존성 파일이나 캐시도 필요합니다. 실제 Windows WSL2 검증 여부는 위 설치 안내와 별도로 확인하세요.
+
+## 내 입력으로 반복 계산하기
+
+- **분자 컨포머**는 전문가 보기의 **분자 구조 만들기**에서 준비합니다. 같은 분자의 공간 배치 후보들을 동일 조건의 단일점 계산으로 비교하고, 상태·상대 에너지·작업별 입력을 열거나 CSV·JSON으로 저장합니다. 순위는 입력한 고정 구조에서의 전자 에너지에 따릅니다.
+- **평면파 수렴 비교**는 전문가 보기에서 Quantum ESPRESSO 고정 셀 단일점의 세 축 k점 또는 컷오프를 설정해 시작합니다. 변수 하나만 바꾼 계산들의 원자당 에너지 차이를 확인하고 CSV로 저장합니다.
+- **계산 입력 복원**은 설정의 **XYZ / CIF / JSON**에서 결과 JSON 또는 재현 ZIP 안의 `input.json`을 선택합니다. 입력과 조건을 확인한 뒤 새 계산을 실행합니다. 명령행에서도 `quantum-lab run 파일명.json`으로 재실행할 수 있습니다.
+
+[연구 작업별 설정과 해석](docs/research-workflows.md)
 
 ## 작업 기록과 재현성
 

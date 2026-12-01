@@ -21,13 +21,11 @@ test("molecule: actual H2 calculation, persisted reload, CSV export and density 
   );
   expect(hydrogen).toBeTruthy();
   await page.getByLabel("예제 선택").selectOption(hydrogen!.value);
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "h2.xyz",
-      mimeType: "chemical/x-xyz",
-      buffer: Buffer.from("2\nHydrogen E2E\nH 0 0 0\nH 0 0 0.74\n"),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "h2.xyz",
+    mimeType: "chemical/x-xyz",
+    buffer: Buffer.from("2\nHydrogen E2E\nH 0 0 0\nH 0 0 0.74\n"),
+  });
   await expect(page.getByLabel("계산 이름")).toHaveValue("h2.xyz");
   await page.getByRole("button", { name: "계산 시작" }).click();
   await expect(page.getByTestId("job-status")).toContainText("수렴 완료", {
@@ -110,20 +108,69 @@ test("crystal: CIF upload, actual diamond bands, unit cell and JSON export", asy
   expect(failures).toEqual([]);
 });
 
-test("mobile layout and failed input show an actionable diagnosis", async ({
+test("mobile layout, coordinate correction, and keyboard-accessible calculation history", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 700 });
+  const submissions: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/jobs"))
+      submissions.push(request.url());
+  });
   await page.goto("/");
   await expect(page.getByText("로컬 엔진 연결됨")).toBeAttached();
-  await page.getByLabel("원자 좌표").fill("H not-a-number 0 0");
-  await page.getByRole("button", { name: "계산 시작" }).click();
-  await expect(page.getByRole("alert")).toContainText("원소 x y z");
+  const coordinates = page.getByLabel("원자 좌표", { exact: true });
+  const original = await coordinates.inputValue();
+  const run = page.getByRole("button", { name: "계산 시작", exact: true });
+  await coordinates.fill("H 0 0 0\nH not-a-number 0 0");
+  await run.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "2번째 줄의 좌표는 원소 x y z",
+  );
+  await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await expect(coordinates).toBeFocused();
+  await expect(coordinates).toBeInViewport({ ratio: 1 });
+  await expect(coordinates).toHaveAttribute("aria-invalid", "true");
+  await expect(coordinates).toHaveAttribute(
+    "aria-describedby",
+    /coordinate-error/,
+  );
+  expect(submissions).toHaveLength(0);
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBeTruthy();
+  await coordinates.fill(original);
+  await expect(coordinates).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await run.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("job-status")).toContainText("수렴 완료");
+  expect(submissions).toHaveLength(1);
+
+  const opener = page.getByRole("button", {
+    name: "계산 기록 열기",
+    exact: true,
+  });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "계산 기록", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "계산 기록 닫기" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  expect(
+    await dialog.evaluate((element) =>
+      element.contains(document.activeElement),
+    ),
+  ).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 test("excited states: actual formaldehyde TDA, spectrum, conceptual transition and NTO", async ({

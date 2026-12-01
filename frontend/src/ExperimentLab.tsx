@@ -104,6 +104,13 @@ function readPending(): ExperimentIntent | null {
   }
   return null;
 }
+function failureMessage(reason: unknown, fallback: string): string {
+  return reason instanceof Error &&
+    !(reason instanceof TypeError) &&
+    reason.message
+    ? reason.message
+    : fallback;
+}
 function finite(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -169,12 +176,20 @@ export default function ExperimentLab({
     [cancelling, setCancelling] = useState(false);
   const [loading, setLoading] = useState(!!selectedId),
     [error, setError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [reload, setReload] = useState(0),
     [metric, setMetric] = useState<Metric>("energy");
   const [highlight, setHighlight] = useState<string | null>(null),
     [playing, setPlaying] = useState(false);
   const mounted = useRef(true),
     createInFlight = useRef(false);
+  const focusAfterSubmit = useRef<"retry" | "error" | "progress" | null>(
+    pending ? "retry" : null,
+  );
+  const nameInput = useRef<HTMLInputElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const submitErrorRegion = useRef<HTMLDivElement>(null);
+  const progressHeading = useRef<HTMLHeadingElement>(null);
   const template =
     templates.find(
       (item) => item.id === (pending?.template_id ?? draftTemplateId),
@@ -271,7 +286,13 @@ export default function ExperimentLab({
         );
       })
       .catch((reason) => {
-        if (alive) setError(String(reason));
+        if (alive)
+          setError(
+            failureMessage(
+              reason,
+              "실험 목록을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+            ),
+          );
       });
     return () => {
       alive = false;
@@ -310,7 +331,12 @@ export default function ExperimentLab({
         else timer = setTimeout(load, 1000);
       } catch (reason) {
         if (!alive) return;
-        setError(`실험 상태를 확인하지 못했습니다. ${String(reason)}`);
+        setError(
+          failureMessage(
+            reason,
+            "실험 상태를 확인하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+          ),
+        );
         setLoading(false);
         timer = setTimeout(load, 3000);
       }
@@ -334,12 +360,33 @@ export default function ExperimentLab({
     );
     return () => clearInterval(timer);
   }, [playing, variable, sequenceKey]);
+  useEffect(() => {
+    if (busy) return;
+    const target = focusAfterSubmit.current;
+    const element =
+      target === "retry"
+        ? retryButton.current
+        : target === "error"
+          ? submitErrorRegion.current
+          : target === "progress"
+            ? progressHeading.current
+            : null;
+    if (!element) return;
+    focusAfterSubmit.current = null;
+    element.focus({ preventScroll: true });
+    (
+      element.closest(".lab-submit-feedback, .lab-run-title") ?? element
+    ).scrollIntoView({
+      block: "center",
+    });
+  }, [busy, pending, selectedId, submitError]);
 
   async function start() {
     if ((!template && !pending) || createInFlight.current) return;
     const trimmedName = name.trim();
     if (!pending && !trimmedName) {
-      setError("실험 이름을 입력하세요.");
+      setSubmitError("실험 이름을 입력하세요.");
+      nameInput.current?.focus();
       return;
     }
     const intent = pending ?? {
@@ -354,6 +401,8 @@ export default function ExperimentLab({
     createInFlight.current = true;
     setBusy(true);
     setError("");
+    setSubmitError("");
+    let rejected = false;
     try {
       const response = await fetch("/api/experiments", {
         method: "POST",
@@ -363,26 +412,40 @@ export default function ExperimentLab({
       if (!response.ok) {
         const body = await response.json().catch(() => null);
         if (response.status >= 400 && response.status < 500) {
+          rejected = true;
           localStorage.removeItem(PENDING_KEY);
           if (mounted.current) setPending(null);
         }
         throw new Error(
           typeof body?.detail === "string"
             ? body.detail
-            : `${response.status}: ${JSON.stringify(body?.detail ?? "실험을 생성하지 못했습니다.")}`,
+            : "실험 이름과 선택한 조건을 확인한 뒤 다시 시작하세요.",
         );
       }
       const created: Experiment = await response.json();
+      if (typeof created?.id !== "string" || !created.id) {
+        throw new Error("서버의 실험 번호를 확인하지 못했습니다.");
+      }
       localStorage.removeItem(PENDING_KEY);
       localStorage.setItem(SELECTED_KEY, created.id);
       if (!mounted.current) return;
+      focusAfterSubmit.current = "progress";
       setPending(null);
       setSelectedId(created.id);
       setExperiment(created);
       setMetric("energy");
       void refreshHistory().catch(() => {});
     } catch (reason) {
-      if (mounted.current) setError(String(reason));
+      if (mounted.current) {
+        focusAfterSubmit.current = rejected ? "error" : "retry";
+        if (rejected)
+          setSubmitError(
+            failureMessage(
+              reason,
+              "실험을 시작하지 못했습니다. 입력을 확인하세요.",
+            ),
+          );
+      }
     } finally {
       createInFlight.current = false;
       if (mounted.current) setBusy(false);
@@ -401,7 +464,13 @@ export default function ExperimentLab({
         void refreshHistory().catch(() => {});
       }
     } catch (reason) {
-      if (mounted.current) setError(String(reason));
+      if (mounted.current)
+        setError(
+          failureMessage(
+            reason,
+            "실험을 취소하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+          ),
+        );
     } finally {
       if (mounted.current) setCancelling(false);
     }
@@ -418,6 +487,7 @@ export default function ExperimentLab({
     setName(initialName(next));
     setPrediction("unsure");
     setError("");
+    setSubmitError("");
     setMetric("energy");
   }
   const data = useMemo<Data[]>(() => {
@@ -475,12 +545,43 @@ export default function ExperimentLab({
     ? "셀 전체 에너지 / Eh"
     : metricLabels.energy.axis;
   const selectedTitle = heading(currentTemplateId, presentation?.title);
+  const nameError = Boolean(submitError && !name.trim());
+  const submissionFeedback =
+    pending && !busy ? (
+      <div className="lab-pending lab-submit-feedback" role="status">
+        <Info size={18} />
+        <div>
+          <strong>전송한 실험 요청을 확인해야 합니다.</strong>
+          <p>
+            서버에서 계산이 시작되었을 수 있습니다. 같은 요청을 다시 보내면 기존
+            실험을 확인합니다.
+          </p>
+        </div>
+        <button
+          className="secondary-button"
+          ref={retryButton}
+          onClick={() => void start()}
+        >
+          <RefreshCw size={14} /> 같은 요청 다시 보내기
+        </button>
+      </div>
+    ) : submitError ? (
+      <div
+        className="lab-error lab-submit-feedback"
+        id="experiment-submit-error"
+        ref={submitErrorRegion}
+        role="alert"
+        tabIndex={-1}
+      >
+        <CircleHelp size={17} /> <span>{submitError}</span>
+      </div>
+    ) : null;
 
   return (
     <main className="experiment-lab">
       <div className="lab-heading">
         <div>
-          <h1>
+          <h1 tabIndex={-1}>
             {selectedId && !experiment
               ? "저장된 실험을 불러오는 중"
               : selectedTitle}
@@ -589,22 +690,6 @@ export default function ExperimentLab({
             onClick={() => setReload((n) => n + 1)}
           >
             상태 다시 확인
-          </button>
-        </div>
-      )}
-      {pending && !busy && (
-        <div className="lab-pending" role="status">
-          <Info size={18} />
-          <div>
-            <strong>전송한 실험 요청을 확인해야 합니다.</strong>
-            <p>
-              응답이 끊겨도 서버에서 계산이 시작되었을 수 있습니다. 같은 요청을
-              다시 보내면 기존 실험을 확인합니다.
-            </p>
-          </div>
-          <button className="secondary-button" onClick={() => void start()}>
-            <RefreshCw size={14} />
-            같은 요청 다시 보내기
           </button>
         </div>
       )}
@@ -819,6 +904,7 @@ export default function ExperimentLab({
               disabled={busy || !!pending}
               onChange={(event) => {
                 setError("");
+                setSubmitError("");
                 setExperiment(null);
                 setHighlight(null);
                 setPlaying(false);
@@ -871,10 +957,18 @@ export default function ExperimentLab({
                 실험 이름
                 <input
                   aria-label="실험 이름"
+                  aria-invalid={nameError ? true : undefined}
+                  aria-describedby={
+                    nameError ? "experiment-submit-error" : undefined
+                  }
                   value={name}
                   maxLength={80}
                   disabled={busy || !!pending}
-                  onChange={(event) => setName(event.target.value)}
+                  ref={nameInput}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setSubmitError("");
+                  }}
                 />
               </label>
               <div className="lab-start-line">
@@ -900,17 +994,22 @@ export default function ExperimentLab({
                   ) : (
                     <Play size={16} fill="currentColor" />
                   )}
-                  {variable === "basis"
-                    ? `기저 ${count}개 비교 시작`
-                    : `${count}개 조건 비교 시작`}
+                  {busy
+                    ? "실험을 등록하는 중…"
+                    : variable === "basis"
+                      ? `기저 ${count}개 비교 시작`
+                      : `${count}개 조건 비교 시작`}
                 </button>
               </div>
+              {submissionFeedback}
             </section>
           ) : (
             <section className="panel lab-run-summary">
               <div className="lab-run-title">
                 <div>
-                  <h2>{experiment?.name ?? "저장된 실험을 불러오는 중"}</h2>
+                  <h2 ref={progressHeading} tabIndex={-1}>
+                    {experiment?.name ?? "저장된 실험을 불러오는 중"}
+                  </h2>
                 </div>
                 {loading ? (
                   <LoaderCircle className="spin" size={18} />
@@ -919,6 +1018,8 @@ export default function ExperimentLab({
                     <span
                       className={`lab-status ${experiment.status}`}
                       data-testid="experiment-status"
+                      role="status"
+                      aria-atomic="true"
                     >
                       {running ? (
                         <LoaderCircle className="spin" size={15} />
@@ -932,6 +1033,7 @@ export default function ExperimentLab({
                   )
                 )}
               </div>
+              {submissionFeedback}
               {experiment && (
                 <>
                   <div
@@ -1030,7 +1132,12 @@ export default function ExperimentLab({
                   {variable === "bond_distance" &&
                     " 점이나 표의 조건을 선택하면 해당 입력 구조를 확인할 수 있습니다. 점 사이의 선은 눈금 안내이며 계산한 중간 구조가 아닙니다."}
                 </p>
-                <div className="table-wrap lab-table-wrap">
+                <div
+                  className="table-wrap lab-table-wrap"
+                  role="region"
+                  aria-label="실험 결과 표"
+                  tabIndex={0}
+                >
                   <table data-testid="experiment-table">
                     <thead>
                       <tr>

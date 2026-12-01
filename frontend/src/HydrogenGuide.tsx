@@ -67,7 +67,7 @@ function EnergyPlot({ selected }: { selected: number }) {
         textAnchor="middle"
         className="hydrogen-guide-axis-label"
       >
-        수소 원자 사이 거리 (Å)
+        수소 분자의 결합 거리 (Å)
       </text>
     </svg>
   );
@@ -116,16 +116,19 @@ export default function HydrogenGuide({
     <main className="hydrogen-guide" aria-labelledby={titleId}>
       <header className="hydrogen-guide-heading">
         <p className="hydrogen-guide-source-label">저장된 실제 계산 · H₂</p>
-        <h1 id={titleId}>수소 원자 사이 거리를 바꾸면?</h1>
+        <h1 id={titleId} tabIndex={-1}>
+          수소 분자의 결합 거리를 바꾸면?
+        </h1>
         <p>
-          두 수소 원자 사이 거리를 하나씩 골라 보세요. 분자의 모식도와 전체
-          에너지가 함께 바뀝니다.
+          결합 거리는 두 수소 원자 사이의 간격입니다. 거리를 하나씩 골라 구조와
+          에너지가 어떻게 달라지는지 보세요.
         </p>
       </header>
 
       <section className="hydrogen-guide-panel" aria-label="거리와 에너지 탐색">
         <fieldset className="hydrogen-guide-picker">
-          <legend>관찰할 거리 선택</legend>
+          <legend>결합 거리 선택</legend>
+          <p>Å(옹스트롬)는 원자 사이 거리를 나타내는 단위입니다.</p>
           <div>
             {points.map((p, index) => (
               <label key={p.distance_angstrom}>
@@ -156,8 +159,8 @@ export default function HydrogenGuide({
           <strong>{point.energy_hartree.toFixed(6)} Eh</strong>
         </p>
         <p>
-          Å(옹스트롬)는 원자 사이 거리를 나타내는 단위입니다. Eh(하트리)는
-          에너지 단위입니다. 그래프의 각 점은 그 거리에서 따로 계산한 값입니다.
+          Eh(하트리)는 에너지 단위입니다. 그래프의 각 점은 그 결합 거리에서 따로
+          계산한 값입니다.
         </p>
         <details>
           <summary>계산 조건과 전체 데이터</summary>
@@ -214,14 +217,20 @@ export default function HydrogenGuide({
         </p>
       </section>
 
-      {onOpenLiveExperiment && (
-        <div className="hydrogen-guide-next">
-          <button type="button" onClick={onOpenLiveExperiment}>
-            H₂ 결합 거리 직접 계산하기
-          </button>
-          <a href="./guide.html">설치 없이 보는 버전</a>
-        </div>
-      )}
+      <div className="hydrogen-guide-next">
+        {onOpenLiveExperiment ? (
+          <>
+            <button type="button" onClick={onOpenLiveExperiment}>
+              수소 분자의 결합 거리 직접 계산하기
+            </button>
+            <a href="./guide.html">설치 없이 보는 버전</a>
+          </>
+        ) : (
+          <a href="https://github.com/JMH-Chem/Computer_science_quantum#설치와-실행">
+            직접 계산하려면 Quantum Lab 설치 안내 보기
+          </a>
+        )}
+      </div>
     </main>
   );
 }

@@ -11,7 +11,7 @@ test("standalone hydrogen guide works with the calculation API unavailable", asy
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/guide.html");
   await expect(
-    page.getByRole("heading", { name: "수소 원자 사이 거리를 바꾸면?" }),
+    page.getByRole("heading", { name: "수소 분자의 결합 거리를 바꾸면?" }),
   ).toBeVisible();
   await expect(page.getByText("저장된 실제 계산 · H₂")).toBeVisible();
   const first = page.getByRole("radio", { name: "0.50 Å" });

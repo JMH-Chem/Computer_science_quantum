@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowDownToLine,
@@ -21,6 +21,12 @@ import {
 } from "lucide-react";
 import Settings from "./Settings";
 import ResearchResults from "./ResearchResults";
+import QeConvergence from "./QeConvergence";
+import {
+  finalStructureForReuse,
+  singlePointFromStructure,
+  type StoredStructure,
+} from "./researchFollowup";
 import ExperimentLab from "./ExperimentLab";
 import HydrogenGuide, { HYDROGEN_EXPERIMENT_ID } from "./HydrogenGuide";
 import Viewer from "./Viewer";
@@ -41,7 +47,7 @@ import {
   MolecularPropertyResults,
   VibrationalResults,
 } from "./PropertiesResults";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import type {
   Catalog,
   Example,
@@ -51,6 +57,7 @@ import type {
   Spec,
   VolumeRequest,
 } from "./types";
+import "./learner.css";
 import {
   CORRELATED_METHODS,
   defaultSpec,
@@ -70,6 +77,7 @@ type Tab =
   | "materials"
   | "compare"
   | "research"
+  | "qe-convergence"
   | "learn";
 const emptyCatalog: Catalog = {
   functionals: [],
@@ -87,6 +95,7 @@ const tabs: { id: Tab; label: string }[] = [
   { id: "vibrations", label: "진동·IR·열화학" },
   { id: "materials", label: "DOS·결정 물성" },
   { id: "research", label: "연구 계산 결과" },
+  { id: "qe-convergence", label: "평면파 수렴 비교" },
   { id: "compare", label: "계산 비교" },
   { id: "learn", label: "함께 배우기" },
 ];
@@ -102,13 +111,37 @@ export default function App() {
     return saved === "lab" || saved === "guide" ? saved : "workbench";
   });
   const [openHydrogenExperiment, setOpenHydrogenExperiment] = useState(false);
+  const [pristineDraft, setPristineDraft] = useState(true);
+  const moveViewFocus = useRef<"top" | "result" | null>(null);
+  const workbenchTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     localStorage.setItem("quantum-lab.view", view);
+    const destination = moveViewFocus.current;
+    moveViewFocus.current = null;
+    if (destination === "result") {
+      workbenchTitle.current?.focus({ preventScroll: true });
+      workbenchTitle.current?.scrollIntoView({ block: "start" });
+    } else if (destination === "top") {
+      window.scrollTo(0, 0);
+      document
+        .querySelector<HTMLElement>(
+          view === "workbench"
+            ? '.workspace-navigation [aria-current="page"]'
+            : "main h1",
+        )
+        ?.focus({ preventScroll: true });
+    }
   }, [view]);
+  function openView(next: typeof view, destination: "top" | "result" = "top") {
+    if (next === view) return;
+    moveViewFocus.current = destination;
+    setView(next);
+  }
   const [spec, setSpec] = useState<Spec>(defaultSpec),
     [examples, setExamples] = useState<Example[]>([]),
     [catalog, setCatalog] = useState<Catalog>(emptyCatalog),
     [jobs, setJobs] = useState<Job[]>([]);
+  const [restoreRevision, setRestoreRevision] = useState(0);
   const [job, setJob] = useState<Job | null>(null),
     [selectedId, setSelectedId] = useState<string | null>(() =>
       localStorage.getItem("quantum-lab.job"),
@@ -120,6 +153,27 @@ export default function App() {
     [online, setOnline] = useState(false),
     [submitting, setSubmitting] = useState(false),
     [historyOpen, setHistoryOpen] = useState(false);
+  const [qeSeriesDraft, setQeSeriesDraft] = useState<Spec | null>(null);
+  const qeSeriesHeading = useRef<HTMLHeadingElement>(null);
+  const focusQeSeriesHeading = useRef(false);
+  useEffect(() => {
+    if (tab === "qe-convergence" && focusQeSeriesHeading.current) {
+      focusQeSeriesHeading.current = false;
+      qeSeriesHeading.current?.focus({ preventScroll: true });
+      qeSeriesHeading.current?.scrollIntoView({ block: "start" });
+    }
+  }, [tab, qeSeriesDraft]);
+  const historyTrigger = useRef<HTMLButtonElement>(null);
+  const historyDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = historyDialog.current;
+    if (historyOpen && dialog && !dialog.open) dialog.showModal();
+  }, [historyOpen]);
+  function closeHistory() {
+    historyDialog.current?.close();
+    setHistoryOpen(false);
+    historyTrigger.current?.focus();
+  }
   const [selectedEvent, setSelectedEvent] = useState<number | null>(null),
     [geometryStep, setGeometryStep] = useState(-1),
     [logsOpen, setLogsOpen] = useState(false);
@@ -194,6 +248,7 @@ export default function App() {
           if (alive && initial) {
             initial = false;
             setSpec({ ...j.spec });
+            setRestoreRevision((n) => n + 1);
           }
           if (alive)
             setJob((previous) =>
@@ -207,7 +262,13 @@ export default function App() {
           return j;
         })
         .catch((e) => {
-          if (alive) setError(String(e));
+          if (!alive) return;
+          if (e instanceof ApiError && e.status === 404) {
+            setSelectedId(null);
+            setError(
+              "이 저장소에서 이전 작업을 찾을 수 없습니다. 계산 기록을 열거나 새 계산을 시작하세요.",
+            );
+          } else setError(String(e));
         });
     const append = (event: JobEvent) => {
       if (!alive) return;
@@ -231,7 +292,8 @@ export default function App() {
           );
       })
       .catch((e) => {
-        if (alive) setError(String(e));
+        if (alive && !(e instanceof ApiError && e.status === 404))
+          setError(String(e));
       });
     void update().then((j) => {
       if (!alive || !j || TERMINAL.has(j.status)) return;
@@ -270,7 +332,7 @@ export default function App() {
     };
   }, [selectedId, refreshJobs]);
   useEffect(() => {
-    if (!volumeJob) return;
+    if (!volumeJob || volumeJob.spec.parent_job_id !== selectedId) return;
     let alive = true;
     let interval: ReturnType<typeof setInterval> | undefined;
     const handle = async (j: Job) => {
@@ -307,8 +369,26 @@ export default function App() {
       alive = false;
       if (interval) clearInterval(interval);
     };
-  }, [volumeJob?.id]);
+  }, [volumeJob?.id, selectedId]);
+  const draftRevision = useRef(0);
+  function detachSelectedJob() {
+    draftRevision.current++;
+    setSelectedId(null);
+    setJob(null);
+    setQeSeriesDraft(null);
+    setTab("convergence");
+    setError("");
+  }
+  function openSavedJob(id: string) {
+    draftRevision.current++;
+    if (id !== selectedId) setJob(null);
+    setSelectedId(id);
+    setTab("convergence");
+    setHistoryOpen(false);
+    openView("workbench", "result");
+  }
   async function run(s: Spec) {
+    const revision = draftRevision.current;
     setSubmitting(true);
     setError("");
     try {
@@ -316,20 +396,34 @@ export default function App() {
         method: "POST",
         body: JSON.stringify(s),
       });
+      void refreshJobs();
+      if (draftRevision.current !== revision) return;
       setJob(created);
       setSelectedId(created.id);
       setTab(isResearchSpec(created.spec) ? "research" : "convergence");
-      void refreshJobs();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (draftRevision.current === revision)
+        setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSubmitting(false);
     }
   }
+  const reusableStructure = job ? finalStructureForReuse(job) : null;
+  function prepareStoredStructure(geometry: StoredStructure, name: string) {
+    if (!job) return;
+    detachSelectedJob();
+    setSpec(singlePointFromStructure(job.spec, geometry, name));
+    setRestoreRevision((n) => n + 1);
+  }
   async function cancel() {
     if (!job) return;
     try {
-      setJob(await api<Job>(`/jobs/${job.id}/cancel`, { method: "POST" }));
+      const cancelled = await api<Job>(`/jobs/${job.id}/cancel`, {
+        method: "POST",
+      });
+      setJob((previous) =>
+        previous?.id === cancelled.id ? cancelled : previous,
+      );
       void refreshJobs();
     } catch (e) {
       setError(String(e));
@@ -356,7 +450,26 @@ export default function App() {
   const activeSpec = job?.spec ?? spec,
     result = job?.result;
   const espresso = activeSpec.crystal_engine === "espresso";
+  const canCompareQe = espresso && activeSpec.task === "single_point";
   const running = !!job && !TERMINAL.has(job.status);
+  const loadingJob = !!selectedId && !job && !error;
+  const learnerStatus = submitting
+    ? "계산 요청을 보내는 중"
+    : job
+      ? `${job.spec.name} · ${statusLabels[job.status] ?? job.status}`
+      : loadingJob
+        ? "계산 상태를 불러오는 중"
+        : "";
+  const waterDipole =
+    !expert &&
+    job?.status === "succeeded" &&
+    job.spec.domain === "molecule" &&
+    job.spec.charge === 0 &&
+    job.spec.atoms.length === 3 &&
+    job.spec.atoms.filter(({ symbol }) => symbol === "H").length === 2 &&
+    job.spec.atoms.some(({ symbol }) => symbol === "O")
+      ? result?.properties?.dipole_magnitude_debye
+      : undefined;
   const iterations = useMemo(
     () => events.filter((e) => e.type === "scf_iteration"),
     [events],
@@ -408,6 +521,7 @@ export default function App() {
           <div className="mode-switch">
             <button
               className={!expert ? "selected" : ""}
+              aria-pressed={!expert}
               onClick={() => setExpert(false)}
             >
               <BookOpen size={13} />
@@ -415,6 +529,7 @@ export default function App() {
             </button>
             <button
               className={expert ? "selected" : ""}
+              aria-pressed={expert}
               onClick={() => setExpert(true)}
             >
               <FlaskConical size={13} />
@@ -424,7 +539,10 @@ export default function App() {
           <button
             className={`icon-button history-toggle ${historyOpen ? "selected" : ""}`}
             aria-label="계산 기록 열기"
-            onClick={() => setHistoryOpen((v) => !v)}
+            aria-haspopup="dialog"
+            aria-expanded={historyOpen}
+            ref={historyTrigger}
+            onClick={() => setHistoryOpen(true)}
           >
             <History size={19} />
           </button>
@@ -434,7 +552,7 @@ export default function App() {
         <button
           className={view === "workbench" ? "active" : ""}
           aria-current={view === "workbench" ? "page" : undefined}
-          onClick={() => setView("workbench")}
+          onClick={() => openView("workbench")}
         >
           <AtomIcon size={16} /> 계산 작업
         </button>
@@ -443,7 +561,7 @@ export default function App() {
           aria-current={view === "lab" ? "page" : undefined}
           onClick={() => {
             setOpenHydrogenExperiment(false);
-            setView("lab");
+            openView("lab");
           }}
         >
           <FlaskConical size={16} /> 학습 실험
@@ -451,9 +569,9 @@ export default function App() {
         <button
           className={view === "guide" ? "active" : ""}
           aria-current={view === "guide" ? "page" : undefined}
-          onClick={() => setView("guide")}
+          onClick={() => openView("guide")}
         >
-          <BookOpen size={16} /> 수소 결합 체험
+          <BookOpen size={16} /> 수소 분자의 결합 거리
         </button>
         <span>로컬 작업 공간</span>
       </nav>
@@ -474,7 +592,7 @@ export default function App() {
         <HydrogenGuide
           onOpenLiveExperiment={() => {
             setOpenHydrogenExperiment(true);
-            setView("lab");
+            openView("lab");
           }}
         />
       ) : view === "lab" ? (
@@ -487,30 +605,42 @@ export default function App() {
                 }
               : undefined
           }
-          onOpenJob={(id) => {
-            if (id !== selectedId) setJob(null);
-            setSelectedId(id);
-            setTab("convergence");
-            setHistoryOpen(false);
-            setView("workbench");
-          }}
+          onOpenJob={openSavedJob}
         />
       ) : (
         <div className="workspace">
           <Settings
             spec={spec}
+            restoreRevision={restoreRevision}
             setSpec={setSpec}
+            onOpenJob={openSavedJob}
             examples={examples}
             catalog={catalog}
             expert={expert}
-            onRun={(s) => void run(s)}
-            onPrepareExample={() => {
-              setSelectedId(null);
-              setJob(null);
-              setTab("convergence");
-              setError("");
+            firstHydrogenRun={
+              pristineDraft && spec === defaultSpec && !selectedId
+            }
+            learnerStatus={learnerStatus}
+            onShowResult={
+              job && TERMINAL.has(job.status)
+                ? () => {
+                    workbenchTitle.current?.focus({ preventScroll: true });
+                    workbenchTitle.current?.scrollIntoView({ block: "start" });
+                  }
+                : undefined
+            }
+            onDraftChange={() => {
+              setPristineDraft(false);
+              detachSelectedJob();
             }}
-            busy={submitting}
+            onRun={(s) => void run(s)}
+            onPrepareQeConvergence={(s) => {
+              detachSelectedJob();
+              setQeSeriesDraft(s);
+              focusQeSeriesHeading.current = true;
+              setTab("qe-convergence");
+            }}
+            busy={submitting || (!expert && (running || loadingJob))}
             onError={setError}
           />
           <main className="main-workspace">
@@ -518,9 +648,11 @@ export default function App() {
               <div>
                 <div className="breadcrumb">
                   {activeSpec.domain === "crystal" ? "결정 계산" : "분자 계산"}
-                  <span> / {job ? "저장된 작업" : "새 작업"}</span>
+                  <span> / {job ? "저장된 작업" : "새 입력 · 실행 전"}</span>
                 </div>
-                <h1>{job?.spec.name ?? spec.name}</h1>
+                <h1 ref={workbenchTitle} tabIndex={-1}>
+                  {job?.spec.name ?? spec.name}
+                </h1>
               </div>
               <div className="heading-actions">
                 {job && (
@@ -529,9 +661,7 @@ export default function App() {
                       className="secondary-button"
                       onClick={() => {
                         setSpec({ ...job.spec });
-                        setSelectedId(null);
-                        setJob(null);
-                        setTab("convergence");
+                        detachSelectedJob();
                       }}
                     >
                       <Play size={13} />
@@ -540,31 +670,23 @@ export default function App() {
                     <a
                       className="secondary-button"
                       href={`/api/jobs/${job.id}/export?format=json`}
+                      title={`${job.spec.name} · ${job.id} 결과 저장`}
                       download
                     >
                       <ArrowDownToLine size={14} />
-                      결과 저장
+                      결과 저장 · JSON
                     </a>
-                    {job.status === "succeeded" && result?.atoms && (
+                    {reusableStructure && (
                       <button
                         className="secondary-button"
-                        onClick={() => {
-                          setSpec({
-                            ...job.spec,
-                            name: `${job.spec.name} · 최종 구조`.slice(0, 120),
-                            atoms: result.atoms!,
-                            lattice: result.lattice ?? null,
-                            task: "single_point",
-                            parent_job_id: null,
-                            volume: null,
-                            ir_intensities: false,
-                          });
-                          setSelectedId(null);
-                          setJob(null);
-                          setTab("convergence");
-                        }}
+                        onClick={() =>
+                          prepareStoredStructure(
+                            reusableStructure.geometry,
+                            reusableStructure.name,
+                          )
+                        }
                       >
-                        최종 구조로 새 계산
+                        {reusableStructure.label}
                       </button>
                     )}
                     <a
@@ -598,8 +720,12 @@ export default function App() {
                   <small>Eh</small>
                 </div>
                 <span className="metric-detail">
-                  {result?.energy_hartree !== undefined
-                    ? "엔진의 최종 결과"
+                  {result?.energy_hartree != null
+                    ? activeSpec.task === "irc"
+                      ? "IRC 시작 구조의 전자 에너지"
+                      : activeSpec.task === "molecular_dynamics"
+                        ? "에너지를 마지막으로 계산한 구조"
+                        : "엔진의 최종 결과"
                     : "SCF 중간값 · 수렴 후 최종값 확정"}
                 </span>
                 {!expert && (
@@ -622,9 +748,11 @@ export default function App() {
                         : activeSpec.method}
                 </div>
                 <span className="metric-detail">
-                  {typeof activeSpec.basis === "string"
-                    ? activeSpec.basis
-                    : "원소별 기저"}{" "}
+                  {espresso
+                    ? `평면파 · ${activeSpec.qe_ecutwfc_ry ?? 40} / ${activeSpec.qe_ecutrho_ry ?? 320} Ry`
+                    : typeof activeSpec.basis === "string"
+                      ? activeSpec.basis
+                      : "원소별 기저"}{" "}
                   · {taskLabels[activeSpec.task]}
                 </span>
               </div>
@@ -657,24 +785,34 @@ export default function App() {
               </div>
             </div>
             {!expert && job?.status === "succeeded" && (
-              <p
-                className="learner-result-note"
-                data-testid="learner-convergence-note"
-              >
-                수렴은 반복 계산의 변화가 설정한 기준 안으로 작아졌다는
-                뜻입니다. 실험값과 얼마나 맞는지는 계산 방법·기저·격자를 따로
-                확인해야 합니다.
+              <section className="learner-result-note" aria-label="결과 읽기">
+                <p data-testid="learner-convergence-note">
+                  수렴은 반복 계산의 변화가 설정한 기준 안으로 작아졌다는
+                  뜻입니다. 실험값과 얼마나 맞는지는 계산 방법·기저·격자를 따로
+                  확인해야 합니다.
+                </p>
                 {job.spec.atoms.length === 2 &&
                   job.spec.atoms.every((atom) => atom.symbol === "H") && (
                     <button
                       type="button"
                       className="text-button hydrogen-guide-after-run"
-                      onClick={() => setView("guide")}
+                      onClick={() => openView("guide")}
                     >
-                      수소 결합 거리와 에너지 체험하기
+                      수소 분자의 결합 거리 체험 열기
                     </button>
                   )}
-              </p>
+                {typeof waterDipole === "number" &&
+                  Number.isFinite(waterDipole) && (
+                    <details className="learner-result-question">
+                      <summary>물 분자에서 전하는 얼마나 치우칠까요?</summary>
+                      <p>
+                        이 계산에서 물의 쌍극자 크기는 {waterDipole.toFixed(3)}{" "}
+                        D입니다. 쌍극자는 양전하와 음전하의 중심이 어긋난 정도를
+                        나타냅니다. D는 쌍극자의 단위인 데바이입니다.
+                      </p>
+                    </details>
+                  )}
+              </section>
             )}
             {job?.error && (
               <div className="job-error" role="alert">
@@ -709,7 +847,11 @@ export default function App() {
                     {geometry
                       ? `최적화 ${geometry.step}단계`
                       : result?.atoms
-                        ? "최종 구조"
+                        ? activeSpec.task === "irc"
+                          ? "IRC 시작 구조"
+                          : activeSpec.task === "molecular_dynamics"
+                            ? "마지막 에너지 계산 구조"
+                            : "최종 구조"
                         : "입력 구조"}
                   </span>
                 </div>
@@ -979,6 +1121,7 @@ export default function App() {
                 {tabs
                   .filter((t) => {
                     if (t.id === "research") return isResearchSpec(activeSpec);
+                    if (t.id === "qe-convergence") return canCompareQe;
                     if (espresso && ["bands", "materials"].includes(t.id))
                       return false;
                     if (activeSpec.domain === "crystal")
@@ -1155,21 +1298,39 @@ export default function App() {
                   <MaterialResults result={result} jobId={job?.id} />
                 ) : tab === "research" && isResearchSpec(activeSpec) ? (
                   <ResearchResults
+                    key={job?.id}
                     result={result}
                     spec={activeSpec}
                     jobId={job?.id}
                     status={job?.status}
                     error={job?.error ?? undefined}
+                    onPrepareSinglePoint={
+                      job ? prepareStoredStructure : undefined
+                    }
                     onPrepareIRC={(atoms) => {
                       if (!job) return;
+                      detachSelectedJob();
                       setSpec({
                         ...job.spec,
                         atoms,
                         task: "irc",
                         name: `${job.spec.name.slice(0, 110)} · IRC`,
                       });
-                      setSelectedId(null);
-                      setJob(null);
+                      setRestoreRevision((n) => n + 1);
+                      setTab("research");
+                    }}
+                  />
+                ) : tab === "qe-convergence" && canCompareQe ? (
+                  <QeConvergence
+                    baseSpec={
+                      job?.spec ??
+                      (spec === qeSeriesDraft ? qeSeriesDraft : null)
+                    }
+                    available={Boolean(catalog.research?.espresso.available)}
+                    headingRef={qeSeriesHeading}
+                    onQueueChange={() => void refreshJobs()}
+                    onSelectJob={(id) => {
+                      setSelectedId(id);
                       setTab("research");
                     }}
                   />
@@ -1209,66 +1370,80 @@ export default function App() {
         </div>
       )}
       {historyOpen && (
-        <>
-          <div
-            className="drawer-backdrop"
-            onClick={() => setHistoryOpen(false)}
-          />
-          <aside className="history-drawer">
-            <div className="panel-heading">
-              <div>
-                <h2>계산 기록</h2>
-              </div>
-              <button
-                className="icon-button"
-                aria-label="계산 기록 닫기"
-                onClick={() => setHistoryOpen(false)}
-              >
-                <X size={18} />
-              </button>
+        <dialog
+          ref={historyDialog}
+          className="history-drawer"
+          aria-labelledby="history-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            closeHistory();
+          }}
+          onClick={(event) => {
+            if (event.target !== event.currentTarget) return;
+            const panel = event.currentTarget.getBoundingClientRect();
+            if (
+              event.clientX < panel.left ||
+              event.clientX > panel.right ||
+              event.clientY < panel.top ||
+              event.clientY > panel.bottom
+            )
+              closeHistory();
+          }}
+        >
+          <div className="panel-heading">
+            <div>
+              <h2 id="history-title">계산 기록</h2>
             </div>
-            <p className="drawer-intro">
-              브라우저를 닫아도 계산 기록은 로컬 서버에 보관됩니다.
-            </p>
-            {visibleJobs.length ? (
-              visibleJobs.map((j) => (
-                <button
-                  className={`history-job ${j.id === selectedId ? "selected" : ""}`}
-                  key={j.id}
-                  onClick={() => {
-                    setSelectedId(j.id);
-                    setJob(j);
-                    setHistoryOpen(false);
-                    setTab("convergence");
-                    setView("workbench");
-                  }}
-                >
-                  <span className="history-icon">
-                    {j.spec.domain === "crystal" ? (
-                      <Layers3 size={18} />
-                    ) : (
-                      <AtomIcon size={18} />
-                    )}
-                  </span>
-                  <span>
-                    <strong>{j.spec.name}</strong>
-                    <small>
-                      {j.created_at
-                        ? new Date(j.created_at).toLocaleString("ko-KR")
-                        : "로컬 계산"}
-                    </small>
-                    <em className={j.status}>{statusLabels[j.status]}</em>
-                  </span>
-                </button>
-              ))
-            ) : (
-              <div className="empty-result">
-                <Clock3 size={28} />
-                <p>아직 저장된 계산이 없습니다.</p>
-              </div>
-            )}
-          </aside>
-        </>
+            <button
+              className="icon-button"
+              aria-label="계산 기록 닫기"
+              onClick={closeHistory}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <p className="drawer-intro">
+            브라우저를 닫아도 계산 기록은 로컬 서버에 보관됩니다.
+          </p>
+          {visibleJobs.length ? (
+            visibleJobs.map((j) => (
+              <button
+                className={`history-job ${j.id === selectedId ? "selected" : ""}`}
+                key={j.id}
+                onClick={() => {
+                  draftRevision.current++;
+                  setSelectedId(j.id);
+                  setJob(j);
+                  closeHistory();
+                  setTab("convergence");
+                  setView("workbench");
+                }}
+              >
+                <span className="history-icon">
+                  {j.spec.domain === "crystal" ? (
+                    <Layers3 size={18} />
+                  ) : (
+                    <AtomIcon size={18} />
+                  )}
+                </span>
+                <span>
+                  <strong>{j.spec.name}</strong>
+                  <small>
+                    {j.created_at
+                      ? new Date(j.created_at).toLocaleString("ko-KR")
+                      : "로컬 계산"}
+                  </small>
+                  <em className={j.status}>{statusLabels[j.status]}</em>
+                </span>
+              </button>
+            ))
+          ) : (
+            <div className="empty-result">
+              <Clock3 size={28} />
+              <p>아직 저장된 계산이 없습니다.</p>
+            </div>
+          )}
+        </dialog>
       )}
     </div>
   );

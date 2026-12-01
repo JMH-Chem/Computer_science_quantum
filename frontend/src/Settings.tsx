@@ -36,25 +36,38 @@ const resetCrystalEngine = {
 export default function Settings({
   spec,
   setSpec,
+  restoreRevision,
+  onOpenJob,
   examples,
   catalog,
   expert,
+  firstHydrogenRun,
+  learnerStatus,
+  onShowResult,
+  onDraftChange,
   onRun,
-  onPrepareExample,
+  onPrepareQeConvergence,
   busy,
   onError,
 }: {
   spec: Spec;
   setSpec: (s: Spec) => void;
+  restoreRevision: number;
+  onOpenJob: (id: string) => void;
   examples: Example[];
   catalog: Catalog;
   expert: boolean;
+  firstHydrogenRun: boolean;
+  learnerStatus: string;
+  onShowResult?: () => void;
+  onDraftChange: () => void;
   onRun: (s: Spec) => void;
-  onPrepareExample: () => void;
+  onPrepareQeConvergence: (s: Spec) => void;
   busy: boolean;
   onError: (s: string) => void;
 }) {
   const [coordinates, setCoordinates] = useState(atomText(spec.atoms));
+  const [coordinateError, setCoordinateError] = useState("");
   const [lattice, setLattice] = useState(JSON.stringify(spec.lattice));
   const [basisSearch, setBasisSearch] = useState(""),
     [bases, setBases] = useState<CatalogItem[]>([]),
@@ -62,23 +75,43 @@ export default function Settings({
     [elementBasis, setElementBasis] = useState("");
   const [importing, setImporting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const coordinateInput = useRef<HTMLTextAreaElement>(null);
   const kmeshValue = spec.kmesh.join(",");
-  const update = (partial: Partial<Spec>) => setSpec({ ...spec, ...partial });
+  const update = (partial: Partial<Spec>) => {
+    onDraftChange();
+    setSpec({ ...spec, ...partial });
+  };
   const load = (s: Spec) => {
+    onDraftChange();
     setSpec(s);
     setCoordinates(atomText(s.atoms));
+    setCoordinateError("");
     setLattice(JSON.stringify(s.lattice));
     setEcp(s.ecp ? JSON.stringify(s.ecp) : "");
     setElementBasis(typeof s.basis === "object" ? JSON.stringify(s.basis) : "");
   };
   const [loadedSpec, setLoadedSpec] = useState(spec);
-  if (spec !== loadedSpec) {
+  const [loadedRevision, setLoadedRevision] = useState(restoreRevision);
+  const restoring = loadedRevision !== restoreRevision;
+  if (spec !== loadedSpec || restoring) {
+    setLoadedRevision(restoreRevision);
     setLoadedSpec(spec);
-    if (JSON.stringify(spec.atoms) !== JSON.stringify(loadedSpec.atoms))
+    if (
+      restoring ||
+      JSON.stringify(spec.atoms) !== JSON.stringify(loadedSpec.atoms)
+    ) {
       setCoordinates(atomText(spec.atoms));
-    if (JSON.stringify(spec.lattice) !== JSON.stringify(loadedSpec.lattice))
+      setCoordinateError("");
+    }
+    if (
+      restoring ||
+      JSON.stringify(spec.lattice) !== JSON.stringify(loadedSpec.lattice)
+    )
       setLattice(JSON.stringify(spec.lattice));
-    if (JSON.stringify(spec.ecp) !== JSON.stringify(loadedSpec.ecp))
+    if (
+      restoring ||
+      JSON.stringify(spec.ecp) !== JSON.stringify(loadedSpec.ecp)
+    )
       setEcp(
         spec.ecp
           ? typeof spec.ecp === "string"
@@ -86,7 +119,10 @@ export default function Settings({
             : JSON.stringify(spec.ecp)
           : "",
       );
-    if (JSON.stringify(spec.basis) !== JSON.stringify(loadedSpec.basis))
+    if (
+      restoring ||
+      JSON.stringify(spec.basis) !== JSON.stringify(loadedSpec.basis)
+    )
       setElementBasis(
         typeof spec.basis === "object" ? JSON.stringify(spec.basis) : "",
       );
@@ -115,6 +151,15 @@ export default function Settings({
   async function parseFile(file: File) {
     setImporting(true);
     try {
+      if (file.name.toLowerCase().endsWith(".json")) {
+        const record = JSON.parse(await file.text());
+        const imported = await api<Spec>("/inputs/validate", {
+          method: "POST",
+          body: JSON.stringify(record?.spec ?? record),
+        });
+        load(imported);
+        return;
+      }
       const format = file.name.toLowerCase().endsWith(".cif") ? "cif" : "xyz";
       const parsed = await api<{
         atoms: Atom[];
@@ -146,21 +191,34 @@ export default function Settings({
       setImporting(false);
     }
   }
-  function collect() {
+  function invalidCoordinates(message: string) {
+    onError("");
+    setCoordinateError(message);
+    coordinateInput.current?.focus({ preventScroll: true });
+    coordinateInput.current
+      ?.closest("label")
+      ?.scrollIntoView({ block: "center" });
+  }
+  function collect(continueWith = onRun) {
+    const enteredAtoms: Atom[] = [];
+    for (const [index, line] of coordinates.split("\n").entries()) {
+      if (!line.trim()) continue;
+      const parts = line.trim().split(/\s+/);
+      const position = parts.slice(1).map(Number);
+      if (parts.length !== 4 || !position.every(Number.isFinite)) {
+        invalidCoordinates(
+          `${index + 1}번째 줄의 좌표는 원소 x y z 형식으로 입력하세요. 예: H 0 0 0`,
+        );
+        return;
+      }
+      enteredAtoms.push({ symbol: parts[0], position });
+    }
+    if (!enteredAtoms.length) {
+      invalidCoordinates("원자 좌표를 한 줄 이상 입력하세요. 예: H 0 0 0");
+      return;
+    }
+    setCoordinateError("");
     try {
-      const enteredAtoms = coordinates
-        .trim()
-        .split("\n")
-        .filter((s) => s.trim())
-        .map((line) => {
-          const parts = line.trim().split(/\s+/);
-          if (
-            parts.length !== 4 ||
-            parts.slice(1).some((n) => !Number.isFinite(Number(n)))
-          )
-            throw new Error("좌표는 원소 x y z 형식으로 입력하세요.");
-          return { symbol: parts[0], position: parts.slice(1).map(Number) };
-        });
       // The textarea is rounded for readability. Preserve imported/optimized
       // coordinates at full precision until the user actually edits them.
       const atoms =
@@ -176,9 +234,8 @@ export default function Settings({
           : null,
         basis: elementBasis.trim() ? JSON.parse(elementBasis) : spec.basis,
       };
-      if (!atoms.length) throw new Error("원자를 입력하세요.");
       setSpec(result);
-      onRun(result);
+      continueWith(result);
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
     }
@@ -304,9 +361,21 @@ export default function Settings({
         : "실행 가능 · 해당 조합 미검증";
   const hydrogenExample = examples.find((example) => example.id === "h2");
   const runButton = (
-    <button className="run-button" onClick={collect} disabled={busy}>
+    <button
+      type="button"
+      className="run-button"
+      onClick={() => {
+        if (!busy) collect();
+      }}
+      disabled={expert && busy}
+      aria-disabled={!expert && busy ? true : undefined}
+    >
       <Play size={16} fill="currentColor" />
-      {busy ? "작업을 등록하는 중…" : "계산 시작"}
+      {!expert && firstHydrogenRun
+        ? "H₂ 첫 계산 시작"
+        : expert && busy
+          ? "작업을 등록하는 중…"
+          : "계산 시작"}
     </button>
   );
   return (
@@ -332,29 +401,45 @@ export default function Settings({
       </div>
       {!expert && (
         <section className="learner-start" aria-label="첫 계산 안내">
-          <strong>처음이라면 수소 분자부터</strong>
-          <p>원자 2개인 H₂로 계산과 그래프를 익힐 수 있습니다.</p>
-          <button
-            className="text-button"
-            disabled={!hydrogenExample || busy}
-            onClick={() => {
-              if (hydrogenExample) {
-                load(hydrogenExample.spec);
-                onPrepareExample();
-              }
-            }}
-          >
-            H₂ 예제 불러오기
-          </button>
-          <ol>
-            <li>예제를 불러옵니다. 설정은 그대로 두어도 됩니다.</li>
-            <li>계산 시작을 누릅니다.</li>
-            <li>수렴 그래프를 보고 전자밀도를 만들어 봅니다.</li>
-          </ol>
+          <strong>
+            {firstHydrogenRun ? "수소 분자(H₂) 첫 계산" : "현재 계산 입력"}
+          </strong>
+          <p>
+            {firstHydrogenRun
+              ? "수소 원자 두 개를 0.74 Å 간격에 놓았습니다. 계산을 시작해 에너지를 확인하세요."
+              : spec.name}
+          </p>
           {runButton}
-          <small>
-            예제 불러오기는 입력만 준비하며 계산을 시작하지 않습니다.
-          </small>
+          <p
+            className="learner-run-status"
+            role="status"
+            data-testid="learner-run-status"
+          >
+            {learnerStatus}
+          </p>
+          <div className="learner-actions">
+            {onShowResult && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={onShowResult}
+              >
+                결과 보기
+              </button>
+            )}
+            {!firstHydrogenRun && hydrogenExample && (
+              <button
+                type="button"
+                className="text-button"
+                disabled={busy}
+                onClick={() => {
+                  load(hydrogenExample.spec);
+                }}
+              >
+                H₂ 예제 불러오기
+              </button>
+            )}
+          </div>
         </section>
       )}
       <label className="field">
@@ -394,12 +479,13 @@ export default function Settings({
           disabled={importing}
         >
           <FileUp size={13} />
-          {importing ? "읽는 중" : "XYZ / CIF"}
+          {importing ? "읽는 중" : "XYZ / CIF / JSON"}
         </button>
         <input
           ref={input}
           type="file"
-          accept=".xyz,.cif"
+          accept=".xyz,.cif,.json"
+          aria-label="구조 또는 계산 입력 파일"
           hidden
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -410,6 +496,8 @@ export default function Settings({
       </div>
       {spec.domain === "molecule" && (
         <StructureBuilder
+          quantumSpec={expert ? spec : undefined}
+          onOpenJob={onOpenJob}
           disabled={busy}
           onApply={({ name, atoms, charge, spin }) => {
             load({
@@ -430,21 +518,40 @@ export default function Settings({
               frozen_orbitals: 0,
               ir_intensities: false,
             });
-            onPrepareExample();
           }}
         />
       )}
       <label className="field">
-        원자 좌표 <small>Å · 원소 x y z</small>
+        원자 좌표 <small id="coordinate-format">Å · 원소 x y z</small>
         <textarea
           aria-label="원자 좌표"
+          aria-describedby={
+            coordinateError
+              ? "coordinate-error coordinate-format"
+              : "coordinate-format"
+          }
+          aria-invalid={coordinateError ? true : undefined}
           className="coordinate-input"
+          ref={coordinateInput}
           wrap="off"
           spellCheck={false}
           rows={5}
           value={coordinates}
-          onChange={(e) => setCoordinates(e.target.value)}
+          onChange={(e) => {
+            setCoordinates(e.target.value);
+            setCoordinateError("");
+            onDraftChange();
+          }}
         />
+        {coordinateError && (
+          <small
+            id="coordinate-error"
+            className="coordinate-error"
+            role="alert"
+          >
+            {coordinateError}
+          </small>
+        )}
       </label>
       {spec.domain === "crystal" && (
         <label className="field">
@@ -453,7 +560,10 @@ export default function Settings({
             aria-label="격자 벡터"
             rows={3}
             value={lattice}
-            onChange={(e) => setLattice(e.target.value)}
+            onChange={(e) => {
+              onDraftChange();
+              setLattice(e.target.value);
+            }}
           />
         </label>
       )}
@@ -474,7 +584,6 @@ export default function Settings({
               functional: "PBE",
               ecp: null,
             });
-            onPrepareExample();
           }}
         />
       )}
@@ -532,12 +641,19 @@ export default function Settings({
             aria-label="결정 계산 엔진"
             value={spec.crystal_engine ?? "pyscf"}
             onChange={(event) => {
+              const useEspresso = event.target.value === "espresso";
               setElementBasis("");
               setEcp("");
               update({
                 ...resetCrystalEngine,
-                crystal_engine:
-                  event.target.value === "espresso" ? "espresso" : undefined,
+                crystal_engine: useEspresso ? "espresso" : undefined,
+                kmesh:
+                  !useEspresso &&
+                  spec.kmesh.some(
+                    (axis) => !Number.isInteger(axis) || axis < 1 || axis > 4,
+                  )
+                    ? [1, 1, 1]
+                    : spec.kmesh,
                 task: "single_point",
                 method: "DFT",
                 functional: "PBE",
@@ -799,29 +915,72 @@ export default function Settings({
               readOnly
             />
           </label>
-          <label className="field">
-            k점 격자
-            <select
-              aria-label="k점 격자"
-              value={kmeshValue}
-              onChange={(e) =>
-                update({ kmesh: e.target.value.split(",").map(Number) })
-              }
-            >
-              <option value="1,1,1">Γ · 1 × 1 × 1 (빠른 예제)</option>
-              <option value="2,2,2">2 × 2 × 2</option>
-              <option value="3,3,3">3 × 3 × 3</option>
-              {(expert || kmeshValue === "4,4,4") && (
-                <option value="4,4,4">4 × 4 × 4 (64개 k점)</option>
+          {espresso ? (
+            <div className="field" role="group" aria-label="k점 격자">
+              k점 격자
+              <div className="field-row">
+                {["a", "b", "c"].map((axis, index) => (
+                  <label key={axis} className="field">
+                    {axis}축
+                    <input
+                      type="number"
+                      aria-label={`k점 ${axis}축`}
+                      aria-describedby="qe-kmesh-limit"
+                      min={1}
+                      max={16}
+                      step={1}
+                      value={spec.kmesh[index] || ""}
+                      onChange={(event) =>
+                        update({
+                          kmesh: spec.kmesh.map((value, i) =>
+                            i === index ? Number(event.target.value) : value,
+                          ),
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              <small id="qe-kmesh-limit">
+                축당 1~16, 전체 격자 최대 512개. 표면 예시 4 × 4 × 1.
+              </small>
+              {spec.task === "single_point" && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => collect(onPrepareQeConvergence)}
+                >
+                  이 구조로 수렴 비교 준비
+                </button>
               )}
-              {!["1,1,1", "2,2,2", "3,3,3", "4,4,4"].includes(kmeshValue) && (
-                <option value={kmeshValue}>{spec.kmesh.join(" × ")}</option>
+            </div>
+          ) : (
+            <label className="field">
+              k점 격자
+              <select
+                aria-label="k점 격자"
+                value={kmeshValue}
+                onChange={(e) =>
+                  update({ kmesh: e.target.value.split(",").map(Number) })
+                }
+              >
+                <option value="1,1,1">Γ · 1 × 1 × 1 (빠른 예제)</option>
+                <option value="2,2,2">2 × 2 × 2</option>
+                <option value="3,3,3">3 × 3 × 3</option>
+                {(expert || kmeshValue === "4,4,4") && (
+                  <option value="4,4,4">4 × 4 × 4 (64개 k점)</option>
+                )}
+                {!["1,1,1", "2,2,2", "3,3,3", "4,4,4"].includes(kmeshValue) && (
+                  <option value={kmeshValue}>{spec.kmesh.join(" × ")}</option>
+                )}
+              </select>
+              {kmeshValue === "4,4,4" && (
+                <small>
+                  촘촘한 격자는 계산 시간과 메모리 사용량을 늘립니다.
+                </small>
               )}
-            </select>
-            {kmeshValue === "4,4,4" && (
-              <small>촘촘한 격자는 계산 시간과 메모리 사용량을 늘립니다.</small>
-            )}
-          </label>
+            </label>
+          )}
         </>
       )}
       {["tda", "tddft", "tdhf", "eomccsd"].includes(spec.task) && (
@@ -946,7 +1105,10 @@ export default function Settings({
                 원소별 기저 <small>선택 · JSON</small>
                 <textarea
                   value={elementBasis}
-                  onChange={(e) => setElementBasis(e.target.value)}
+                  onChange={(e) => {
+                    onDraftChange();
+                    setElementBasis(e.target.value);
+                  }}
                   placeholder={'{"O":"def2-svp","H":"sto-3g"}'}
                   rows={2}
                 />
@@ -955,7 +1117,10 @@ export default function Settings({
                 ECP <small>선택 · 이름 또는 JSON</small>
                 <input
                   value={ecp}
-                  onChange={(e) => setEcp(e.target.value)}
+                  onChange={(e) => {
+                    onDraftChange();
+                    setEcp(e.target.value);
+                  }}
                   placeholder="원소·기저와 호환 여부 확인"
                 />
               </label>

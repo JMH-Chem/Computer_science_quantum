@@ -1,7 +1,8 @@
 import { ChevronDown, Trash2 } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { api } from "./api";
-import type { Atom } from "./types";
+import ConformerBatches from "./ConformerBatches";
+import type { Atom, Spec } from "./types";
 import Viewer from "./Viewer";
 import "./structure-builder.css";
 
@@ -15,7 +16,13 @@ type GraphAtom = {
 };
 type GraphBond = { begin: number; end: number; order: BondOrder };
 type Graph = { atoms: GraphAtom[]; bonds: GraphBond[] };
-type Prepared = {
+export type StructurePreparation = {
+  conformers: number;
+  seed: number;
+} & (
+  { format: "name" | "smiles"; content: string } | ({ format: "graph" } & Graph)
+);
+export type PreparedStructure = {
   name: string;
   smiles: string;
   charge: number;
@@ -26,6 +33,7 @@ type Prepared = {
   requested_conformers: number;
   embedded_conformers: number;
   graph_editable: boolean;
+  fingerprint: string;
   graph: Graph;
   conformers: {
     atoms: Atom[];
@@ -291,9 +299,13 @@ export type StructureSelection = {
 export default function StructureBuilder({
   onApply,
   disabled = false,
+  quantumSpec,
+  onOpenJob,
 }: {
   onApply: (selection: StructureSelection) => void;
   disabled?: boolean;
+  quantumSpec?: Spec;
+  onOpenJob?: (id: string) => void;
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -311,12 +323,16 @@ export default function StructureBuilder({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [result, setResult] = useState<Prepared | null>(null);
+  const [prepared, setPrepared] = useState<{
+    input: StructurePreparation;
+    result: PreparedStructure;
+  } | null>(null);
   const [selected, setSelected] = useState(0);
+  const result = prepared?.result;
   const conformer = result?.conformers[selected];
 
   function clearPreview() {
-    setResult(null);
+    setPrepared(null);
     setStatus("");
     setError("");
   }
@@ -326,19 +342,17 @@ export default function StructureBuilder({
     if (pending || disabled) return;
     clearPreview();
     setPending(true);
-    const input = format === "graph" ? graph : { content };
+    const options = { conformers: Number(count), seed: Number(seed) };
+    const input: StructurePreparation =
+      format === "graph"
+        ? { ...options, format, ...graph }
+        : { ...options, format, content };
     try {
-      setResult(
-        await api<Prepared>("/structures/prepare", {
-          method: "POST",
-          body: JSON.stringify({
-            ...input,
-            format,
-            conformers: Number(count),
-            seed: Number(seed),
-          }),
-        }),
-      );
+      const result = await api<PreparedStructure>("/structures/prepare", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      setPrepared({ input, result });
       setSelected(0);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : String(problem));
@@ -528,6 +542,14 @@ export default function StructureBuilder({
           )}
           {status && <p role="status">{status}</p>}
         </div>
+      )}
+      {open && quantumSpec && (
+        <ConformerBatches
+          prepared={prepared}
+          spec={quantumSpec}
+          disabled={disabled || pending}
+          onOpenJob={onOpenJob}
+        />
       )}
     </details>
   );

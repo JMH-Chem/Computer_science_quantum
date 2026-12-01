@@ -7,6 +7,8 @@ Relative energies use the lowest ranked candidate as the zero in kcal/mol.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Literal
 
 import numpy as np
@@ -227,7 +229,7 @@ def prepare_structure(body: StructurePrepareInput) -> dict:
         raise ValueError("유효한 힘장 수렴 구조를 얻지 못했습니다.")
     ranked.sort(key=lambda item: (item[0], item[1]))
     lowest_energy = ranked[0][0]
-    return {
+    preview = {
         "name": name, "smiles": smiles, "charge": charge, "spin": spin,
         "rdkit_version": rdBase.rdkitVersion, "force_field": force_field, "seed": body.seed,
         "requested_conformers": body.conformers, "embedded_conformers": len(embedded),
@@ -239,3 +241,5 @@ def prepare_structure(body: StructurePrepareInput) -> dict:
             for energy, _, positions in ranked
         ],
     }
+    serialized = json.dumps(preview, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return {**preview, "fingerprint": hashlib.sha256(serialized.encode()).hexdigest()}

@@ -1,0 +1,43 @@
+.learner-start .run-button[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.learner-start .learner-run-status:empty {
+  margin: 0;
+}
+
+.learner-start .learner-run-status:not(:empty) {
+  margin: 8px 0 0;
+  padding: 7px 9px;
+  color: var(--ink);
+  background: var(--soft);
+  border-left: 2px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.learner-actions:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.learner-actions button {
+  min-height: 36px;
+}
+
+.learner-result-question {
+  margin-top: 8px;
+}
+
+.learner-result-question summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.learner-result-question p {
+  margin-top: 4px;
+}

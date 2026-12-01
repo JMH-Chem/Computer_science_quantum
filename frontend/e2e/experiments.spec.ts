@@ -231,6 +231,7 @@ test("guided experiment: real three-basis water run, ordered comparison, reload 
 test("guided experiment: lost creation response retries the persisted request without duplicate jobs", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
   let lost = false;
   let originalId = "";
   const requests: Record<string, unknown>[] = [];
@@ -250,26 +251,48 @@ test("guided experiment: lost creation response retries the persisted request wi
     } else await route.continue();
   });
   await openLab(page);
-  await page
-    .getByLabel("실험 이름", { exact: true })
-    .fill(`응답 복구 E2E ${Date.now()}`);
+  const name = `응답 복구 E2E ${Date.now()}`;
+  await page.getByLabel("실험 이름", { exact: true }).fill(name);
   await page
     .getByRole("button", { name: "기저 3개 비교 시작", exact: true })
     .click();
-  await expect(
-    page.getByRole("button", { name: "같은 요청 다시 보내기", exact: true }),
-  ).toBeVisible();
+  const feedback = page.locator(".lab-prediction").getByRole("status");
+  const retry = feedback.getByRole("button", {
+    name: "같은 요청 다시 보내기",
+    exact: true,
+  });
+  await expect(retry).toBeFocused();
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await expect(feedback).toContainText(
+    "같은 요청을 다시 보내면 기존 실험을 확인합니다.",
+  );
   expect(originalId).toBeTruthy();
   await page.reload();
-  await page
-    .getByRole("button", { name: "같은 요청 다시 보내기", exact: true })
-    .click();
+  await expect(retry).toHaveCount(1);
+  await expect(retry).toBeFocused();
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name, exact: true })).toBeFocused();
   await expect(page.getByTestId("experiment-status")).toContainText(
     "3개 계산 완료",
     {
       timeout: 150000,
     },
   );
+  await expect(page.getByTestId("experiment-status")).toHaveAttribute(
+    "role",
+    "status",
+  );
+  await expect(
+    page.getByRole("region", { name: "실험 결과 표" }),
+  ).toHaveAttribute("tabindex", "0");
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
   expect(await selectedExperiment(page)).toBe(originalId);
   expect(requests).toHaveLength(2);
   expect(requests[1]).toEqual(requests[0]);

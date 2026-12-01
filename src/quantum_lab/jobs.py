@@ -42,9 +42,12 @@ class JobManager:
         self._wake.set()
         return record
 
-    def submit_experiment(self, payload: dict, specs: list[dict]) -> dict:
+    def submit_experiment(self, payload: dict, specs: list[dict], *, definition: dict | None = None) -> dict:
         with self._lock:
-            experiment = self.store.create_experiment(payload, specs)
+            if definition is None:
+                experiment = self.store.create_experiment(payload, specs)
+            else:
+                experiment = self.store.create_experiment(payload, specs, definition=definition)
         self._wake.set()
         return experiment
 

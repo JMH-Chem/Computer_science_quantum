@@ -2,8 +2,13 @@ import { useMemo, useState } from "react";
 import type { Data } from "plotly.js";
 import Chart from "./Chart";
 import Viewer from "./Viewer";
+import {
+  isStoredStructure,
+  isTerminalMotionFrame,
+  storedStructureXyz,
+  type StoredStructure,
+} from "./researchFollowup";
 import type { Atom, Result, Spec } from "./types";
-import { xyzText } from "./types";
 import "./properties.css";
 
 type SaddleAnalysis = {
@@ -15,17 +20,20 @@ type SaddleAnalysis = {
   stationarity_threshold_hartree_per_bohr: number;
   minimum?: boolean;
 };
-type StructureFrame = {
+type StructureFrame = StoredStructure & {
   step: number;
   energy_hartree: number | null;
-  atoms: Atom[];
-  lattice?: number[][];
 };
 type ReactionPath = {
   direction: "forward" | "backward";
   converged: boolean;
   points: (StructureFrame & { relative_energy_hartree: number })[];
-  endpoint?: SaddleAnalysis | null;
+  endpoint?:
+    | (SaddleAnalysis &
+        Partial<StoredStructure> & {
+          energy_hartree?: number | null;
+        })
+    | null;
   warning?: string | null;
 };
 type ResearchResult = Result & {
@@ -76,27 +84,44 @@ const number = (value: unknown, digits = 6) =>
     ? value.toFixed(digits)
     : "—";
 
-function StructureFrames({ frames }: { frames: StructureFrame[] }) {
+type PrepareSinglePoint = (geometry: StoredStructure, name: string) => void;
+type StructureChoice = {
+  title: string;
+  filename: string;
+  geometry: StoredStructure;
+  energy: number | null | undefined;
+};
+
+function StructureChoices({
+  choices,
+  onPrepareSinglePoint,
+}: {
+  choices: StructureChoice[];
+  onPrepareSinglePoint?: PrepareSinglePoint;
+}) {
   const [selected, setSelected] = useState(0);
   const [showViewer, setShowViewer] = useState(false);
-  const frame = frames[Math.min(selected, frames.length - 1)];
-  if (!frame?.atoms.length) return null;
-  const xyz = encodeURIComponent(xyzText(frame.atoms));
+  const index = Math.min(selected, choices.length - 1);
+  const choice = choices[index];
+  if (!choice) return null;
+  const xyz = encodeURIComponent(storedStructureXyz(choice.geometry));
   return (
     <div className="mode-controls">
       <label className="field">
         저장 구조
         <select
           aria-label="저장 구조"
-          value={Math.min(selected, frames.length - 1)}
+          value={index}
           onChange={(event) => setSelected(Number(event.target.value))}
         >
-          {frames.map((item, index) => (
-            <option key={index} value={index}>
-              단계 {item.step}
-              {item.energy_hartree == null
-                ? " · 에너지 계산 전"
-                : " · " + number(item.energy_hartree, 8) + " Eh"}
+          {choices.map((item, index) => (
+            <option key={item.filename} value={index}>
+              {item.title}
+              {Number.isFinite(item.energy)
+                ? " · " + number(item.energy, 8) + " Eh"
+                : item.energy === null
+                  ? " · 에너지 미계산"
+                  : " · 에너지 기록 없음"}
             </option>
           ))}
         </select>
@@ -112,22 +137,61 @@ function StructureFrames({ frames }: { frames: StructureFrame[] }) {
       <a
         className="text-button"
         href={"data:chemical/x-xyz;charset=utf-8," + xyz}
-        download={"step-" + frame.step + ".xyz"}
+        download={choice.filename}
       >
         선택한 구조 XYZ
       </a>
-      {showViewer && <Viewer atoms={frame.atoms} lattice={frame.lattice} />}
+      {onPrepareSinglePoint && (
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => onPrepareSinglePoint(choice.geometry, choice.title)}
+        >
+          선택한 구조로 새 계산
+        </button>
+      )}
+      {showViewer && (
+        <Viewer
+          atoms={choice.geometry.atoms}
+          lattice={choice.geometry.lattice}
+        />
+      )}
     </div>
   );
 }
 
-function IrcPaths({ paths }: { paths: ReactionPath[] }) {
-  const available = paths.filter((path) => path.points.length > 0);
+function IrcPaths({
+  paths,
+  onPrepareSinglePoint,
+}: {
+  paths: ReactionPath[];
+  onPrepareSinglePoint?: PrepareSinglePoint;
+}) {
+  const available = paths.filter(
+    (path) =>
+      path.points.some(isStoredStructure) || isStoredStructure(path.endpoint),
+  );
   const [direction, setDirection] = useState<ReactionPath["direction"]>(
     available[0]?.direction ?? "forward",
   );
   const selected =
     available.find((path) => path.direction === direction) ?? available[0];
+  const choices: StructureChoice[] =
+    selected?.points.filter(isStoredStructure).map((point) => ({
+      title:
+        "IRC " + directionNames[selected.direction] + " 단계 " + point.step,
+      filename: "irc-" + selected.direction + "-step-" + point.step + ".xyz",
+      geometry: point,
+      energy: point.energy_hartree,
+    })) ?? [];
+  if (selected && isStoredStructure(selected.endpoint)) {
+    choices.push({
+      title: "IRC " + directionNames[selected.direction] + " 끝점",
+      filename: "irc-" + selected.direction + "-endpoint.xyz",
+      geometry: selected.endpoint,
+      energy: selected.endpoint.energy_hartree,
+    });
+  }
   const chart = useMemo<Data[]>(
     () =>
       paths
@@ -206,7 +270,11 @@ function IrcPaths({ paths }: { paths: ReactionPath[] }) {
               ))}
             </select>
           </label>
-          <StructureFrames key={selected.direction} frames={selected.points} />
+          <StructureChoices
+            key={selected.direction}
+            choices={choices}
+            onPrepareSinglePoint={onPrepareSinglePoint}
+          />
         </>
       )}
     </>
@@ -217,10 +285,12 @@ function ReactionResults({
   result,
   jobId,
   onPrepareIRC,
+  onPrepareSinglePoint,
 }: {
   result: ResearchResult;
   jobId?: string;
   onPrepareIRC?: (atoms: Atom[]) => void;
+  onPrepareSinglePoint?: PrepareSinglePoint;
 }) {
   const reaction = result.reaction;
   if (!reaction) return null;
@@ -300,27 +370,56 @@ function ReactionResults({
             이 구조로 IRC 준비
           </button>
         )}
-      {reaction.paths?.length ? <IrcPaths paths={reaction.paths} /> : null}
+      {reaction.paths?.length ? (
+        <IrcPaths
+          paths={reaction.paths}
+          onPrepareSinglePoint={onPrepareSinglePoint}
+        />
+      ) : null}
     </section>
   );
 }
 
 function DynamicsResults({
   dynamics,
+  lattice,
+  onPrepareSinglePoint,
 }: {
   dynamics: NonNullable<ResearchResult["dynamics"]>;
+  lattice?: number[][] | null;
+  onPrepareSinglePoint?: PrepareSinglePoint;
 }) {
+  const frames = useMemo(
+    () => dynamics.frames.filter(isStoredStructure),
+    [dynamics.frames],
+  );
+  const lastEvaluated = [...frames]
+    .reverse()
+    .find((frame) => Number.isFinite(frame.energy_hartree));
+  const choices: StructureChoice[] = frames.map((frame) => {
+    const title = isTerminalMotionFrame(frame, dynamics)
+      ? "MD 마지막 적분 구조"
+      : frame === lastEvaluated
+        ? "MD 마지막 에너지 계산 구조"
+        : "MD 단계 " + frame.step;
+    return {
+      title: title + " · " + number(frame.time_fs, 2) + " fs",
+      filename: "step-" + frame.step + ".xyz",
+      geometry: { ...frame, lattice: frame.lattice ?? lattice },
+      energy: frame.energy_hartree,
+    };
+  });
   const chart = useMemo<Data[]>(
     () => [
       {
         type: "scatter",
         mode: "lines+markers",
-        x: dynamics.frames.map((frame) => frame.time_fs),
-        y: dynamics.frames.map((frame) => frame.energy_hartree),
+        x: frames.map((frame) => frame.time_fs),
+        y: frames.map((frame) => frame.energy_hartree),
         line: { color: "#285f8f" },
       },
     ],
-    [dynamics],
+    [frames],
   );
   return (
     <section className="advanced-results" data-testid="espresso-dynamics">
@@ -329,21 +428,32 @@ function DynamicsResults({
         고정 셀 NVE · 초기 속도 0 · 시간 간격 {number(dynamics.timestep_fs, 2)}{" "}
         fs · 완료 단계 {dynamics.completed_steps}/{dynamics.requested_steps}
       </p>
-      {dynamics.frames.length > 0 && (
+      {frames.length > 0 && (
         <>
           <Chart
             data={chart}
             xTitle="시뮬레이션 시간 / fs"
             yTitle="전자 구조 에너지 / Eh"
           />
-          <StructureFrames frames={dynamics.frames} />
+          <StructureChoices
+            choices={choices}
+            onPrepareSinglePoint={onPrepareSinglePoint}
+          />
         </>
       )}
     </section>
   );
 }
 
-function EspressoResults({ result }: { result: ResearchResult }) {
+function EspressoResults({
+  result,
+  inputLattice,
+  onPrepareSinglePoint,
+}: {
+  result: ResearchResult;
+  inputLattice?: number[][] | null;
+  onPrepareSinglePoint?: PrepareSinglePoint;
+}) {
   const voigt = ["xx", "yy", "zz", "yz", "xz", "xy"];
   const lattice = result.lattice ?? [];
   const forces = result.forces_ev_angstrom ?? [];
@@ -448,9 +558,25 @@ function EspressoResults({ result }: { result: ResearchResult }) {
         </details>
       )}
       {result.optimization?.length ? (
-        <StructureFrames frames={result.optimization} />
+        <StructureChoices
+          choices={result.optimization
+            .filter(isStoredStructure)
+            .map((frame) => ({
+              title: "격자 최적화 단계 " + frame.step,
+              filename: "step-" + frame.step + ".xyz",
+              geometry: frame,
+              energy: frame.energy_hartree,
+            }))}
+          onPrepareSinglePoint={onPrepareSinglePoint}
+        />
       ) : null}
-      {result.dynamics && <DynamicsResults dynamics={result.dynamics} />}
+      {result.dynamics && Array.isArray(result.dynamics.frames) && (
+        <DynamicsResults
+          dynamics={result.dynamics}
+          lattice={result.lattice ?? inputLattice}
+          onPrepareSinglePoint={onPrepareSinglePoint}
+        />
+      )}
     </section>
   );
 }
@@ -462,6 +588,7 @@ export default function ResearchResults({
   error,
   jobId,
   onPrepareIRC,
+  onPrepareSinglePoint,
 }: {
   result?: ResearchResult | null;
   spec?: Spec;
@@ -469,6 +596,7 @@ export default function ResearchResults({
   error?: string | null;
   jobId?: string;
   onPrepareIRC?: (atoms: Atom[]) => void;
+  onPrepareSinglePoint?: PrepareSinglePoint;
 }) {
   const espresso =
     spec?.crystal_engine === "espresso" ||
@@ -566,9 +694,16 @@ export default function ResearchResults({
           result={result}
           jobId={jobId}
           onPrepareIRC={onPrepareIRC}
+          onPrepareSinglePoint={onPrepareSinglePoint}
         />
       )}
-      {espresso && <EspressoResults result={result} />}
+      {espresso && (
+        <EspressoResults
+          result={result}
+          inputLattice={spec?.lattice}
+          onPrepareSinglePoint={onPrepareSinglePoint}
+        />
+      )}
     </div>
   );
 }

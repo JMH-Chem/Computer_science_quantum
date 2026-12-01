@@ -1,29 +1,21 @@
-# 수소 결합 체험
+# 수소 분자의 결합 거리
 
-Quantum Lab 상단의 **수소 결합 체험**에서 원자 사이 거리 다섯 개를 탐색할 수
-있습니다. H₂ 계산이 끝난 학습 화면에서도 바로 들어갈 수 있습니다. **H₂ 결합 거리
-직접 계산하기**를 누르면 학습 실험에서 같은 조건을 선택합니다.
+[공개 체험 열기](https://jmh-chem.github.io/Computer_science_quantum/)
 
-## 계산 서버 없이 보기
+거리 다섯 개 중 하나를 고르면 수소 분자의 모식도와 그 거리에서 미리 계산한 에너지가 함께 바뀝니다. 앱 안에서는 **수소 분자의 결합 거리 직접 계산하기**로 같은 조건의 새 학습 실험을 열 수 있습니다.
 
-개발 환경에서 한 번 빌드합니다.
+## 오프라인에서 열기
+
+[체험 HTML 내려받기](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.4.0/guide.html)를 눌러 저장한 파일을 브라우저로 엽니다. 그림·스타일·계산값을 파일 하나에 담았습니다.
+
+소스에서 체험 파일만 다시 만들려면 다음 명령을 사용합니다.
 
 ```bash
 npm --prefix frontend ci
-npm --prefix frontend run build
+npm --prefix frontend run build:guide
 ```
 
-`frontend/dist/`를 정적 파일 서버로 제공한 뒤 `guide.html`을 엽니다. 예를 들어
-이 저장소에서 Python이 이미 설치된 컴퓨터로 오프라인에서 실행할 수 있습니다.
-
-```bash
-python3 -m http.server 8765 --bind 127.0.0.1 --directory frontend/dist
-```
-
-브라우저에서 `http://127.0.0.1:8765/guide.html`을 방문합니다. 배포된 정적 페이지를
-여는 학습자에게 Node.js, Python 또는 Quantum Lab 설치가 필요 없습니다. 페이지는
-번들에 포함된 파일만 읽습니다. 빌드 폴더를 함께 보관해야 하며 브라우저에서
-`file://` 주소로 HTML만 직접 열면 모듈을 불러오지 못할 수 있습니다.
+산출물은 `frontend/dist/guide.html`입니다. 공식 GitHub Pages는 같은 파일을 `gh-pages` 브랜치의 `index.html`로 제공합니다.
 
 ## 계산 데이터
 

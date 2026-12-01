@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from math import prod
 from numbers import Integral
 from typing import Literal
 from uuid import UUID
@@ -9,6 +10,11 @@ from uuid import UUID
 import numpy as np
 from ase.data import atomic_numbers
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+QE_KMESH_AXIS_LIMIT = 16
+QE_KMESH_MAX_POINTS = 512
+QE_DEFAULT_ECUTWFC_RY = 40
+QE_DEFAULT_ECUTRHO_RY = 320
 
 
 @lru_cache(maxsize=256)
@@ -119,13 +125,6 @@ class JobSpec(BaseModel):
             raise ValueError("빈 기저/ECP 사전은 사용할 수 없습니다.")
         return normalized if isinstance(value, dict) else value.strip()
 
-    @field_validator("kmesh")
-    @classmethod
-    def kmesh_bounds(cls, value):
-        if any(x < 1 or x > 4 for x in value):
-            raise ValueError("첫 버전의 k점 격자는 축마다 1~4입니다.")
-        return value
-
     @field_validator("mesh")
     @classmethod
     def mesh_bounds(cls, value):
@@ -136,6 +135,13 @@ class JobSpec(BaseModel):
     @model_validator(mode="after")
     def compatible(self):
         espresso = self.crystal_engine == "espresso"
+        if espresso:
+            if any(axis < 1 or axis > QE_KMESH_AXIS_LIMIT for axis in self.kmesh):
+                raise ValueError(f"Quantum ESPRESSO k점 격자는 축마다 1~{QE_KMESH_AXIS_LIMIT}입니다.")
+            if prod(self.kmesh) > QE_KMESH_MAX_POINTS:
+                raise ValueError(f"Quantum ESPRESSO 전체 k점 격자는 {QE_KMESH_MAX_POINTS}개까지 지원합니다.")
+        elif any(axis < 1 or axis > 4 for axis in self.kmesh):
+            raise ValueError("PySCF k점 격자는 축마다 1~4입니다.")
         if not espresso and any(value is not None for value in (
             self.qe_ecutwfc_ry, self.qe_ecutrho_ry, self.qe_smearing_ev, self.qe_md_steps, self.qe_md_timestep_fs,
         )):
@@ -143,7 +149,7 @@ class JobSpec(BaseModel):
         if espresso:
             if self.domain != "crystal" or self.task not in {"single_point", "cell_optimize", "molecular_dynamics"}:
                 raise ValueError("Quantum ESPRESSO는 결정 단일점·격자 최적화·동역학을 지원합니다.")
-            if (self.qe_ecutrho_ry or 320) < 4 * (self.qe_ecutwfc_ry or 40):
+            if (self.qe_ecutrho_ry or QE_DEFAULT_ECUTRHO_RY) < 4 * (self.qe_ecutwfc_ry or QE_DEFAULT_ECUTWFC_RY):
                 raise ValueError("밀도 컷오프는 파동함수 컷오프의 네 배 이상을 지정하세요.")
             if self.task != "molecular_dynamics" and (self.qe_md_steps is not None or self.qe_md_timestep_fs is not None):
                 raise ValueError("동역학 단계와 시간 간격은 결정 동역학 작업에만 사용합니다.")
@@ -203,6 +209,8 @@ class JobSpec(BaseModel):
         if self.domain == "crystal":
             if self.lattice is None or not np.isfinite(self.lattice).all() or abs(np.linalg.det(self.lattice)) < 1e-6:
                 raise ValueError("독립적인 세 격자 벡터가 필요합니다.")
+            if espresso and np.linalg.det(self.lattice) <= 1e-6:
+                raise ValueError("Quantum ESPRESSO에는 오른손 방향의 유효한 단위격자가 필요합니다.")
             if self.charge or self.spin or not self.restricted:
                 if espresso:
                     raise ValueError("Quantum ESPRESSO 경로는 중성·비분극(스핀 0) 결정을 지원합니다.")

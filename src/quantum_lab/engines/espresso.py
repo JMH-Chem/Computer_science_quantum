@@ -21,7 +21,7 @@ from ase import Atoms
 from ase.io.espresso import write_espresso_in
 from ase.units import create_units
 
-from ..models import JobSpec
+from ..models import QE_DEFAULT_ECUTRHO_RY, QE_DEFAULT_ECUTWFC_RY, JobSpec
 from .periodic_analysis import crystal_properties
 
 EXECUTABLE_ENV = "QUANTUM_LAB_QE_EXECUTABLE"
@@ -75,7 +75,8 @@ def _prepare_pseudos(symbols: list[str], source: Path, target: Path) -> tuple[di
 
 def _write_input(path: Path, spec: JobSpec, atoms: Atoms, pseudos: dict) -> dict:
     task = spec.task
-    wfc, rho = spec.qe_ecutwfc_ry or 40, spec.qe_ecutrho_ry or 320
+    wfc = spec.qe_ecutwfc_ry or QE_DEFAULT_ECUTWFC_RY
+    rho = spec.qe_ecutrho_ry or QE_DEFAULT_ECUTRHO_RY
     smearing = spec.qe_smearing_ev
     control = {
         "calculation": _CALCULATIONS[task], "prefix": "quantum-lab", "outdir": "./scratch",

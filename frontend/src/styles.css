@@ -24,7 +24,6 @@
 }
 body {
   margin: 0;
-  min-width: 360px;
 }
 button,
 input,
@@ -330,6 +329,12 @@ a svg {
 }
 .coordinate-input {
   color: var(--ink);
+}
+.coordinate-input[aria-invalid="true"] {
+  border-color: #963f35;
+}
+.field .coordinate-error {
+  color: #963f35;
 }
 .setup-note {
   font-size: 11px;
@@ -1286,23 +1291,24 @@ td:not(:first-child) {
   font-size: 11px;
   max-height: 300px;
 }
-.drawer-backdrop {
-  position: fixed;
-  inset: 0;
+.history-drawer::backdrop {
   background: #242b304d;
-  z-index: 10;
 }
 .history-drawer {
   position: fixed;
-  right: 0;
-  top: 0;
-  bottom: 0;
+  inset: 0 0 0 auto;
   width: 360px;
   max-width: 95vw;
-  z-index: 11;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
   background: var(--surface);
+  border: 0;
   border-left: 1px solid var(--border);
   overflow: auto;
+  overscroll-behavior: contain;
   box-shadow: -5px 0 18px #242b3014;
 }
 .drawer-intro {

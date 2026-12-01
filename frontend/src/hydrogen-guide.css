@@ -82,6 +82,11 @@
   margin: 0 0 8px;
 }
 
+.hydrogen-guide-picker > p {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
 .hydrogen-guide-picker > div,
 .hydrogen-guide-next {
   display: flex;

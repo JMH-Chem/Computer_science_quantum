@@ -153,7 +153,13 @@ def build_release(repository: Path, output: Path, *, offline=False) -> Path:
         release.mkdir(parents=True, exist_ok=False)
         shutil.copyfile(wheel, release / wheel.name)
         shutil.copyfile(requirements, release / requirements.name)
+        git_commit = None
+        if (repository / ".git").exists() and shutil.which("git"):
+            status = subprocess.check_output(["git", "status", "--porcelain"], cwd=repository, text=True)
+            if not status.strip():
+                git_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repository, text=True).strip()
         manifest = {
+            "git_commit": git_commit,
             "created_at": stamp.isoformat(), "name": snapshot["name"], "version": snapshot["version"],
             "wheel": {"filename": wheel.name, "sha256": sha256(wheel), "bytes": wheel.stat().st_size},
             "requirements": {"filename": requirements.name, "sha256": sha256(requirements)},
@@ -168,6 +174,18 @@ def build_release(repository: Path, output: Path, *, offline=False) -> Path:
         }
         (release / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                               encoding="utf-8")
+        shutil.copy(repository / "scripts" / "install-linux.sh", release / "install-linux.sh")
+        with zipfile.ZipFile(wheel) as source:
+            (release / "guide.html").write_bytes(source.read("quantum_lab/static/guide.html"))
+        documents = [release / filename for filename in (wheel.name, requirements.name, "manifest.json",
+                                                         "install-linux.sh", "guide.html")]
+        checksums = release / "SHA256SUMS"
+        checksums.write_text("".join(f"{sha256(document)}  {document.name}\n" for document in documents),
+                             encoding="utf-8")
+        with zipfile.ZipFile(release / f"quantum-lab-{snapshot['version']}-linux.zip", "w",
+                             compression=zipfile.ZIP_DEFLATED) as archive:
+            for document in [*documents, checksums]:
+                archive.write(document, document.name)
         return release
 
 

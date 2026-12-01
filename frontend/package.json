@@ -1,13 +1,14 @@
 {
   "name": "quantum-lab-ui",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run build:guide",
     "preview": "vite preview --host 127.0.0.1",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:guide": "node scripts/build-guide.mjs"
   },
   "dependencies": {
     "3dmol": "^2.5.3",

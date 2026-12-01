@@ -639,6 +639,9 @@
   min-width: 0;
 }
 .lab-pending {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
   border-color: #d7c99f;
   border-left-color: #9a792d;
   color: #705a28;
@@ -653,8 +656,18 @@
   line-height: 1.7;
 }
 .lab-pending > button {
-  margin-left: auto;
-  white-space: nowrap;
+  grid-column: 2;
+  justify-self: start;
+  text-align: left;
+}
+.lab-submit-feedback {
+  margin: 12px 0 0;
+}
+.lab-submit-feedback:focus-visible,
+.lab-run-title h2:focus-visible,
+.lab-table-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .lab-loading {
   display: flex;
@@ -881,16 +894,11 @@
     flex-direction: column;
     gap: 10px;
   }
-  .lab-error,
-  .lab-pending {
+  .lab-error {
     flex-wrap: wrap;
     padding: 12px;
   }
-  .lab-pending > div {
-    flex: 1;
-    min-width: 0;
-  }
-  .lab-pending > button {
-    margin-left: 28px;
+  .lab-pending {
+    padding: 12px;
   }
 }

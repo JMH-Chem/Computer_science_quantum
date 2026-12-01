@@ -15,6 +15,7 @@ from .experiment_science import build_specs, summarize, templates
 from .storage import ExperimentConflict, dumps, now
 
 router = APIRouter(prefix="/experiments", tags=["experiments"])
+_BATCH_TEMPLATES = ("conformer_batch_v1", "qe_convergence_v1")
 
 
 class CreateExperiment(BaseModel):
@@ -38,6 +39,8 @@ class CreateExperiment(BaseModel):
 
 def _detail(request: Request, experiment_id: str) -> dict:
     experiment, jobs = request.app.state.store.experiment_bundle(experiment_id)
+    if experiment["template_id"] in _BATCH_TEMPLATES:
+        raise KeyError(experiment_id)
     return summarize(experiment, jobs)
 
 
@@ -48,7 +51,9 @@ def experiment_templates():
 
 @router.get("")
 def list_experiments(request: Request):
-    return [_detail(request, experiment["id"]) for experiment in request.app.state.store.list_experiments()]
+    store = request.app.state.store
+    return [_detail(request, experiment["id"])
+            for experiment in store.list_experiments(exclude_template_ids=_BATCH_TEMPLATES)]
 
 
 @router.post("", status_code=201)
@@ -71,8 +76,46 @@ def get_experiment(experiment_id: str, request: Request):
 
 @router.post("/{experiment_id}/cancel")
 def cancel_experiment(experiment_id: str, request: Request):
+    _detail(request, experiment_id)
     request.app.state.manager.cancel_experiment(experiment_id)
     return _detail(request, experiment_id)
+
+
+def export_json_bundle(store, detail: dict) -> dict:
+    # Include the actual basis definitions, citations and event records so
+    # the downloaded comparison retains its numerical provenance offline.
+    artifacts = {}
+    unavailable_artifacts = {}
+    for job in detail["jobs"]:
+        files = {}
+        unavailable = {}
+        directory = store.job_dir(job["id"])
+        for filename in ("basis.json", "basis-references.txt", "periodic_basis.json"):
+            path = directory / filename
+            try:
+                if path.is_file() and not path.is_symlink():
+                    text = path.read_text(encoding="utf-8")
+                    files[filename] = json.loads(text) if filename.endswith(".json") else text
+            except json.JSONDecodeError:
+                unavailable[filename] = {
+                    "reason": "invalid_json", "message": "Artifact is incomplete or invalid JSON; omitted.",
+                }
+            except UnicodeError:
+                unavailable[filename] = {
+                    "reason": "invalid_encoding", "message": "Artifact is not valid UTF-8; omitted.",
+                }
+            except OSError:
+                unavailable[filename] = {
+                    "reason": "unreadable", "message": "Artifact could not be read; omitted.",
+                }
+        artifacts[job["id"]] = files
+        if unavailable:
+            unavailable_artifacts[job["id"]] = unavailable
+    return {
+        **detail, "export_format_version": 1, "exported_at": now(),
+        "job_artifacts": artifacts, "unavailable_artifacts": unavailable_artifacts,
+        "events": {job["id"]: store.events(job["id"]) for job in detail["jobs"]},
+    }
 
 
 @router.get("/{experiment_id}/export")
@@ -80,39 +123,7 @@ def export_experiment(experiment_id: str, request: Request, format: str = "json"
     detail = _detail(request, experiment_id)
     store = request.app.state.store
     if format == "json":
-        # Include the actual basis definitions, citations and event records so
-        # the downloaded comparison retains its numerical provenance offline.
-        artifacts = {}
-        unavailable_artifacts = {}
-        for job in detail["jobs"]:
-            files = {}
-            unavailable = {}
-            directory = store.job_dir(job["id"])
-            for filename in ("basis.json", "basis-references.txt", "periodic_basis.json"):
-                path = directory / filename
-                try:
-                    if path.is_file() and not path.is_symlink():
-                        text = path.read_text(encoding="utf-8")
-                        files[filename] = json.loads(text) if filename.endswith(".json") else text
-                except json.JSONDecodeError:
-                    unavailable[filename] = {
-                        "reason": "invalid_json", "message": "Artifact is incomplete or invalid JSON; omitted.",
-                    }
-                except UnicodeError:
-                    unavailable[filename] = {
-                        "reason": "invalid_encoding", "message": "Artifact is not valid UTF-8; omitted.",
-                    }
-                except OSError:
-                    unavailable[filename] = {
-                        "reason": "unreadable", "message": "Artifact could not be read; omitted.",
-                    }
-            artifacts[job["id"]] = files
-            if unavailable:
-                unavailable_artifacts[job["id"]] = unavailable
-        content = dumps({**detail, "export_format_version": 1, "exported_at": now(),
-                         "job_artifacts": artifacts,
-                         "unavailable_artifacts": unavailable_artifacts,
-                         "events": {job["id"]: store.events(job["id"]) for job in detail["jobs"]}})
+        content = dumps(export_json_bundle(store, detail))
         media = "application/json"
     elif format == "csv":
         fields = ["ordinal", "job_id", "label", "value", "basis", "status", "comparable", "energy_hartree",
