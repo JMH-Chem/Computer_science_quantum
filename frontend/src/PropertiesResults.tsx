@@ -645,32 +645,47 @@ export function MaterialResults({
   const dos = result?.sampled_dos;
   const properties = result?.crystal_properties;
   const edges = result?.sampled_band_edges;
-  const data = useMemo<Data[]>(
-    () =>
-      dos
-        ? [
-            {
-              x: dos.energy_ev,
-              y: dos.density_states_per_ev,
-              name: "전체 상태",
-              type: "scatter",
-              mode: "lines",
-              line: { color: "#ad6546" },
-            },
-            {
-              x: dos.energy_ev,
-              y: dos.occupied_density_states_per_ev,
-              name: "점유 상태",
-              type: "scatter",
-              mode: "lines",
-              fill: "tozeroy",
-              line: { color: "#285f8f" },
-              fillcolor: "rgba(40,95,143,0.08)",
-            },
-          ]
-        : [],
-    [dos],
-  );
+  const [focusEdges, setFocusEdges] = useState(false);
+  const focused = dos?.grid_extended === true && focusEdges;
+  const scfGap = result?.sampled_scf_gap_ev;
+  const upperEdge =
+    typeof scfGap === "number" && Number.isFinite(scfGap) && scfGap > 0
+      ? scfGap + 5
+      : 10;
+  const data = useMemo<Data[]>(() => {
+    if (!dos) return [];
+    const first = focused
+      ? Math.max(0, dos.energy_ev.findIndex((energy) => energy >= -5) - 1)
+      : 0;
+    const after = focused
+      ? dos.energy_ev.findIndex((energy) => energy > upperEdge)
+      : -1;
+    const window = (values: number[]) =>
+      focused
+        ? values.slice(first, after === -1 ? undefined : after + 1)
+        : values;
+    const energy = window(dos.energy_ev);
+    return [
+      {
+        x: energy,
+        y: window(dos.density_states_per_ev),
+        name: "전체 상태",
+        type: "scatter",
+        mode: "lines",
+        line: { color: "#ad6546" },
+      },
+      {
+        x: energy,
+        y: window(dos.occupied_density_states_per_ev),
+        name: "점유 상태",
+        type: "scatter",
+        mode: "lines",
+        fill: "tozeroy",
+        line: { color: "#285f8f" },
+        fillcolor: "rgba(40,95,143,0.08)",
+      },
+    ];
+  }, [dos, focused, upperEdge]);
   if (!dos && !properties)
     return (
       <Empty
@@ -711,6 +726,39 @@ export function MaterialResults({
       )}
       {dos && (
         <>
+          {dos.grid_extended && (
+            <div className="comparison-controls">
+              <div
+                className="segmented"
+                role="group"
+                aria-label="DOS 표시 범위"
+              >
+                <button
+                  type="button"
+                  className={focused ? undefined : "active"}
+                  aria-pressed={!focused}
+                  onClick={() => setFocusEdges(false)}
+                >
+                  전체 범위
+                </button>
+                <button
+                  type="button"
+                  className={focused ? "active" : undefined}
+                  aria-pressed={focused}
+                  onClick={() => setFocusEdges(true)}
+                >
+                  밴드 가장자리
+                </button>
+              </div>
+              <p data-testid="dos-extended-grid">
+                확장 표시 격자{" "}
+                {(dos.grid_point_count ?? dos.energy_ev.length).toLocaleString(
+                  "ko-KR",
+                )}
+                점 · 적분과 CSV는 전체 범위 기준
+              </p>
+            </div>
+          )}
           <Chart
             data={data}
             xTitle="에너지 − SCF 격자 VBM / eV"

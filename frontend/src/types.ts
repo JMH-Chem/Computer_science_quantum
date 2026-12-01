@@ -275,6 +275,8 @@ export interface SampledDOS {
   expected_states: number;
   electron_integral: number;
   expected_electrons: number;
+  grid_point_count?: number;
+  grid_extended?: boolean;
   units: string;
   broadening: string;
   sample: string;

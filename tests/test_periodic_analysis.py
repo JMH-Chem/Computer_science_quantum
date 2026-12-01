@@ -62,7 +62,31 @@ def test_dos_gamma_width_is_standard_deviation_and_not_fermi_smearing():
     assert variance == pytest.approx(0.1**2, abs=1e-10)
     assert result["spin_degeneracy"] == 2
     assert result["kpoint_weights"] == [1]
+    assert result["grid_extended"] is False
     assert "표준편차" in " ".join(result["limitations"])
+
+
+def test_default_width_extends_uniform_dos_without_changing_orbital_weights():
+    centers_ev = np.array([[0.0, 3.0, 1276.0], [0.5, 4.1, 1273.75]])
+    energies = centers_ev / HARTREE_TO_EV
+    occupations = np.array([[2, 0, 0], [2, 0, 0]])
+    result = sampled_dos(energies, occupations, 0.0)
+    axis = np.asarray(result["energy_ev"])
+    sigma = result["width_ev"]
+    assert sigma == 0.1 and result["grid_extended"] is True
+    assert 100_001 < len(axis) == result["grid_point_count"] <= result["grid_point_limit"] == 125_001
+    assert (axis[0], axis[-1]) == pytest.approx((-0.8, 1276.8))
+    assert np.diff(axis).max() <= sigma / 8 + 1e-12
+    assert result["state_integral"] == pytest.approx(6, abs=1e-10)
+    assert result["electron_integral"] == pytest.approx(2, abs=1e-10)
+    assert result["kpoint_weights"] == [0.5, 0.5]
+    expected_gaussians = (np.exp(-0.5 * ((axis[:, None] - centers_ev.ravel()) / sigma)**2)
+                          / (sigma * np.sqrt(2 * np.pi)))
+    np.testing.assert_allclose(result["density_states_per_ev"], expected_gaussians.sum(axis=1), atol=1e-11)
+    np.testing.assert_allclose(result["occupied_density_states_per_ev"],
+                               expected_gaussians[:, [0, 3]].sum(axis=1), atol=1e-11)
+    with pytest.raises(DOSResolutionError, match="display grid"):
+        sampled_dos(energies, occupations, 0.0, width_ev=0.09)
 
 
 def test_dos_counts_retained_states_with_original_k_weights():
@@ -104,6 +128,11 @@ def test_large_physical_virtual_energy_stays_physical_but_dos_is_unavailable():
     assert valid.all()
     with pytest.raises(DOSResolutionError, match="display grid"):
         sampled_dos([-1, 100], [2, 0], -1, valid_orbitals=valid)
+
+
+def test_dos_energy_conversion_overflow_reports_unavailable_grid():
+    with pytest.raises(DOSResolutionError, match="display grid"):
+        sampled_dos([-1e308, 1e308], [2, 0], 0.0)
 
 
 @pytest.mark.parametrize("energies,occupations,reference,width", [

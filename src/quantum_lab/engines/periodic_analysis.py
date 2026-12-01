@@ -10,6 +10,10 @@ from ase.data import atomic_masses, atomic_numbers
 
 HARTREE_TO_EV = 27.211386245988
 AMU_PER_ANGSTROM3_TO_G_PER_CM3 = 1.66053906660
+_DEFAULT_DOS_WIDTH_EV = 0.1
+_STANDARD_DOS_GRID_LIMIT = 100_001
+_EXTENDED_DOS_GRID_LIMIT = 125_001
+_DOS_ORBITALS_PER_BLOCK = 64
 
 
 class DOSResolutionError(ValueError):
@@ -44,7 +48,7 @@ def retained_orbital_mask(energies, coefficients, invalid_energy: float) -> np.n
     return valid
 
 
-def sampled_dos(energies, occupations, reference_energy_hartree: float, *, width_ev=0.1,
+def sampled_dos(energies, occupations, reference_energy_hartree: float, *, width_ev=_DEFAULT_DOS_WIDTH_EV,
                 valid_orbitals=None) -> dict:
     """Spin-summed Gaussian DOS per cell with equal full-mesh k weights.
 
@@ -69,19 +73,26 @@ def sampled_dos(energies, occupations, reference_energy_hartree: float, *, width
         raise ValueError("DOS requires a boolean retained-orbital mask for every k point.")
     if np.any(occupations[~valid] != 0):
         raise ValueError("Occupied states cannot be excluded from the DOS as engine padding.")
-    relative = (energies[valid] - reference_energy_hartree) * HARTREE_TO_EV
+    with np.errstate(over="ignore", invalid="ignore"):
+        relative = (energies[valid] - reference_energy_hartree) * HARTREE_TO_EV
     lower, upper = float(relative.min() - 8 * width_ev), float(relative.max() + 8 * width_ev)
-    # Resolve each Gaussian with at least eight intervals per sigma. Work in
-    # blocks so the number of states does not multiply peak temporary memory.
-    count = max(401, int(np.ceil((upper - lower) / (width_ev / 8))) + 1)
-    if count > 100_001:
+    grid_limit = _EXTENDED_DOS_GRID_LIMIT if width_ev == _DEFAULT_DOS_WIDTH_EV else _STANDARD_DOS_GRID_LIMIT
+    # Keep at least eight intervals per sigma. With the default width, allow
+    # up to 25% more output samples for a moderately wider spectrum.
+    spacing = width_ev / 8
+    intervals = (upper - lower) / spacing if spacing else np.inf
+    if not 0 < intervals <= grid_limit - 1:
         raise DOSResolutionError("DOS energy span is too large for the supported resolved display grid.")
+    count = max(401, int(np.ceil(intervals)) + 1)
     axis = np.linspace(lower, upper, count)
     total, occupied = np.zeros(count), np.zeros(count)
     flat_energy, flat_occ = relative, occupations[valid]
     prefactor = 1 / (width_ev * np.sqrt(2 * np.pi) * npoints)
-    for first in range(0, len(flat_energy), 64):
-        last = first + 64
+    # Hold the block's matrix size below the previous worst case even when
+    # the output axis is wider.
+    block_size = min(_DOS_ORBITALS_PER_BLOCK, _DOS_ORBITALS_PER_BLOCK * _STANDARD_DOS_GRID_LIMIT // count)
+    for first in range(0, len(flat_energy), block_size):
+        last = first + block_size
         scaled = (axis[:, None] - flat_energy[None, first:last]) / width_ev
         gaussian = np.exp(-0.5 * scaled**2) * prefactor
         total += 2 * gaussian.sum(axis=1)
@@ -101,6 +112,8 @@ def sampled_dos(energies, occupations, reference_energy_hartree: float, *, width
         "electron_integral": float(np.trapezoid(occupied, axis)),
         "expected_electrons": float(occupations.sum() / npoints),
         "energy_step_ev": float(axis[1] - axis[0]),
+        "grid_point_count": count, "grid_point_limit": grid_limit,
+        "grid_extended": count > _STANDARD_DOS_GRID_LIMIT,
         "units": "states/(eV cell)", "sample": "uniform SCF k mesh",
         "limitations": [
             "유한한 기저와 SCF k점 격자의 KS 상태에 Gaussian 폭을 적용한 DOS입니다. 연속적인 bulk DOS의 수렴을 보장하지 않습니다.",

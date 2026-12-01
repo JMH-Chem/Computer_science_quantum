@@ -42,8 +42,8 @@
    경로 포함 표본 간접 갭 변화는 0.01176 eV와 0.00294 eV였다. 전문가 화면에서 4³을
    제공하고 비교 표에서는 SCF 격자 전용 갭과 경로 포함 갭을 함께 보여 준다.
    같은 4³에서 다이아몬드 기저를 GTH-SZV에서 GTH-DZVP로 바꾸면 경로 포함 갭이
-   2.043 eV 낮아졌다. MgO 4³ 밴드 계산은 약 348초에 완료했고, 이 조건에서 DOS는
-   표시 격자 한도로 제공되지 않았다. [세분 실험](literature-validation.md#2026-12-02-k점-세분-실험) · [기저와 MgO 측정](crystal-basis-validation.md)
+   2.043 eV 낮아졌다. MgO 4³의 동일 입력을 확장 DOS 격자로 재실행해 전체 DOS와
+   54개 상태·16개 전자 적분을 확인했다. [세분 실험](literature-validation.md#2026-12-02-k점-세분-실험) · [기저와 MgO 측정](crystal-basis-validation.md)
 3. **실제 목표 장비 검증:** Windows WSL2·16GB PC에서 설치, Windows 브라우저 접속,
    분자·결정 계산, 취소·재접속·파일 내보내기를 확인한다. Linux 결과로 대신하지 않는다.
 4. **대표 사용 흐름 검토:** 물 최적화→IR, 포름알데히드 TDDFT→NTO,
