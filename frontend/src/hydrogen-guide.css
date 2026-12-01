@@ -1,0 +1,280 @@
+.standalone-guide {
+  margin: 0;
+  background: #f4f3ef;
+}
+
+.hydrogen-guide {
+  --guide-paper: var(--surface, #fff);
+  --guide-ink: var(--ink, #242b30);
+  --guide-muted: #50606b;
+  --guide-blue: var(--accent, #285f8f);
+  --guide-border: var(--border, #d7d9d8);
+  --guide-soft: #eef4f8;
+  box-sizing: border-box;
+  width: min(920px, 100%);
+  margin: 0 auto;
+  padding: clamp(20px, 5vw, 56px) clamp(12px, 4vw, 28px);
+  color: var(--guide-ink);
+  font:
+    15px/1.65 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Noto Sans KR",
+    sans-serif;
+}
+
+.hydrogen-guide *,
+.hydrogen-guide *::before,
+.hydrogen-guide *::after {
+  box-sizing: border-box;
+}
+
+.hydrogen-guide h1,
+.hydrogen-guide h2,
+.hydrogen-guide p {
+  margin: 0;
+}
+
+.hydrogen-guide-heading,
+.hydrogen-guide-panel {
+  margin-bottom: 16px;
+}
+
+.hydrogen-guide-heading h1 {
+  font-size: clamp(24px, 5vw, 36px);
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+  margin: 5px 0 9px;
+}
+
+.hydrogen-guide h2 {
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.hydrogen-guide-source-label {
+  color: var(--guide-blue);
+  font-weight: 650;
+  font-size: 13px;
+}
+
+.hydrogen-guide-panel {
+  background: var(--guide-paper);
+  border: 1px solid var(--guide-border);
+  border-radius: 6px;
+  padding: clamp(14px, 3vw, 24px);
+}
+
+.hydrogen-guide-panel p:not(.hydrogen-guide-reading) {
+  color: var(--guide-muted);
+}
+
+.hydrogen-guide-picker {
+  margin: 0 0 15px;
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.hydrogen-guide-picker legend {
+  font-weight: 650;
+  padding: 0;
+  margin: 0 0 8px;
+}
+
+.hydrogen-guide-picker > div,
+.hydrogen-guide-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hydrogen-guide-picker label,
+.hydrogen-guide-answers button,
+.hydrogen-guide-next button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  border: 1px solid var(--guide-border);
+  border-radius: 4px;
+  color: inherit;
+  background: var(--guide-paper);
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.hydrogen-guide-picker label:has(input:checked),
+.hydrogen-guide-answers button[aria-pressed="true"] {
+  background: var(--guide-soft);
+  border-color: var(--guide-blue);
+}
+
+.hydrogen-guide-picker input {
+  appearance: auto;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  accent-color: var(--guide-blue);
+}
+
+.hydrogen-guide-picker label:focus-within,
+.hydrogen-guide button:focus-visible,
+.hydrogen-guide summary:focus-visible,
+.hydrogen-guide a:focus-visible {
+  outline: 2px solid var(--guide-blue);
+  outline-offset: 2px;
+}
+
+.hydrogen-guide-figures {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 10px;
+}
+
+.hydrogen-guide-figures figure {
+  margin: 0;
+  padding: 12px 8px 4px;
+  border: 1px solid var(--guide-border);
+  border-radius: 4px;
+  align-content: center;
+}
+
+.hydrogen-guide-figures figcaption {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.hydrogen-guide-figures svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hydrogen-guide-molecule {
+  max-width: 310px;
+  margin-inline: auto;
+}
+
+.hydrogen-guide-molecule line {
+  stroke: #708d9f;
+  stroke-width: 3px;
+}
+
+.hydrogen-guide-molecule circle {
+  stroke: var(--guide-blue);
+  stroke-width: 2px;
+  fill: var(--guide-soft);
+}
+
+.hydrogen-guide-figures text {
+  fill: var(--guide-ink);
+  font-weight: 620;
+}
+
+.hydrogen-guide-molecule .hydrogen-guide-distance {
+  font-size: 13px;
+}
+
+.hydrogen-guide-plot line {
+  stroke: var(--guide-border);
+}
+
+.hydrogen-guide-plot .hydrogen-guide-axis {
+  stroke: #74808a;
+  fill: none;
+}
+
+.hydrogen-guide-curve {
+  fill: none;
+  stroke: var(--guide-blue);
+  stroke-width: 2px;
+}
+
+.hydrogen-guide-point {
+  fill: var(--guide-blue);
+}
+
+.hydrogen-guide-focus {
+  stroke: var(--guide-blue);
+  stroke-width: 2px;
+  fill: var(--guide-paper);
+}
+
+.hydrogen-guide-plot text {
+  font-size: 12px;
+}
+
+.hydrogen-guide .hydrogen-guide-reading {
+  background: var(--guide-soft);
+  border-left: 3px solid var(--guide-blue);
+  padding: 8px 12px;
+  margin: 12px 0 8px;
+}
+
+.hydrogen-guide details {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.hydrogen-guide summary {
+  color: var(--guide-blue);
+  cursor: pointer;
+}
+
+.hydrogen-guide table {
+  width: auto;
+  max-width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 8px;
+}
+
+.hydrogen-guide th,
+.hydrogen-guide td {
+  border-bottom: 1px solid var(--guide-border);
+  padding: 4px 8px;
+}
+
+.hydrogen-guide-answers {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+}
+
+.hydrogen-guide-answers button {
+  text-align: left;
+}
+
+.hydrogen-guide-feedback:not(:empty) {
+  margin-top: 10px;
+}
+
+.hydrogen-guide-next button {
+  color: #fff;
+  background: var(--guide-blue);
+  border-color: var(--guide-blue);
+}
+
+.hydrogen-guide-next a {
+  color: var(--guide-blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 8px;
+}
+
+.hydrogen-guide-after-run {
+  margin-left: 8px;
+}
+
+@media (max-width: 620px) {
+  .hydrogen-guide-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

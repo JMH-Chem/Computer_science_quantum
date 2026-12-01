@@ -27,10 +27,12 @@ def _read_number(path: str) -> int | None:
 
 def diagnostics() -> dict:
     """Inspect installed packages and local limits without running a calculation."""
+    from .engines.espresso import availability
+
     versions = {"Quantum Lab": __version__, "Python": platform.python_version()}
     packages = {"PySCF": "pyscf", "NumPy": "numpy", "SciPy": "scipy", "ASE": "ase",
                 "geomeTRIC": "geometric", "Basis Set Exchange": "basis-set-exchange",
-                "FastAPI": "fastapi", "Uvicorn": "uvicorn"}
+                "FastAPI": "fastapi", "Uvicorn": "uvicorn", "RDKit": "rdkit", "DFT-D3": "dftd3"}
     missing = []
     for label, package in packages.items():
         try:
@@ -77,6 +79,7 @@ def diagnostics() -> dict:
                       "cgroup_memory_limit_bytes": cgroup_memory,
                       "effective_memory_limit_bytes": min(limits) if limits else None},
         "frontend": {"built": (frontend / "index.html").is_file(), "path": str(frontend)},
+        "research": {"espresso": availability()},
         "ready_for_headless": runtime and not missing,
         "checks_performed": "Installed metadata and local runtime only; no SCF, network, or installation checks.",
     }
@@ -100,6 +103,9 @@ def _show_doctor(as_json: bool) -> int:
         print(f"Detected memory limit: {memory / 2**30:.2f} GiB" if memory else "Memory limit: unknown")
         print(f"Frontend build: {'present' if report['frontend']['built'] else 'missing'} "
               f"({report['frontend']['path']})")
+        espresso = report["research"]["espresso"]
+        print("Quantum ESPRESSO: configured" if espresso["available"] else
+              f"Quantum ESPRESSO: set {', '.join(espresso['missing'])} to enable it")
         print(f"Headless prerequisites: {'present' if report['ready_for_headless'] else 'incomplete'}")
         print(report["checks_performed"])
     return 0 if report["ready_for_headless"] else 1

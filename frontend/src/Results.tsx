@@ -17,7 +17,11 @@ import {
   crystalGapComparisonProblem,
   crystalGapRecordProblem,
   crystalGaps,
-  finalEnergy,
+  espressoSettings,
+  hasMolecularCorrections,
+  isEnergyComparisonReference,
+  isMolecularCorrectionComparison,
+  usesEspresso,
 } from "./jobComparison";
 
 export function Convergence({
@@ -515,6 +519,13 @@ export function Bands({ result }: { result: Result | null | undefined }) {
     </>
   );
 }
+const comparisonSolvents = {
+  water: "물",
+  methanol: "메탄올",
+  acetonitrile: "아세토니트릴",
+  toluene: "톨루엔",
+};
+
 export function Compare({
   jobs,
   current,
@@ -525,6 +536,7 @@ export function Compare({
   const [showGaps, setShowGaps] = useState(false);
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [compatibleOnly, setCompatibleOnly] = useState(true);
+  const [compareCorrections, setCompareCorrections] = useState(false);
   const [gapReferenceId, setGapReferenceId] = useState<string | null>(null);
   const [gapCompatibleOnly, setGapCompatibleOnly] = useState(false);
   const crystalJobs = jobs.filter(
@@ -540,17 +552,29 @@ export function Compare({
           job.spec.task !== "volume",
       );
   const referenceChoices = candidates.filter((job) =>
-    gapMode ? crystalGapRecordProblem(job) === null : finalEnergy(job) !== null,
+    gapMode
+      ? crystalGapRecordProblem(job) === null
+      : isEnergyComparisonReference(job),
   );
   const reference = gapMode
     ? (referenceChoices.find((job) => job.id === gapReferenceId) ??
       referenceChoices.find((job) => job.id === current?.id) ??
       referenceChoices[0])
-    : (candidates.find((job) => job.id === referenceId) ??
-      (current && finalEnergy(current) !== null
-        ? current
-        : referenceChoices[0]));
-  const compare = gapMode ? crystalGapComparisonProblem : comparisonProblem;
+    : (referenceChoices.find((job) => job.id === referenceId) ??
+      referenceChoices.find((job) => job.id === current?.id) ??
+      referenceChoices[0]);
+  const showCorrectionColumn =
+    !gapMode && candidates.some(hasMolecularCorrections);
+  const showPlaneWaveSettings = !gapMode && candidates.some(usesEspresso);
+  const showCorrectionControl =
+    showCorrectionColumn &&
+    reference &&
+    isMolecularCorrectionComparison(reference);
+  const correctionMode = Boolean(showCorrectionControl && compareCorrections);
+  const compare = (left: Job, right: Job) =>
+    gapMode
+      ? crystalGapComparisonProblem(left, right)
+      : comparisonProblem(left, right, correctionMode);
   const referenceGaps = gapMode && reference ? crystalGaps(reference) : null;
   const gapChange = (value: number | null, base: number | null | undefined) =>
     value === null || base == null ? null : value - base;
@@ -566,7 +590,9 @@ export function Compare({
           ? "기준"
           : gapMode
             ? "비교 조건 일치"
-            : "구조·전자 모델·버전 일치");
+            : correctionMode
+              ? "용매·분산 이외 비교 조건 일치"
+              : "구조·전자 모델·버전 일치");
       const gaps = gapMode ? crystalGaps(job) : null;
       const base = problem ? null : referenceGaps;
       return {
@@ -598,7 +624,11 @@ export function Compare({
       <div className="panel-heading">
         <div>
           <h2>
-            {gapMode ? "결정 밴드갭 비교" : "같은 구조·모델의 수치 조건 비교"}
+            {gapMode
+              ? "결정 밴드갭 비교"
+              : correctionMode
+                ? "용매·분산 조건에 따른 에너지 비교"
+                : "같은 구조·모델의 수치 조건 비교"}
           </h2>
         </div>
         <Layers size={20} />
@@ -632,11 +662,13 @@ export function Compare({
                 aria-label="비교 기준 계산"
                 value={reference?.id ?? ""}
                 disabled={referenceChoices.length === 0}
-                onChange={(event) =>
-                  (gapMode ? setGapReferenceId : setReferenceId)(
-                    event.target.value,
-                  )
-                }
+                onChange={(event) => {
+                  if (gapMode) setGapReferenceId(event.target.value);
+                  else {
+                    setReferenceId(event.target.value);
+                    setCompareCorrections(false);
+                  }
+                }}
               >
                 {referenceChoices.length === 0 && (
                   <option value="">기준 계산 없음</option>
@@ -660,6 +692,18 @@ export function Compare({
               />
               비교 가능한 계산만 보기
             </label>
+            {showCorrectionControl && (
+              <label className="check-field">
+                <input
+                  type="checkbox"
+                  checked={compareCorrections}
+                  onChange={(event) =>
+                    setCompareCorrections(event.target.checked)
+                  }
+                />
+                용매·분산 조건 비교
+              </label>
+            )}
             {gapMode && (
               <button
                 type="button"
@@ -681,6 +725,7 @@ export function Compare({
                 <tr>
                   <th>계산</th>
                   {!gapMode && <th>방법 · 함수형</th>}
+                  {showCorrectionColumn && <th>용매·분산</th>}
                   <th>기저</th>
                   {!gapMode && (
                     <>
@@ -688,7 +733,9 @@ export function Compare({
                       <th>전하 / 스핀</th>
                     </>
                   )}
-                  <th>격자 / k점</th>
+                  <th>
+                    {showPlaneWaveSettings ? "격자·컷오프 / k점" : "격자 / k점"}
+                  </th>
                   <th>전체 입력</th>
                   {gapMode ? (
                     <>
@@ -701,8 +748,16 @@ export function Compare({
                     </>
                   ) : (
                     <>
-                      <th>에너지 / {perAtom ? "Eh atom⁻¹" : "Eh"}</th>
-                      <th>기준과 ΔE / {perAtom ? "Eh atom⁻¹" : "Eh"}</th>
+                      <th>
+                        {correctionMode ? "전자 총에너지" : "에너지"} /{" "}
+                        {perAtom ? "Eh atom⁻¹" : "Eh"}
+                      </th>
+                      <th>
+                        {correctionMode
+                          ? "기준과 전자 총에너지 차이"
+                          : "기준과 ΔE"}{" "}
+                        / {perAtom ? "Eh atom⁻¹" : "Eh"}
+                      </th>
                     </>
                   )}
                   <th>비교 진단</th>
@@ -710,6 +765,8 @@ export function Compare({
               </thead>
               <tbody>
                 {rows.map(({ job, problem, diagnosis, gaps }) => {
+                  const pw = usesEspresso(job) ? espressoSettings(job) : null;
+                  const solvent = job.spec.solvent;
                   return (
                     <tr
                       key={job.id}
@@ -718,16 +775,33 @@ export function Compare({
                       <td>{job.spec.name}</td>
                       {!gapMode && (
                         <td>
+                          {pw && "Quantum ESPRESSO · "}
                           {job.spec.method}
                           {job.spec.method === "DFT"
                             ? ` / ${job.spec.functional}`
                             : ""}
                         </td>
                       )}
+                      {showCorrectionColumn && (
+                        <td>
+                          {job.spec.domain === "molecule" ? (
+                            <>
+                              {solvent
+                                ? `ddCOSMO · ${comparisonSolvents[solvent]}`
+                                : "기체상"}
+                              {job.spec.dispersion === "d3bj" && " + D3(BJ)"}
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      )}
                       <td>
-                        {typeof job.spec.basis === "string"
-                          ? job.spec.basis
-                          : "원소별 설정"}
+                        {pw
+                          ? "평면파"
+                          : typeof job.spec.basis === "string"
+                            ? job.spec.basis
+                            : "원소별 설정"}
                       </td>
                       {!gapMode && (
                         <>
@@ -738,9 +812,20 @@ export function Compare({
                         </>
                       )}
                       <td>
-                        {job.spec.domain === "crystal"
-                          ? `${job.spec.mesh?.join("×") ?? "—"} / ${job.spec.kmesh?.join("×") ?? "—"}`
-                          : `DFT grid ${job.spec.grid_level}`}
+                        {pw ? (
+                          <>
+                            {pw.wavefunctionCutoff} / {pw.densityCutoff} Ry ·{" "}
+                            {job.spec.kmesh?.join("×") ?? "—"}
+                            <br />
+                            {pw.smearing === null
+                              ? "고정 점유"
+                              : `Gaussian ${pw.smearing} eV`}
+                          </>
+                        ) : job.spec.domain === "crystal" ? (
+                          `${job.spec.mesh?.join("×") ?? "—"} / ${job.spec.kmesh?.join("×") ?? "—"}`
+                        ) : (
+                          `DFT grid ${job.spec.grid_level}`
+                        )}
                       </td>
                       <td>
                         <a
@@ -814,12 +899,21 @@ export function Compare({
             밴드 경로까지 맞는 경우에 계산합니다. 소요 시간과 최대 RSS는 각
             작업의 실측값입니다.
           </>
+        ) : correctionMode ? (
+          <>
+            ΔE는 같은 구조·기저·방법·SCF 기준에서 용매 또는 분산 조건을 바꾼
+            전자 총에너지 차이입니다. 용액 자유에너지에는 기준 상태와 열역학
+            항의 별도 검토가 필요합니다.
+          </>
         ) : (
           <>
-            최종 구조·전하·스핀·방법·함수형·핵심 전자 처리·엔진 버전이 같은 수렴
-            결과만 차이를 계산합니다. 좌표 정렬이나 에너지 보정은 하지 않습니다.
-            기저·수치 격자·k점·허용오차는 달라도 표에 함께 표시하므로 한 조건씩
-            비교하세요. 다른 방법의 비교는 학습 실험의 방법 비교를 사용하세요.
+            최종 구조·전하·스핀·방법·함수형·핵심 전자 처리·용매·분산·엔진 버전이
+            같은 수렴 결과만 차이를 계산합니다. 좌표 정렬이나 에너지 보정은 하지
+            않습니다. 기저·수치 격자·k점·허용오차는 달라도 표에 함께 표시하므로
+            한 조건씩 비교하세요. 다른 방법의 비교는 학습 실험의 방법 비교를
+            사용하세요.
+            {showPlaneWaveSettings &&
+              " 평면파 계산은 가상퍼텐셜·컷오프·점유 방식도 확인합니다."}
           </>
         )}
       </p>

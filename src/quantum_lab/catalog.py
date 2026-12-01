@@ -111,12 +111,15 @@ def get_examples():
 
 @router.get("/catalog")
 def catalog():
+    from .engines.espresso import availability
+
     return {"functionals": functional_catalog(),
             "bases": [{"name": n, "status": "available", "description": d} for n, d in [
                 ("sto-3g", "학습용 최소 기저"), ("def2-svp", "분자 이중 제타"), ("def2-tzvp", "분자 삼중 제타"),
                 ("gth-szv", "주기계 빠른 학습용"), ("gth-dzvp", "주기계 이중 제타")]],
             "methods": [dict(zip(("id", "name", "status", "description"), row)) for row in METHODS],
             "lessons": LESSONS,
+            "research": {"espresso": availability()},
             "status_note": "available은 실행 가능한 후보입니다. 조합별 수치 검증 기록은 docs/validation.md를 확인하세요."}
 
 

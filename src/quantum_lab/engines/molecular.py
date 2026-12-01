@@ -21,6 +21,12 @@ from scipy.constants import physical_constants
 
 from .correlated import METHODS as CORRELATED_METHODS
 from .correlated import run_correlation
+from .molecular_corrections import (
+    apply_solvation,
+    dispersion_result,
+    solvation_result,
+    validate_molecular_corrections,
+)
 from .properties import analyze_properties, run_frequencies
 from .response import solve_response
 
@@ -164,6 +170,7 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
         raise ValueError(f"Unsupported molecular method: {method}")
     if task not in {"single_point", "optimize", "tda", "tddft", "tdhf", "frequencies", "eomccsd"}:
         raise ValueError(f"Unsupported molecular task: {task}")
+    validate_molecular_corrections(spec)
     if correlated and (task not in {"single_point", "eomccsd"}
                        or not spec.get("restricted", True) or spec.get("spin", 0)):
         raise ValueError("Correlated methods support closed-shell RHF single-point calculations.")
@@ -193,8 +200,12 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
             event["optimization_step"] = context["optimization_step"]
         emit("scf_iteration", event)
 
-    emit("stage", {"name": "scf", "message": "Solving the self-consistent electronic ground state."})
+    solvent_name = spec.get("solvent")
     mf = _mean_field(mol, spec, workdir, on_scf)
+    if solvent_name is not None:
+        emit("stage", {"name": "solvation", "message": f"Preparing the ddCOSMO reaction field for {solvent_name}."})
+        mf = apply_solvation(mf, solvent_name)
+    emit("stage", {"name": "scf", "message": "Solving the self-consistent electronic ground state."})
     mf.kernel()
     warnings = []
     optimization = []
@@ -322,6 +333,8 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
         properties = analyze_properties(mf)
         if correlated:
             properties["reference_model"] = "RHF reference (not correlated)"
+        elif solvent_name is not None:
+            properties["reference_model"] += f" + ddCOSMO ({solvent_name})"
         warnings.extend(properties["warnings"])
         if task == "frequencies":
             vibrations = run_frequencies(mf, spec, emit, workdir)
@@ -345,6 +358,26 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
         converged = converged and bool(eom and eom["converged"])
     if task == "frequencies":
         converged = converged and bool(vibrations and vibrations["converged"])
+    energy_hartree = _number(mf.e_tot)
+    reference_model = "RHF reference (not correlated)" if correlated else method
+    solvation = solvation_result(mf) if solvent_name is not None else None
+    if solvation is not None:
+        reference_model += f" + ddCOSMO ({solvent_name})"
+        warnings.append(
+            "ddCOSMO reports equilibrium electrostatic continuum polarization. "
+            "A solvation free energy requires additional terms and a reference state."
+        )
+    dispersion = None
+    if converged and spec.get("dispersion") == "d3bj":
+        if energy_hartree is None:
+            raise ValueError("D3(BJ) requires a finite converged reference energy.")
+        emit("stage", {"name": "dispersion", "message": "Evaluating the fixed-geometry D3(BJ) correction."})
+        dispersion = dispersion_result(mol, spec.get("functional", "PBE"), energy_hartree)
+        energy_hartree = dispersion["total_energy_hartree"]
+        warnings.append(
+            "SCF iteration energies describe the self-consistent reference. "
+            "The geometry-only D3(BJ) correction is included in the final total energy."
+        )
     for warning in warnings:
         emit("warning", {"message": warning})
     total_dm = arrays["density"].sum(axis=0) if arrays["density"].ndim == 3 else arrays["density"]
@@ -355,15 +388,16 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
         "geometry_converged": geometry_converged,
         "excited_converged": excited_converged,
         "energy_hartree": (correlation["total_energy_hartree"] if correlation else None)
-        if correlated else _number(mf.e_tot),
+        if correlated else energy_hartree,
         "reference_energy_hartree": _number(mf.e_tot) if correlated else None,
         "correlation_energy_hartree": correlation["correlation_energy_hartree"] if correlation else None,
         "correlation": correlation,
         "eom": eom,
+        "solvation": solvation, "dispersion": dispersion,
         "properties": properties, "vibrations": vibrations,
-        "orbital_reference": "RHF reference (not correlated)" if correlated else method,
-        "density_reference": "RHF reference (not correlated)" if correlated else method,
-        "dipole_reference": "RHF reference (not correlated)" if correlated else method,
+        "orbital_reference": reference_model,
+        "density_reference": reference_model,
+        "dipole_reference": reference_model,
         "atoms": atoms, "lattice": None,
         "engine": {"name": "PySCF molecular", "version": pyscf.__version__},
         "method": spec.get("method", "HF"), "task": task,

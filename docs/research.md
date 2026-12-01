@@ -24,7 +24,7 @@ v0.3에서 덧붙인 내용은 현재 설치된 PySCF의 API·모듈과 이 저�
 | --- | --- | --- |
 | [PySCF](https://github.com/pyscf/pyscf) | Python 계산 흐름과 C 수치 핵심. 분자와 주기계 모듈, 적분·SCF·DFT·상관·응답 모듈을 조합한다. callback에서 실제 반복 상태를 얻을 수 있다. | 현재 계산 엔진. 분자·주기계 어댑터와 공통 작업 시스템 위에 상관·응답·Hessian 작업을 연결했다. |
 | [Psi4](https://github.com/psi4/psi4) | C++ 계산 핵심과 Python driver. `energy`, `gradient`, `optimize`, `frequency` 같은 작업 인터페이스와 분자 상관 계산에 강점이 있다. | 별도 환경에서 HF·MP2·CCSD·PBE 8개 독립 비교에 사용. 앱의 사용자 선택 엔진으로 연결한 것은 아니다. |
-| [Quantum ESPRESSO](https://github.com/QEF/q-e) | PWscf, PHonon, TD-DFPT 등 패키지와 FFT·선형대수·KS solver·가상퍼텐셜 라이브러리로 구성된다. 평면파 기반 주기계와 응답·재료 계산을 다룬다. | 평면파 재료 어댑터의 비교 기준. PySCF 주기계와 같은 기저라고 표현하지 않는다. |
+| [Quantum ESPRESSO](https://github.com/QEF/q-e) | PWscf, PHonon, TD-DFPT 등 패키지와 FFT·선형대수·KS solver·가상퍼텐셜 라이브러리로 구성된다. 평면파 기반 주기계와 응답·재료 계산을 다룬다. | 로컬 PWscf를 선택적으로 연결해 중성 PBE 단일점·셀 최적화·고정 셀 MD를 실행한다. [설정과 검증 범위](research-workflows.md) |
 | [GPAW](https://gitlab.com/gpaw/gpaw) | ASE와 연결되는 Python 중심 PAW 코드. 실공간 격자, 평면파, 원자 중심 궤도 표현을 제공한다. | PAW·평면파·실공간 확장 후보. 별도 설치·수렴 검증이 필요하다. |
 | [CP2K](https://github.com/cp2k/cp2k) | Fortran 중심이며 Quickstep의 GPW/GAPW 접근, 주기계와 분자 동역학, MPI·스레드·GPU 경로를 제공한다. Gaussian 궤도와 보조 격자/평면파의 역할을 구분해야 한다. | 큰 시스템·동역학 확장 후보. 첫 버전에 함께 번들하지 않는다. |
 | [NWChem](https://github.com/nwchemgit/nwchem) | 대규모 병렬 전자구조 계산을 지향하는 범용 코드. 분자 계산과 평면파 기반 계산을 포함하는 모듈형 패키지다. | HPC·다양한 방법론 확장 비교 대상. |
@@ -105,7 +105,7 @@ Python API와 반복 callback이 있는 PySCF를 첫 엔진으로 사용하면 �
 
 ## 다음 외부 엔진·물리 모델을 정하기 위한 기준
 
-현재 구현만으로 xTB, 평면파·PAW, GW/BSE 또는 실제 비단열 동역학을 지원한다고 표시하지 않는다. 다음 확장에서는 대상 물성·시스템 크기·정확도 목표·설치 가능 환경을 먼저 정해야 한다.
+현재 평면파 연결은 사용자가 구성한 PWscf의 PBE 바닥상태 경로를 대상으로 한다. xTB, GW/BSE와 비단열 동역학의 후속 범위는 대상 물성·시스템 크기·정확도 목표·설치 가능 환경을 바탕으로 정한다.
 
 - **독립 분자 검증:** Psi4 등에서 동일한 기저 정의·핵심 전자 처리·계산 조건을 맞출 수 있는 작은 기준 문제를 선택한다.
 - **재료 엔진:** Quantum ESPRESSO·GPAW·CP2K 등의 표현과 가상퍼텐셜, k점·격자 수렴을 별도로 검증한다. 서로 다른 Gaussian·평면파·PAW 결과를 같은 입력의 차이로 취급하지 않는다.

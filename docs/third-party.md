@@ -10,6 +10,8 @@
 | NumPy / SciPy | 수치 배열·선형대수 | [NumPy](https://github.com/numpy/numpy), [SciPy](https://github.com/scipy/scipy), BSD 계열 |
 | ASE | 구조 입력·결정·밴드 경로 | [ASE 공식 저장소](https://gitlab.com/ase/ase), LGPL 계열; 설치 버전 확인 |
 | geomeTRIC | 구조 최적화 | [공식 저장소](https://github.com/leeping/geomeTRIC), BSD-3-Clause |
+| RDKit | 분자 그래프·ETKDG·힘장 초기 구조 | [RDKit 소스와 라이선스](https://github.com/rdkit/rdkit), BSD-3-Clause |
+| s-dftd3 | 분자 단일점 D3(BJ) 분산 | [s-dftd3 소스와 라이선스](https://github.com/dftd3/simple-dftd3), LGPL-3.0-or-later |
 | Basis Set Exchange | 기저 정의·메타데이터·참고문헌 | [공식 저장소](https://github.com/MolSSI-BSE/basis_set_exchange), BSD-3-Clause 코드; 개별 자료의 출처도 보존 |
 | FastAPI / Pydantic / Uvicorn | API·검증·서버 | [FastAPI](https://github.com/fastapi/fastapi), [Pydantic](https://github.com/pydantic/pydantic), [Uvicorn](https://github.com/encode/uvicorn), 각 저장소 LICENSE 확인 |
 | React / TypeScript / Vite | 브라우저 화면·빌드 | [React](https://github.com/facebook/react), [TypeScript](https://github.com/microsoft/TypeScript), [Vite](https://github.com/vitejs/vite), 각 저장소 LICENSE 확인 |
@@ -23,7 +25,7 @@ PySCF의 Apache 라이선스만 확인하고 Libxc, libcint, BLAS 등 실제 바
 | 프로그램 | 공개 저장소에서 확인할 조건 | 현재 처리 |
 | --- | --- | --- |
 | Psi4 | 설치한 conda 패키지 메타데이터: LGPL-3.0-only AND BSD-3-Clause AND MIT | 별도 환경의 선택적 수치 검증에 사용. 앱 wheel에는 포함하지 않음 |
-| Quantum ESPRESSO | GPL-2.0-or-later 및 하위 구성요소 | 조사만 수행 |
+| Quantum ESPRESSO | GPL-2.0-or-later 및 하위 구성요소 | 사용자가 설치한 `pw.x`와 원소별 UPF를 선택적으로 사용. 실행 파일과 UPF는 앱 패키지에 포함하지 않음 |
 | GPAW | GPL-3.0-or-later | 조사만 수행 |
 | CP2K | GPL 계열과 파일·의존성별 조건 | 조사만 수행 |
 | NWChem | Educational Community License 2.0 | 조사만 수행 |

@@ -1,0 +1,574 @@
+import { useMemo, useState } from "react";
+import type { Data } from "plotly.js";
+import Chart from "./Chart";
+import Viewer from "./Viewer";
+import type { Atom, Result, Spec } from "./types";
+import { xyzText } from "./types";
+import "./properties.css";
+
+type SaddleAnalysis = {
+  stationary: boolean;
+  first_order_saddle: boolean;
+  frequencies_cm1: number[];
+  imaginary_mode_count: number;
+  gradient_max_hartree_per_bohr: number;
+  stationarity_threshold_hartree_per_bohr: number;
+  minimum?: boolean;
+};
+type StructureFrame = {
+  step: number;
+  energy_hartree: number | null;
+  atoms: Atom[];
+  lattice?: number[][];
+};
+type ReactionPath = {
+  direction: "forward" | "backward";
+  converged: boolean;
+  points: (StructureFrame & { relative_energy_hartree: number })[];
+  endpoint?: SaddleAnalysis | null;
+  warning?: string | null;
+};
+type ResearchResult = Result & {
+  solvation?: {
+    model: string;
+    solvent: string;
+    dielectric_constant: number;
+    polarization_energy_hartree: number;
+  } | null;
+  dispersion?: {
+    model: string;
+    functional: string;
+    energy_hartree: number;
+    energy_before_dispersion_hartree: number;
+    total_energy_hartree?: number;
+  } | null;
+  reaction?:
+    | (SaddleAnalysis & {
+        kind: "transition_state" | "irc";
+        optimizer_converged?: boolean;
+        paths?: ReactionPath[];
+      })
+    | null;
+  forces_ev_angstrom?: number[][];
+  stress_ev_angstrom3?: number[];
+  fermi_energy_ev?: number;
+  electron_count?: number;
+  cell_optimization_converged?: boolean;
+  dynamics?: {
+    timestep_fs: number;
+    requested_steps: number;
+    completed_steps: number;
+    frames: (StructureFrame & { time_fs: number })[];
+  } | null;
+  optimization?: StructureFrame[];
+};
+
+const solventNames: Record<string, string> = {
+  water: "물",
+  methanol: "메탄올",
+  acetonitrile: "아세토니트릴",
+  toluene: "톨루엔",
+};
+const directionNames = { forward: "순방향", backward: "역방향" };
+const ircLayout = { showlegend: true };
+const number = (value: unknown, digits = 6) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? value.toFixed(digits)
+    : "—";
+
+function StructureFrames({ frames }: { frames: StructureFrame[] }) {
+  const [selected, setSelected] = useState(0);
+  const [showViewer, setShowViewer] = useState(false);
+  const frame = frames[Math.min(selected, frames.length - 1)];
+  if (!frame?.atoms.length) return null;
+  const xyz = encodeURIComponent(xyzText(frame.atoms));
+  return (
+    <div className="mode-controls">
+      <label className="field">
+        저장 구조
+        <select
+          aria-label="저장 구조"
+          value={Math.min(selected, frames.length - 1)}
+          onChange={(event) => setSelected(Number(event.target.value))}
+        >
+          {frames.map((item, index) => (
+            <option key={index} value={index}>
+              단계 {item.step}
+              {item.energy_hartree == null
+                ? " · 에너지 계산 전"
+                : " · " + number(item.energy_hartree, 8) + " Eh"}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        className="text-button"
+        aria-expanded={showViewer}
+        onClick={() => setShowViewer(!showViewer)}
+      >
+        {showViewer ? "3D 구조 닫기" : "3D 구조 보기"}
+      </button>
+      <a
+        className="text-button"
+        href={"data:chemical/x-xyz;charset=utf-8," + xyz}
+        download={"step-" + frame.step + ".xyz"}
+      >
+        선택한 구조 XYZ
+      </a>
+      {showViewer && <Viewer atoms={frame.atoms} lattice={frame.lattice} />}
+    </div>
+  );
+}
+
+function IrcPaths({ paths }: { paths: ReactionPath[] }) {
+  const available = paths.filter((path) => path.points.length > 0);
+  const [direction, setDirection] = useState<ReactionPath["direction"]>(
+    available[0]?.direction ?? "forward",
+  );
+  const selected =
+    available.find((path) => path.direction === direction) ?? available[0];
+  const chart = useMemo<Data[]>(
+    () =>
+      paths
+        .filter((path) => path.points.length > 0)
+        .map((path) => ({
+          type: "scatter",
+          mode: "lines+markers",
+          name: directionNames[path.direction],
+          x: path.points.map((point) => point.step),
+          y: path.points.map((point) => point.relative_energy_hartree),
+          line: { color: path.direction === "forward" ? "#285f8f" : "#ad6546" },
+        })),
+    [paths],
+  );
+  return (
+    <>
+      {chart.length > 0 && (
+        <Chart
+          data={chart}
+          xTitle="각 방향의 IRC 단계"
+          yTitle="시작 전이 상태 대비 에너지 / Eh"
+          layout={ircLayout}
+        />
+      )}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">방향</th>
+              <th scope="col">경로 수렴</th>
+              <th scope="col">저장한 지점</th>
+              <th scope="col">끝점 최소점 검증</th>
+            </tr>
+          </thead>
+          <tbody>
+            {paths.map((path) => (
+              <tr key={path.direction}>
+                <th scope="row">{directionNames[path.direction]}</th>
+                <td>{path.converged ? "수렴" : "미수렴"}</td>
+                <td>{path.points.length}</td>
+                <td>
+                  {path.endpoint == null
+                    ? "검증 기록 없음"
+                    : path.endpoint.minimum
+                      ? "최소점"
+                      : "최소점 미확인"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {paths.map(
+        (path) =>
+          path.warning && (
+            <p className="science-note warning" key={path.direction}>
+              {directionNames[path.direction]} · {path.warning}
+            </p>
+          ),
+      )}
+      {selected && (
+        <>
+          <label className="field">
+            구조를 볼 방향
+            <select
+              aria-label="구조를 볼 방향"
+              value={selected.direction}
+              onChange={(event) =>
+                setDirection(event.target.value as ReactionPath["direction"])
+              }
+            >
+              {available.map((path) => (
+                <option key={path.direction} value={path.direction}>
+                  {directionNames[path.direction]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <StructureFrames key={selected.direction} frames={selected.points} />
+        </>
+      )}
+    </>
+  );
+}
+
+function ReactionResults({
+  result,
+  jobId,
+  onPrepareIRC,
+}: {
+  result: ResearchResult;
+  jobId?: string;
+  onPrepareIRC?: (atoms: Atom[]) => void;
+}) {
+  const reaction = result.reaction;
+  if (!reaction) return null;
+  return (
+    <section className="advanced-results" data-testid="reaction-results">
+      <div className="section-header">
+        <div>
+          <h2>
+            {reaction.kind === "transition_state"
+              ? "전이 상태 최적화"
+              : "고유 반응 좌표 (IRC)"}
+          </h2>
+          <p>
+            {reaction.kind === "irc"
+              ? "아래 진단은 순방향과 역방향 경로의 공통 시작 구조에 해당합니다."
+              : "아래 진단은 최적화 후 저장한 구조에 해당합니다."}
+          </p>
+        </div>
+        {jobId && reaction.paths && (
+          <a
+            className="text-button"
+            href={"/api/jobs/" + jobId + "/artifacts/reaction-path.csv"}
+            download
+          >
+            IRC 경로 CSV
+          </a>
+        )}
+      </div>
+      <div className="property-cards">
+        <div>
+          <span>정지점</span>
+          <strong>{reaction.stationary ? "확인" : "미확인"}</strong>
+        </div>
+        <div>
+          <span>일차 안장점</span>
+          <strong>{reaction.first_order_saddle ? "확인" : "미확인"}</strong>
+        </div>
+        <div>
+          <span>허수 진동 모드</span>
+          <strong>{reaction.imaginary_mode_count}개</strong>
+        </div>
+        <div>
+          <span>최대 기울기 / Eh·bohr⁻¹</span>
+          <strong>{number(reaction.gradient_max_hartree_per_bohr, 8)}</strong>
+        </div>
+      </div>
+      <p>
+        정지점 기울기 기준{" "}
+        {number(reaction.stationarity_threshold_hartree_per_bohr, 8)} Eh·bohr⁻¹
+        {reaction.optimizer_converged != null &&
+          (reaction.optimizer_converged
+            ? " · 최적화 수렴"
+            : " · 최적화 미수렴")}
+      </p>
+      {reaction.frequencies_cm1.length > 0 && (
+        <details className="scientific-details">
+          <summary>진동수 / cm⁻¹</summary>
+          <p>
+            {reaction.frequencies_cm1
+              .map((value) => number(value, 2))
+              .join(", ")}
+          </p>
+        </details>
+      )}
+      {reaction.kind === "transition_state" &&
+        result.converged &&
+        reaction.first_order_saddle &&
+        !!result.atoms?.length &&
+        onPrepareIRC && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              if (result.atoms) onPrepareIRC(result.atoms);
+            }}
+          >
+            이 구조로 IRC 준비
+          </button>
+        )}
+      {reaction.paths?.length ? <IrcPaths paths={reaction.paths} /> : null}
+    </section>
+  );
+}
+
+function DynamicsResults({
+  dynamics,
+}: {
+  dynamics: NonNullable<ResearchResult["dynamics"]>;
+}) {
+  const chart = useMemo<Data[]>(
+    () => [
+      {
+        type: "scatter",
+        mode: "lines+markers",
+        x: dynamics.frames.map((frame) => frame.time_fs),
+        y: dynamics.frames.map((frame) => frame.energy_hartree),
+        line: { color: "#285f8f" },
+      },
+    ],
+    [dynamics],
+  );
+  return (
+    <section className="advanced-results" data-testid="espresso-dynamics">
+      <h3>Born–Oppenheimer 동역학</h3>
+      <p>
+        고정 셀 NVE · 초기 속도 0 · 시간 간격 {number(dynamics.timestep_fs, 2)}{" "}
+        fs · 완료 단계 {dynamics.completed_steps}/{dynamics.requested_steps}
+      </p>
+      {dynamics.frames.length > 0 && (
+        <>
+          <Chart
+            data={chart}
+            xTitle="시뮬레이션 시간 / fs"
+            yTitle="전자 구조 에너지 / Eh"
+          />
+          <StructureFrames frames={dynamics.frames} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function EspressoResults({ result }: { result: ResearchResult }) {
+  const voigt = ["xx", "yy", "zz", "yz", "xz", "xy"];
+  const lattice = result.lattice ?? [];
+  const forces = result.forces_ev_angstrom ?? [];
+  const stress = result.stress_ev_angstrom3 ?? [];
+  return (
+    <section className="advanced-results" data-testid="espresso-results">
+      <h2>Quantum ESPRESSO 결과</h2>
+      {(result.electron_count != null ||
+        result.fermi_energy_ev != null ||
+        result.cell_optimization_converged != null) && (
+        <div className="property-cards">
+          {result.electron_count != null && (
+            <div>
+              <span>가전자 수</span>
+              <strong>{number(result.electron_count, 2)}</strong>
+            </div>
+          )}
+          {result.fermi_energy_ev != null && (
+            <div>
+              <span>페르미 에너지 / eV</span>
+              <strong>{number(result.fermi_energy_ev)}</strong>
+            </div>
+          )}
+          {result.cell_optimization_converged != null && (
+            <div>
+              <span>격자 최적화</span>
+              <strong>
+                {result.cell_optimization_converged ? "수렴" : "미수렴"}
+              </strong>
+            </div>
+          )}
+        </div>
+      )}
+      {lattice.length > 0 && (
+        <div>
+          <h3>최종 격자 벡터 / Å</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">벡터</th>
+                  <th scope="col">x</th>
+                  <th scope="col">y</th>
+                  <th scope="col">z</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lattice.map((vector, index) => (
+                  <tr key={index}>
+                    <th scope="row">{["a", "b", "c"][index] ?? index + 1}</th>
+                    {vector.map((value, component) => (
+                      <td key={component}>{number(value)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {stress.length === voigt.length && (
+        <div>
+          <h3>응력 / eV·Å⁻³</h3>
+          <p>양수는 인장 응력입니다.</p>
+          <div className="property-cards">
+            {voigt.map((label, index) => (
+              <div key={label}>
+                <span>{label}</span>
+                <strong>{number(stress[index])}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {forces.length > 0 && (
+        <details className="scientific-details">
+          <summary>원자에 작용하는 힘 / eV·Å⁻¹</summary>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">원자</th>
+                  <th scope="col">Fx</th>
+                  <th scope="col">Fy</th>
+                  <th scope="col">Fz</th>
+                </tr>
+              </thead>
+              <tbody>
+                {forces.map((force, index) => (
+                  <tr key={index}>
+                    <th scope="row">
+                      {index + 1} {result.atoms?.[index]?.symbol}
+                    </th>
+                    {force.map((value, component) => (
+                      <td key={component}>{number(value)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+      {result.optimization?.length ? (
+        <StructureFrames frames={result.optimization} />
+      ) : null}
+      {result.dynamics && <DynamicsResults dynamics={result.dynamics} />}
+    </section>
+  );
+}
+
+export default function ResearchResults({
+  result,
+  spec,
+  status,
+  error,
+  jobId,
+  onPrepareIRC,
+}: {
+  result?: ResearchResult | null;
+  spec?: Spec;
+  status?: string;
+  error?: string | null;
+  jobId?: string;
+  onPrepareIRC?: (atoms: Atom[]) => void;
+}) {
+  const espresso =
+    spec?.crystal_engine === "espresso" ||
+    result?.engine?.name.startsWith("Quantum ESPRESSO");
+  const expected =
+    espresso ||
+    spec?.task === "transition_state" ||
+    spec?.task === "irc" ||
+    spec?.solvent ||
+    spec?.dispersion;
+  const available =
+    result &&
+    (espresso || result.reaction || result.solvation || result.dispersion);
+  if (!available) {
+    if (!expected) return null;
+    return (
+      <div className="advanced-results">
+        <h2>연구 계산 결과</h2>
+        <p className={error ? "science-note warning" : "science-note"}>
+          {error ??
+            (status === "unconverged"
+              ? "미수렴으로 저장된 연구 결과가 없습니다."
+              : status === "failed"
+                ? "계산에 실패했습니다. 엔진 로그를 확인하세요."
+                : status === "cancelled" || status === "interrupted"
+                  ? "중단되기 전까지 저장된 연구 결과가 없습니다."
+                  : "계산 결과가 저장되면 이 탭에서 확인할 수 있습니다.")}
+        </p>
+      </div>
+    );
+  }
+  const { solvation, dispersion } = result;
+  return (
+    <div className="advanced-results" data-testid="research-results">
+      {(!result.converged || error) && (
+        <p className="science-note warning">
+          {error ?? "미수렴 계산에서 보관된 중간 결과입니다."}
+        </p>
+      )}
+      {solvation && (
+        <section className="advanced-results" data-testid="solvation-results">
+          <h2>암시적 용매 · {solvation.model}</h2>
+          <div className="property-cards">
+            <div>
+              <span>용매</span>
+              <strong>
+                {solventNames[solvation.solvent] ?? solvation.solvent}
+              </strong>
+            </div>
+            <div>
+              <span>상대 유전율</span>
+              <strong>{number(solvation.dielectric_constant, 2)}</strong>
+            </div>
+            <div>
+              <span>용매 분극 에너지 / Eh</span>
+              <strong>
+                {number(solvation.polarization_energy_hartree, 9)}
+              </strong>
+            </div>
+          </div>
+        </section>
+      )}
+      {dispersion && (
+        <section className="advanced-results" data-testid="dispersion-results">
+          <h2>분산 보정 · {dispersion.model}</h2>
+          <div className="property-cards">
+            <div>
+              <span>함수형</span>
+              <strong>{dispersion.functional}</strong>
+            </div>
+            <div>
+              <span>보정 전 에너지 / Eh</span>
+              <strong>
+                {number(dispersion.energy_before_dispersion_hartree, 9)}
+              </strong>
+            </div>
+            <div>
+              <span>분산 보정 에너지 / Eh</span>
+              <strong>{number(dispersion.energy_hartree, 9)}</strong>
+            </div>
+            <div>
+              <span>보정 후 에너지 / Eh</span>
+              <strong>
+                {number(
+                  dispersion.total_energy_hartree ?? result.energy_hartree,
+                  9,
+                )}
+              </strong>
+            </div>
+          </div>
+        </section>
+      )}
+      {result.reaction && (
+        <ReactionResults
+          result={result}
+          jobId={jobId}
+          onPrepareIRC={onPrepareIRC}
+        />
+      )}
+      {espresso && <EspressoResults result={result} />}
+    </div>
+  );
+}

@@ -55,7 +55,10 @@ class JobSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     name: str = Field(default="새 계산", min_length=1, max_length=120)
     domain: Literal["molecule", "crystal"] = "molecule"
-    task: Literal["single_point", "optimize", "tda", "tddft", "tdhf", "eomccsd", "frequencies", "bands", "educational_rhf", "volume"] = "single_point"
+    task: Literal[
+        "single_point", "optimize", "tda", "tddft", "tdhf", "eomccsd", "frequencies", "bands",
+        "educational_rhf", "transition_state", "irc", "cell_optimize", "molecular_dynamics", "volume",
+    ] = "single_point"
     atoms: list[Atom] = Field(min_length=1, max_length=200)
     lattice: tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]] | None = None
     charge: int = Field(default=0, ge=-20, le=20)
@@ -84,6 +87,16 @@ class JobSpec(BaseModel):
     pressure_pa: float = Field(default=101325, ge=1, le=1e8)
     parent_job_id: str | None = None
     volume: VolumeRequest | None = None
+    solvent: Literal["water", "methanol", "acetonitrile", "toluene"] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
+    dispersion: Literal["d3bj"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    crystal_engine: Literal["pyscf", "espresso"] = Field(default="pyscf", exclude_if=lambda value: value == "pyscf")
+    qe_ecutwfc_ry: float | None = Field(default=None, ge=10, le=200, exclude_if=lambda value: value is None)
+    qe_ecutrho_ry: float | None = Field(default=None, ge=40, le=1600, exclude_if=lambda value: value is None)
+    qe_smearing_ev: float | None = Field(default=None, ge=0.01, le=1, exclude_if=lambda value: value is None)
+    qe_md_steps: int | None = Field(default=None, ge=1, le=50, exclude_if=lambda value: value is None)
+    qe_md_timestep_fs: float | None = Field(default=None, ge=0.1, le=2, exclude_if=lambda value: value is None)
 
     @field_validator("basis", "ecp")
     @classmethod
@@ -122,6 +135,34 @@ class JobSpec(BaseModel):
 
     @model_validator(mode="after")
     def compatible(self):
+        espresso = self.crystal_engine == "espresso"
+        if not espresso and any(value is not None for value in (
+            self.qe_ecutwfc_ry, self.qe_ecutrho_ry, self.qe_smearing_ev, self.qe_md_steps, self.qe_md_timestep_fs,
+        )):
+            raise ValueError("평면파 컷오프·스미어링·동역학 설정은 Quantum ESPRESSO 작업에서 사용하세요.")
+        if espresso:
+            if self.domain != "crystal" or self.task not in {"single_point", "cell_optimize", "molecular_dynamics"}:
+                raise ValueError("Quantum ESPRESSO는 결정 단일점·격자 최적화·동역학을 지원합니다.")
+            if (self.qe_ecutrho_ry or 320) < 4 * (self.qe_ecutwfc_ry or 40):
+                raise ValueError("밀도 컷오프는 파동함수 컷오프의 네 배 이상을 지정하세요.")
+            if self.task != "molecular_dynamics" and (self.qe_md_steps is not None or self.qe_md_timestep_fs is not None):
+                raise ValueError("동역학 단계와 시간 간격은 결정 동역학 작업에만 사용합니다.")
+        elif self.task in {"cell_optimize", "molecular_dynamics"}:
+            raise ValueError("격자 최적화와 결정 동역학에는 Quantum ESPRESSO를 선택하세요.")
+        if (self.solvent or self.dispersion) and (
+            self.domain != "molecule" or self.task not in {"single_point", "volume"}
+            or not self.restricted or self.spin or self.ecp or self.method not in {"HF", "DFT"}
+            or (self.method == "DFT" and self.functional.upper() not in {"PBE", "PBE0", "B3LYP"})
+        ):
+            raise ValueError("용매·분산 보정은 ECP 없는 닫힌껍질 분자의 HF 또는 PBE/PBE0/B3LYP 단일점에서 지원합니다.")
+        if self.dispersion and self.method != "DFT":
+            raise ValueError("D3(BJ)는 PBE, PBE0 또는 B3LYP에서 선택하세요.")
+        if self.task in {"transition_state", "irc"} and (
+            self.domain != "molecule" or self.method not in {"HF", "DFT"} or self.ecp
+            or not self.restricted or self.spin or not 3 <= len(self.atoms) <= 30
+            or (self.method == "DFT" and self.functional.upper() not in {"PBE", "PBE0", "B3LYP"})
+        ):
+            raise ValueError("전이상태와 IRC는 ECP 없는 닫힌껍질 3~30원자 분자의 HF 또는 PBE/PBE0/B3LYP를 지원합니다.")
         elements = {a.symbol for a in self.atoms}
         if isinstance(self.basis, dict) and elements - self.basis.keys():
             raise ValueError("모든 원소에 대해 기저를 지정하세요.")
@@ -146,7 +187,8 @@ class JobSpec(BaseModel):
                 except (KeyError, ValueError, RuntimeError) as exc:
                     raise ValueError(f"{symbol}의 ECP 정의를 읽을 수 없습니다: {name}") from exc
             electrons -= sum(core_electrons[a.symbol] for a in self.atoms)
-        if electrons < 1 or electrons < self.spin or (electrons - self.spin) % 2:
+        fractional_occupations = espresso and self.qe_smearing_ev is not None
+        if electrons < 1 or electrons < self.spin or ((electrons - self.spin) % 2 and not fractional_occupations):
             raise ValueError("전자 수와 spin=Nα−Nβ의 홀짝 또는 크기가 맞지 않습니다.")
         if self.restricted and self.spin != 0:
             raise ValueError("spin≠0이면 비제한(UHF/UKS) 계산을 선택하세요.")
@@ -162,12 +204,16 @@ class JobSpec(BaseModel):
             if self.lattice is None or not np.isfinite(self.lattice).all() or abs(np.linalg.det(self.lattice)) < 1e-6:
                 raise ValueError("독립적인 세 격자 벡터가 필요합니다.")
             if self.charge or self.spin or not self.restricted:
+                if espresso:
+                    raise ValueError("Quantum ESPRESSO 경로는 중성·비분극(스핀 0) 결정을 지원합니다.")
                 raise ValueError("첫 버전의 주기계는 중성 닫힌껍질만 지원합니다.")
-            if self.task not in {"single_point", "bands", "volume"}:
+            if not espresso and self.task not in {"single_point", "bands", "volume"}:
                 raise ValueError("주기계는 고정 구조 DFT와 밴드 계산을 지원합니다.")
-            if self.method != "DFT" or self.functional.upper() != "PBE" or self.pseudo.lower() != "gth-pbe":
+            if espresso and (self.method != "DFT" or self.functional.upper() != "PBE" or self.ecp):
+                raise ValueError("Quantum ESPRESSO 경로는 PBE와 설정된 UPF 가상퍼텐셜을 사용합니다.")
+            if not espresso and (self.method != "DFT" or self.functional.upper() != "PBE" or self.pseudo.lower() != "gth-pbe"):
                 raise ValueError("주기계 검증 경로는 PBE / GTH-PBE입니다.")
-            if not isinstance(self.basis, str) or self.basis.lower() not in {"gth-szv", "gth-dzvp"} or self.ecp:
+            if not espresso and (not isinstance(self.basis, str) or self.basis.lower() not in {"gth-szv", "gth-dzvp"} or self.ecp):
                 raise ValueError("주기계에는 GTH-SZV 또는 GTH-DZVP와 GTH-PBE를 사용하세요.")
             fractional = np.linalg.solve(np.asarray(self.lattice).T, coords.T).T
             for i, position in enumerate(fractional):

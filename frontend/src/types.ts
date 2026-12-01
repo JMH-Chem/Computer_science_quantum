@@ -34,6 +34,10 @@ export type Task =
   | "eomccsd"
   | "bands"
   | "educational_rhf"
+  | "transition_state"
+  | "irc"
+  | "cell_optimize"
+  | "molecular_dynamics"
   | "volume";
 export interface VolumeRequest {
   kind: "density" | "orbital" | "nto_hole" | "nto_particle";
@@ -73,6 +77,14 @@ export interface Spec {
   pressure_pa?: number;
   parent_job_id?: string | null;
   volume?: VolumeRequest | null;
+  solvent?: "water" | "methanol" | "acetonitrile" | "toluene" | null;
+  dispersion?: "d3bj" | null;
+  crystal_engine?: "pyscf" | "espresso";
+  qe_ecutwfc_ry?: number | null;
+  qe_ecutrho_ry?: number | null;
+  qe_smearing_ev?: number | null;
+  qe_md_steps?: number | null;
+  qe_md_timestep_fs?: number | null;
 }
 export interface Example {
   id: string;
@@ -92,6 +104,7 @@ export interface OptimizationStep {
   step: number;
   energy_hartree: number;
   atoms: Atom[];
+  lattice?: number[][];
 }
 export interface Excitation {
   converged?: boolean;
@@ -347,6 +360,7 @@ export interface Catalog {
   bases: (string | CatalogItem)[];
   methods: (string | CatalogItem)[];
   lessons: Lesson[];
+  research?: { espresso: { available: boolean; reason?: string | null } };
 }
 export const TERMINAL = new Set([
   "succeeded",
@@ -409,6 +423,10 @@ export const taskLabels: Record<string, string> = {
   eomccsd: "EOM-CCSD · singlet 여기 상태",
   bands: "밴드 구조",
   educational_rhf: "교육용 RHF",
+  transition_state: "전이상태 최적화",
+  irc: "고유반응좌표 · IRC",
+  cell_optimize: "결정 셀 최적화",
+  molecular_dynamics: "결정 분자 동역학",
   volume: "3D 격자 생성",
 };
 export const atomText = (atoms: Atom[]) =>

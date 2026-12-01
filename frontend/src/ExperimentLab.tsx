@@ -137,25 +137,30 @@ function heading(templateId: string, title?: string): string {
 }
 
 export default function ExperimentLab({
+  initialTemplate,
   onOpenJob,
 }: {
+  initialTemplate?: { id: string; name: string };
   onOpenJob: (id: string) => void;
 }) {
   const [templates, setTemplates] = useState<ExperimentTemplate[]>([]);
   const [draftTemplateId, setDraftTemplateId] = useState(
     () =>
       readPending()?.template_id ??
+      initialTemplate?.id ??
       localStorage.getItem(TEMPLATE_KEY) ??
       "water_basis_v1",
   );
   const [history, setHistory] = useState<Experiment[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(() =>
-    localStorage.getItem(SELECTED_KEY),
+    initialTemplate && !readPending()
+      ? null
+      : localStorage.getItem(SELECTED_KEY),
   );
   const [experiment, setExperiment] = useState<Experiment | null>(null);
   const [pending, setPending] = useState<ExperimentIntent | null>(readPending);
   const [name, setName] = useState(
-    () => readPending()?.name ?? "물의 기저 비교",
+    () => readPending()?.name ?? initialTemplate?.name ?? "물의 기저 비교",
   );
   const [prediction, setPrediction] = useState<Prediction>(
     () => readPending()?.prediction ?? "unsure",

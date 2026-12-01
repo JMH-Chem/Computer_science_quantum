@@ -9,6 +9,9 @@ import {
   Settings2,
 } from "lucide-react";
 import { api } from "./api";
+import CrystalBuilder from "./CrystalBuilder";
+import ResearchSettings from "./ResearchSettings";
+import StructureBuilder from "./StructureBuilder";
 import type {
   Atom,
   Catalog,
@@ -19,6 +22,16 @@ import type {
   Task,
 } from "./types";
 import { atomText, CORRELATED_METHODS, itemName, taskLabels } from "./types";
+
+const resetCorrections = { solvent: undefined, dispersion: undefined };
+const resetDynamics = { qe_md_steps: undefined, qe_md_timestep_fs: undefined };
+const resetCrystalEngine = {
+  crystal_engine: undefined,
+  qe_ecutwfc_ry: undefined,
+  qe_ecutrho_ry: undefined,
+  qe_smearing_ev: undefined,
+  ...resetDynamics,
+};
 
 export default function Settings({
   spec,
@@ -83,6 +96,8 @@ export default function Settings({
     if (ex) load(ex.spec);
     else
       update({
+        ...resetCorrections,
+        ...resetCrystalEngine,
         domain: value,
         task: value === "crystal" ? "bands" : "single_point",
         method: value === "crystal" ? "DFT" : "HF",
@@ -112,6 +127,8 @@ export default function Settings({
       load({
         ...spec,
         ...parsed,
+        ...resetCorrections,
+        ...resetCrystalEngine,
         name: file.name,
         task: parsed.domain === "crystal" ? "bands" : "single_point",
         method: parsed.domain === "crystal" ? "DFT" : "HF",
@@ -187,6 +204,16 @@ export default function Settings({
     "educational_rhf",
   ];
   const correlated = CORRELATED_METHODS.includes(spec.method);
+  const espresso = spec.crystal_engine === "espresso";
+  const reaction = spec.task === "transition_state" || spec.task === "irc";
+  const offeredTasks: Task[] =
+    spec.domain === "molecule"
+      ? expert || reaction
+        ? [...molecularTasks, "transition_state", "irc"]
+        : molecularTasks
+      : espresso
+        ? ["single_point", "cell_optimize", "molecular_dynamics"]
+        : ["single_point", "bands"];
   const activeSpace = ["CASCI", "CASSCF", "NEVPT2"].includes(spec.method);
   const closedShellTask =
     correlated ||
@@ -197,6 +224,8 @@ export default function Settings({
       "frequencies",
       "eomccsd",
       "educational_rhf",
+      "transition_state",
+      "irc",
     ].includes(spec.task);
   const methods: Method[] =
     spec.task === "eomccsd"
@@ -224,6 +253,8 @@ export default function Settings({
       method,
       frozen_orbitals: 0,
       ir_intensities: false,
+      ...(task === "single_point" ? {} : resetCorrections),
+      ...(task === "molecular_dynamics" ? {} : resetDynamics),
       ...([
         "tda",
         "tddft",
@@ -231,10 +262,15 @@ export default function Settings({
         "frequencies",
         "eomccsd",
         "educational_rhf",
+        "transition_state",
+        "irc",
       ].includes(task)
         ? { spin: 0, restricted: true }
         : {}),
-      ...(task === "frequencies" || task === "educational_rhf"
+      ...(task === "frequencies" ||
+      task === "educational_rhf" ||
+      task === "transition_state" ||
+      task === "irc"
         ? { ecp: null }
         : {}),
     });
@@ -244,8 +280,9 @@ export default function Settings({
       method,
       frozen_orbitals: 0,
       ...(CORRELATED_METHODS.includes(method)
-        ? { spin: 0, restricted: true }
+        ? { spin: 0, restricted: true, ...resetCorrections }
         : {}),
+      ...(method === "HF" ? { dispersion: undefined } : {}),
     });
   }
   const selectedFunctional = catalog.functionals.find(
@@ -371,6 +408,32 @@ export default function Settings({
           }}
         />
       </div>
+      {spec.domain === "molecule" && (
+        <StructureBuilder
+          disabled={busy}
+          onApply={({ name, atoms, charge, spin }) => {
+            load({
+              ...spec,
+              ...resetCorrections,
+              ...resetCrystalEngine,
+              name: name.slice(0, 120),
+              atoms,
+              lattice: null,
+              task: "single_point",
+              method: "HF",
+              basis: "sto-3g",
+              ecp: null,
+              charge,
+              spin,
+              restricted: spin === 0,
+              kmesh: [1, 1, 1],
+              frozen_orbitals: 0,
+              ir_intensities: false,
+            });
+            onPrepareExample();
+          }}
+        />
+      )}
       <label className="field">
         원자 좌표 <small>Å · 원소 x y z</small>
         <textarea
@@ -393,6 +456,27 @@ export default function Settings({
             onChange={(e) => setLattice(e.target.value)}
           />
         </label>
+      )}
+      {spec.domain === "crystal" && (
+        <CrystalBuilder
+          spec={spec}
+          onLoadPrepared={({ atoms, lattice }) => {
+            load({
+              ...spec,
+              ...resetCorrections,
+              ...resetCrystalEngine,
+              name: `${spec.name.slice(0, 105)} · 준비 구조`,
+              atoms,
+              lattice,
+              crystal_engine: "espresso",
+              task: "single_point",
+              method: "DFT",
+              functional: "PBE",
+              ecp: null,
+            });
+            onPrepareExample();
+          }}
+        />
       )}
       {spec.domain === "molecule" && (
         <div className="field-row">
@@ -425,6 +509,7 @@ export default function Settings({
                   spin: Number(e.target.value),
                   restricted:
                     Number(e.target.value) === 0 ? spec.restricted : false,
+                  ...(Number(e.target.value) === 0 ? {} : resetCorrections),
                 })
               }
             />
@@ -440,6 +525,41 @@ export default function Settings({
       <div className="section-line">
         <span>02</span> 계산 방법
       </div>
+      {spec.domain === "crystal" && (expert || espresso) && (
+        <label className="field">
+          결정 계산 엔진
+          <select
+            aria-label="결정 계산 엔진"
+            value={spec.crystal_engine ?? "pyscf"}
+            onChange={(event) => {
+              setElementBasis("");
+              setEcp("");
+              update({
+                ...resetCrystalEngine,
+                crystal_engine:
+                  event.target.value === "espresso" ? "espresso" : undefined,
+                task: "single_point",
+                method: "DFT",
+                functional: "PBE",
+                basis: "gth-dzvp",
+                ecp: null,
+              });
+            }}
+          >
+            <option value="pyscf">PySCF PBC</option>
+            <option
+              value="espresso"
+              disabled={!catalog.research?.espresso.available && !espresso}
+            >
+              Quantum ESPRESSO
+              {catalog.research?.espresso.available ? "" : " · 설정 필요"}
+            </option>
+          </select>
+          {!catalog.research?.espresso.available && (
+            <small>pw.x와 원소별 UPF를 설정한 후 서버를 다시 시작하세요.</small>
+          )}
+        </label>
+      )}
       <label className="field">
         작업
         <select
@@ -447,10 +567,7 @@ export default function Settings({
           value={spec.task}
           onChange={(e) => chooseTask(e.target.value as Task)}
         >
-          {(spec.domain === "molecule"
-            ? molecularTasks
-            : (["single_point", "bands"] as Task[])
-          ).map((task) => (
+          {offeredTasks.map((task) => (
             <option key={task} value={task}>
               {taskLabels[task]}
             </option>
@@ -473,38 +590,40 @@ export default function Settings({
             ))}
           </select>
         </label>
-        <label className="field">
-          기저 집합
-          <select
-            aria-label="기저 집합"
-            aria-describedby={!expert ? "basis-help" : undefined}
-            value={typeof spec.basis === "string" ? spec.basis : ""}
-            onChange={(e) => {
-              update({ basis: e.target.value });
-              setElementBasis("");
-            }}
-          >
-            {(spec.domain === "crystal"
-              ? ["gth-szv", "gth-dzvp"]
-              : [
-                  ...new Set([
-                    "sto-3g",
-                    "def2-svp",
-                    "def2-tzvp",
-                    ...(typeof spec.basis === "string" ? [spec.basis] : []),
-                    ...catalog.bases
-                      .map(itemName)
-                      .filter((n) => !n.toLowerCase().startsWith("gth-"))
-                      .slice(0, 20),
-                  ]),
-                ]
-            ).map((name) => (
-              <option value={name} key={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!espresso && (
+          <label className="field">
+            기저 집합
+            <select
+              aria-label="기저 집합"
+              aria-describedby={!expert ? "basis-help" : undefined}
+              value={typeof spec.basis === "string" ? spec.basis : ""}
+              onChange={(e) => {
+                update({ basis: e.target.value });
+                setElementBasis("");
+              }}
+            >
+              {(spec.domain === "crystal"
+                ? ["gth-szv", "gth-dzvp"]
+                : [
+                    ...new Set([
+                      "sto-3g",
+                      "def2-svp",
+                      "def2-tzvp",
+                      ...(typeof spec.basis === "string" ? [spec.basis] : []),
+                      ...catalog.bases
+                        .map(itemName)
+                        .filter((n) => !n.toLowerCase().startsWith("gth-"))
+                        .slice(0, 20),
+                    ]),
+                  ]
+              ).map((name) => (
+                <option value={name} key={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       {!expert && (
         <p className="setting-help" id="basis-help">
@@ -598,10 +717,12 @@ export default function Settings({
           )}
         </div>
       )}
-      <div className="catalog-status">
-        기저: {supportText(basisInfo)}
-        {basisInfo?.description && <small>{basisInfo.description}</small>}
-      </div>
+      {!espresso && (
+        <div className="catalog-status">
+          기저: {supportText(basisInfo)}
+          {basisInfo?.description && <small>{basisInfo.description}</small>}
+        </div>
+      )}
       {spec.method === "DFT" && (
         <label className="field">
           교환·상관 함수형
@@ -673,7 +794,10 @@ export default function Settings({
         <>
           <label className="field">
             가상퍼텐셜
-            <input value={spec.pseudo} readOnly />
+            <input
+              value={espresso ? "서버에 지정된 원소별 UPF" : spec.pseudo}
+              readOnly
+            />
           </label>
           <label className="field">
             k점 격자
@@ -759,6 +883,9 @@ export default function Settings({
           </p>
         </div>
       )}
+      {(expert || reaction || espresso || spec.solvent || spec.dispersion) && (
+        <ResearchSettings spec={spec} update={update} catalog={catalog} />
+      )}
       {expert && (
         <details className="advanced" open>
           <summary>
@@ -771,7 +898,12 @@ export default function Settings({
                   type="checkbox"
                   checked={spec.restricted}
                   disabled={closedShellTask}
-                  onChange={(e) => update({ restricted: e.target.checked })}
+                  onChange={(e) =>
+                    update({
+                      restricted: e.target.checked,
+                      ...(e.target.checked ? {} : resetCorrections),
+                    })
+                  }
                 />
                 제한 궤도 (restricted)
               </label>
@@ -851,7 +983,9 @@ export default function Settings({
               />
             </label>
           </div>
-          {spec.task === "optimize" && (
+          {(spec.task === "optimize" ||
+            reaction ||
+            spec.task === "cell_optimize") && (
             <label className="field">
               최적화 최대 단계
               <input
@@ -863,34 +997,36 @@ export default function Settings({
             </label>
           )}
           {spec.domain === "crystal" ? (
-            <>
-              <label className="field">
-                수치 격자 · 각 방향
-                <input
-                  aria-label="수치 격자"
-                  type="number"
-                  min={9}
-                  max={99}
-                  step={2}
-                  value={spec.mesh[0]}
-                  onChange={(e) =>
-                    update({ mesh: Array(3).fill(Number(e.target.value)) })
-                  }
-                />
-              </label>
-              <label className="field">
-                밴드 경로 점 수
-                <input
-                  type="number"
-                  min={10}
-                  max={200}
-                  value={spec.band_points}
-                  onChange={(e) =>
-                    update({ band_points: Number(e.target.value) })
-                  }
-                />
-              </label>
-            </>
+            !espresso && (
+              <>
+                <label className="field">
+                  수치 격자 · 각 방향
+                  <input
+                    aria-label="수치 격자"
+                    type="number"
+                    min={9}
+                    max={99}
+                    step={2}
+                    value={spec.mesh[0]}
+                    onChange={(e) =>
+                      update({ mesh: Array(3).fill(Number(e.target.value)) })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  밴드 경로 점 수
+                  <input
+                    type="number"
+                    min={10}
+                    max={200}
+                    value={spec.band_points}
+                    onChange={(e) =>
+                      update({ band_points: Number(e.target.value) })
+                    }
+                  />
+                </label>
+              </>
+            )
           ) : (
             <label className="field">
               DFT 적분 격자 수준

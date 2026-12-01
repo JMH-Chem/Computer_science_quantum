@@ -17,9 +17,16 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__
+from .crystal_prepare import CrystalPrepareRequest, prepare_crystal
 from .jobs import JobManager
 from .models import JobSpec, VolumeRequest
 from .storage import TERMINAL, Store, dumps, json_value
+from .structure_prepare import (
+    StructurePreparationUnavailable,
+    StructurePrepareInput,
+    common_molecules,
+    prepare_structure,
+)
 
 
 def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab.worker") -> FastAPI:
@@ -71,6 +78,12 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
     def submit(spec: JobSpec):
         if spec.task == "volume":
             raise HTTPException(422, "Use the parent job's /volumes endpoint for volume generation.")
+        if spec.crystal_engine == "espresso":
+            from .engines.espresso import availability
+
+            status = availability()
+            if not status["available"]:
+                raise HTTPException(503, status["reason"] or "Quantum ESPRESSO 설정이 필요합니다.")
         return app.state.manager.submit(spec.model_dump(mode="json"))
 
     @app.get("/api/jobs/{job_id}")
@@ -139,6 +152,8 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
         parent = app.state.store.get(job_id)
         if parent["status"] != "succeeded" or parent["spec"]["task"] == "volume":
             raise HTTPException(409, "A converged calculation is required for a volume.")
+        if parent["spec"].get("crystal_engine") == "espresso":
+            raise HTTPException(422, "이 작업에서는 전자밀도·오비탈 격자 생성을 지원하지 않습니다.")
         payload = request.model_dump(mode="json")
         if parent["spec"]["domain"] == "crystal" and payload["kind"] != "density":
             raise HTTPException(422, "Periodic volumes currently support electron density only.")
@@ -186,6 +201,26 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
         return Response(content, media_type=media, headers={
             "Content-Disposition": f'attachment; filename="{job_id}.{format}"',
         })
+
+    @app.get("/api/structures/names")
+    def names():
+        return common_molecules()
+
+    @app.post("/api/structures/prepare")
+    def prepare(request: StructurePrepareInput):
+        try:
+            return prepare_structure(request)
+        except StructurePreparationUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/structures/crystal-prepare")
+    def prepare_periodic_structure(request: CrystalPrepareRequest):
+        try:
+            return prepare_crystal(request)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     from .catalog import router as catalog_router
     from .experiments import router as experiments_router

@@ -12,7 +12,7 @@ from . import __version__
 
 def execution_environment() -> dict:
     packages = {}
-    for name in ("pyscf", "numpy", "scipy", "ase", "geometric", "basis-set-exchange"):
+    for name in ("pyscf", "numpy", "scipy", "ase", "geometric", "basis-set-exchange", "rdkit", "dftd3"):
         try:
             packages[name] = version(name)
         except PackageNotFoundError:

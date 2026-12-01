@@ -36,6 +36,10 @@ def main() -> int:
         environment = execution_environment()
         atomic_json(directory / "environment.json", environment)
         adapter = "periodic" if spec["domain"] == "crystal" else "molecular"
+        if spec.get("crystal_engine") == "espresso":
+            adapter = "espresso"
+        elif spec["task"] in {"transition_state", "irc"}:
+            adapter = "reaction"
         if spec["task"] == "educational_rhf":
             adapter = "educational"
         if spec["task"] == "volume":
@@ -61,7 +65,10 @@ def main() -> int:
         result["elapsed_seconds"] = time.monotonic() - started
         result["run_environment"] = environment
         import resource
-        result["peak_memory_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        if adapter == "espresso":
+            peak = max(peak, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
+        result["peak_memory_mb"] = peak / 1024
         atomic_json(directory / "result.json", result)
         emit("stage", {"name": "completed", "message": "Engine returned; checking final convergence status."})
         return 0

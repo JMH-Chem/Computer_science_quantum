@@ -42,6 +42,13 @@ def examples():
         ("formaldehyde_tdhf", "포름알데히드 · TDHF", "닫힌껍질 HF의 singlet 선형응답. 여기 에너지는 광학 전이이며 궤도 에너지 간격과 구분합니다.",
          dict(atoms=[_atom("C", 0, 0, 0), _atom("O", 0, 0, 1.21), _atom("H", 0, .94, -.59), _atom("H", 0, -.94, -.59)],
               task="tdhf", basis="sto-3g", nstates=3, threads=1)),
+        ("water_solvent", "H₂O · 물 용매와 D3(BJ)", "기체의 물 예제와 같은 구조에서 물의 연속 용매와 D3(BJ)를 선택합니다.",
+         dict(atoms=[_atom("O", 0, 0, 0), _atom("H", 0, -.757, .587), _atom("H", 0, .757, .587)],
+              method="DFT", basis="def2-svp", solvent="water", dispersion="d3bj", threads=1)),
+        ("ammonia_transition_state", "NH₃ · 우산 반전 전이상태", "평면에 가까운 구조로 전이상태를 찾은 뒤 양방향 IRC를 계산합니다.",
+         dict(atoms=[_atom("N", 0, 0, .04), _atom("H", 1, 0, 0),
+                     _atom("H", -.5, .8660254037844386, 0), _atom("H", -.5, -.8660254037844386, 0)],
+              task="transition_state", threads=1)),
     ]
     return [{"id": key, "title": title, "description": description,
              "spec": JobSpec(name=title, **spec).model_dump(mode="json")}
