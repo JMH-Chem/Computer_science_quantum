@@ -2,13 +2,15 @@
 
 분자와 작은 결정의 양자화학 계산을 실행하고, 수렴 과정과 전자구조를 브라우저에서 탐색하는 로컬 연구·학습 프로그램입니다. Python/PySCF 계산부와 React 화면을 사용합니다. 외부 AI 서비스나 GPU가 필요하지 않습니다.
 
-**처음이라면 두 수소 원자 사이 거리를 골라 보세요.** 설치 없이 원자 그림과 실제 계산 에너지가 함께 바뀝니다. [수소 분자의 결합 거리 체험](https://jmh-chem.github.io/Computer_science_quantum/)
+**[화면으로 따라 하는 사용법](docs/usage.md)** · [설치 없이 수소 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/) · [Linux 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/raw/refs/heads/gh-pages/downloads/v0.4.0/quantum-lab-0.4.0-linux.zip)
 
-직접 계산하려면 Linux x86-64용 설치 묶음을 내려받으세요. [v0.4.0 설치본](https://github.com/JMH-Chem/Computer_science_quantum/raw/refs/heads/gh-pages/downloads/v0.4.0/quantum-lab-0.4.0-linux.zip) · [설치와 실행](#설치와-실행)
+처음이라면 체험에서 두 수소 원자 사이의 거리를 바꿔 보세요. 원자 그림과 에너지 그래프가 함께 바뀝니다. 내 컴퓨터에서 같은 값을 직접 계산하려면 사용법의 **수소 분자 계산하기**부터 따라가세요.
 
-[실제 계산 화면: 포름알데히드의 흡수 스펙트럼과 NTO](docs/images/workspace.png)
+[![Quantum Lab에서 H₂ 계산을 마친 화면. 전체 에너지 −1.11675931 Eh와 수렴 완료 상태, 분자 구조와 수렴 그래프가 보인다.](docs/images/usage/molecule-result.png)](docs/usage.md#수소-분자-계산하기)
 
-[현재 계산 화면](docs/images/workspace-redesign.png) · [화면 정리 내용](docs/design-refresh.md)
+*Linux v0.4.0에서 두 수소 원자를 0.74 Å 간격에 놓고 계산한 결과입니다.*
+
+[포름알데히드의 흡수 스펙트럼과 NTO](docs/images/workspace.png) · [작업 공간 화면](docs/images/workspace-redesign.png) · [화면 정리 내용](docs/design-refresh.md)
 
 [현재 완성 범위와 다음 순서](docs/release-readiness.md) · [Psi4와 실제 8개 독립 비교](docs/independent-validation.md)
 
@@ -45,7 +47,7 @@ v0.3.1에서는 낮은 여기 상태가 누락될 수 있는 응답 계산을 �
 
 ## 설치와 실행
 
-Linux x86-64에서는 위 설치본을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
+Linux x86-64에서는 [v0.4.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/raw/refs/heads/gh-pages/downloads/v0.4.0/quantum-lab-0.4.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 해당 폴더에서 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
 
 ```bash
 bash install-linux.sh
