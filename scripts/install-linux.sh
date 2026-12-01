@@ -14,6 +14,6 @@ fi
 if [[ ! -x .quantum-lab-venv/bin/python ]]; then
   uv venv --python 3.12 .quantum-lab-venv
 fi
-uv pip install --python .quantum-lab-venv/bin/python --require-hashes -r requirements.lock.txt
+uv pip sync --python .quantum-lab-venv/bin/python --require-hashes requirements.lock.txt
 uv pip install --python .quantum-lab-venv/bin/python --no-deps "./${wheels[0]}"
 echo '설치 완료. 이 폴더에서 .quantum-lab-venv/bin/quantum-lab serve 를 실행하고 http://127.0.0.1:8000/ 을 여세요.'
