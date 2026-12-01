@@ -11,7 +11,13 @@ import type { Data } from "plotly.js";
 import Chart from "./Chart";
 import type { Catalog, Job, JobEvent, Result } from "./types";
 import { taskLabels } from "./types";
-import { comparisonProblem, finalEnergy } from "./jobComparison";
+import {
+  comparisonProblem,
+  crystalGapComparisonProblem,
+  crystalGapRecordProblem,
+  crystalGaps,
+  finalEnergy,
+} from "./jobComparison";
 
 export function Convergence({
   events,
@@ -515,137 +521,260 @@ export function Compare({
   jobs: Job[];
   current: Job | null;
 }) {
+  const [showGaps, setShowGaps] = useState(false);
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [compatibleOnly, setCompatibleOnly] = useState(true);
-  const valid = jobs.filter(
-    (job) =>
-      typeof job.result?.energy_hartree === "number" &&
-      Number.isFinite(job.result.energy_hartree) &&
-      job.spec.task !== "volume",
+  const [gapReferenceId, setGapReferenceId] = useState<string | null>(null);
+  const [gapCompatibleOnly, setGapCompatibleOnly] = useState(false);
+  const crystalJobs = jobs.filter(
+    (job) => job.spec.domain === "crystal" && job.spec.task === "bands",
   );
-  const reference =
-    valid.find((job) => job.id === referenceId) ??
-    (current && finalEnergy(current) !== null
-      ? current
-      : valid.find((job) => finalEnergy(job) !== null));
-  const rows = valid
+  const gapMode = showGaps && crystalJobs.length > 0;
+  const candidates = gapMode
+    ? crystalJobs
+    : jobs.filter(
+        (job) =>
+          typeof job.result?.energy_hartree === "number" &&
+          Number.isFinite(job.result.energy_hartree) &&
+          job.spec.task !== "volume",
+      );
+  const referenceChoices = candidates.filter((job) =>
+    gapMode ? crystalGapRecordProblem(job) === null : finalEnergy(job) !== null,
+  );
+  const reference = gapMode
+    ? (referenceChoices.find((job) => job.id === gapReferenceId) ??
+      referenceChoices.find((job) => job.id === current?.id) ??
+      referenceChoices[0])
+    : (candidates.find((job) => job.id === referenceId) ??
+      (current && finalEnergy(current) !== null
+        ? current
+        : referenceChoices[0]));
+  const compare = gapMode ? crystalGapComparisonProblem : comparisonProblem;
+  const rows = candidates
     .map((job) => ({
       job,
       problem: reference
-        ? comparisonProblem(reference, job)
-        : "수렴한 기준 계산 없음",
+        ? compare(reference, job)
+        : ((gapMode ? crystalGapRecordProblem(job) : null) ??
+          "수렴한 기준 계산 없음"),
     }))
-    .filter((row) => !compatibleOnly || row.problem === null);
+    .filter(
+      (row) =>
+        !(gapMode ? gapCompatibleOnly : compatibleOnly) || row.problem === null,
+    );
   const perAtom = reference?.spec.domain === "crystal";
+  const referenceGaps = gapMode && reference ? crystalGaps(reference) : null;
   const shownEnergy = (job: Job) =>
     typeof job.result?.energy_hartree === "number"
       ? job.result.energy_hartree / (perAtom ? job.spec.atoms.length : 1)
       : NaN;
+  const fixed = (value: number | null | undefined, digits: number) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? value.toFixed(digits)
+      : "—";
+  const gapChange = (value: number | null, base: number | null | undefined) =>
+    value === null || base == null ? "—" : fixed(value - base, 6);
   return (
     <div className="advanced-results">
       <div className="panel-heading">
         <div>
-          <h2>같은 구조·모델의 수치 조건 비교</h2>
+          <h2>
+            {gapMode ? "결정 밴드갭 비교" : "같은 구조·모델의 수치 조건 비교"}
+          </h2>
         </div>
         <Layers size={20} />
       </div>
-      {valid.length ? (
+      {candidates.length || crystalJobs.length ? (
         <>
           <div className="comparison-controls">
+            {crystalJobs.length > 0 && (
+              <div className="segmented" role="group" aria-label="비교 지표">
+                <button
+                  type="button"
+                  className={gapMode ? undefined : "active"}
+                  aria-pressed={!gapMode}
+                  onClick={() => setShowGaps(false)}
+                >
+                  에너지
+                </button>
+                <button
+                  type="button"
+                  className={gapMode ? "active" : undefined}
+                  aria-pressed={gapMode}
+                  onClick={() => setShowGaps(true)}
+                >
+                  결정 밴드갭
+                </button>
+              </div>
+            )}
             <label>
               기준 계산{" "}
               <select
                 aria-label="비교 기준 계산"
                 value={reference?.id ?? ""}
-                onChange={(event) => setReferenceId(event.target.value)}
+                disabled={referenceChoices.length === 0}
+                onChange={(event) =>
+                  (gapMode ? setGapReferenceId : setReferenceId)(
+                    event.target.value,
+                  )
+                }
               >
-                {valid
-                  .filter((job) => finalEnergy(job) !== null)
-                  .map((job) => (
-                    <option value={job.id} key={job.id}>
-                      {job.spec.name} · {job.id.slice(0, 6)}
-                    </option>
-                  ))}
+                {referenceChoices.length === 0 && (
+                  <option value="">기준 계산 없음</option>
+                )}
+                {referenceChoices.map((job) => (
+                  <option value={job.id} key={job.id}>
+                    {job.spec.name} · {job.id.slice(0, 6)}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="check-field">
               <input
                 type="checkbox"
-                checked={compatibleOnly}
-                onChange={(event) => setCompatibleOnly(event.target.checked)}
+                checked={gapMode ? gapCompatibleOnly : compatibleOnly}
+                onChange={(event) =>
+                  (gapMode ? setGapCompatibleOnly : setCompatibleOnly)(
+                    event.target.checked,
+                  )
+                }
               />
               비교 가능한 계산만 보기
             </label>
           </div>
           <div className="table-wrap">
-            <table data-testid="job-comparison">
+            <table
+              data-testid={
+                gapMode ? "crystal-gap-comparison" : "job-comparison"
+              }
+            >
               <thead>
                 <tr>
                   <th>계산</th>
-                  <th>방법 · 함수형</th>
+                  {!gapMode && <th>방법 · 함수형</th>}
                   <th>기저</th>
-                  <th>작업</th>
-                  <th>전하 / 스핀</th>
+                  {!gapMode && (
+                    <>
+                      <th>작업</th>
+                      <th>전하 / 스핀</th>
+                    </>
+                  )}
                   <th>격자 / k점</th>
                   <th>전체 입력</th>
-                  <th>에너지 / {perAtom ? "Eh atom⁻¹" : "Eh"}</th>
-                  <th>기준과 ΔE / {perAtom ? "Eh atom⁻¹" : "Eh"}</th>
+                  {gapMode ? (
+                    <>
+                      <th>SCF 격자 간접 갭 / eV</th>
+                      <th>SCF 격자 Δ갭 / eV</th>
+                      <th>SCF 격자 + 밴드 경로 간접 갭 / eV</th>
+                      <th>경로 포함 Δ갭 / eV</th>
+                      <th>소요 시간 / s</th>
+                      <th>최대 RSS / MiB</th>
+                    </>
+                  ) : (
+                    <>
+                      <th>에너지 / {perAtom ? "Eh atom⁻¹" : "Eh"}</th>
+                      <th>기준과 ΔE / {perAtom ? "Eh atom⁻¹" : "Eh"}</th>
+                    </>
+                  )}
                   <th>비교 진단</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ job, problem }) => (
-                  <tr
-                    key={job.id}
-                    className={job.id === reference?.id ? "selected-row" : ""}
-                  >
-                    <td>{job.spec.name}</td>
-                    <td>
-                      {job.spec.method}
-                      {job.spec.method === "DFT"
-                        ? ` / ${job.spec.functional}`
-                        : ""}
-                    </td>
-                    <td>
-                      {typeof job.spec.basis === "string"
-                        ? job.spec.basis
-                        : "원소별 설정"}
-                    </td>
-                    <td>{taskLabels[job.spec.task]}</td>
-                    <td>
-                      {job.spec.charge} / {job.spec.spin}
-                    </td>
-                    <td>
-                      {job.spec.domain === "crystal"
-                        ? `${job.spec.mesh.join("×")} / ${job.spec.kmesh.join("×")}`
-                        : `DFT grid ${job.spec.grid_level}`}
-                    </td>
-                    <td>
-                      <a
-                        href={`/api/jobs/${job.id}/export?format=json`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        입력·결과
-                      </a>
-                    </td>
-                    <td className="number-cell">
-                      {shownEnergy(job).toFixed(9)}
-                      {job.status !== "succeeded" && " (미수렴)"}
-                    </td>
-                    <td>
-                      {!problem && reference
-                        ? (shownEnergy(job) - shownEnergy(reference)).toFixed(9)
-                        : "—"}
-                    </td>
-                    <td>
-                      {problem ??
-                        (job.id === reference?.id
-                          ? "기준"
-                          : "구조·전자 모델·버전 일치")}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map(({ job, problem }) => {
+                  const gaps = gapMode ? crystalGaps(job) : null;
+                  return (
+                    <tr
+                      key={job.id}
+                      className={job.id === reference?.id ? "selected-row" : ""}
+                    >
+                      <td>{job.spec.name}</td>
+                      {!gapMode && (
+                        <td>
+                          {job.spec.method}
+                          {job.spec.method === "DFT"
+                            ? ` / ${job.spec.functional}`
+                            : ""}
+                        </td>
+                      )}
+                      <td>
+                        {typeof job.spec.basis === "string"
+                          ? job.spec.basis
+                          : "원소별 설정"}
+                      </td>
+                      {!gapMode && (
+                        <>
+                          <td>{taskLabels[job.spec.task]}</td>
+                          <td>
+                            {job.spec.charge} / {job.spec.spin}
+                          </td>
+                        </>
+                      )}
+                      <td>
+                        {job.spec.domain === "crystal"
+                          ? `${job.spec.mesh?.join("×") ?? "—"} / ${job.spec.kmesh?.join("×") ?? "—"}`
+                          : `DFT grid ${job.spec.grid_level}`}
+                      </td>
+                      <td>
+                        <a
+                          href={`/api/jobs/${job.id}/export?format=json`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          입력·결과
+                        </a>
+                      </td>
+                      {gaps ? (
+                        <>
+                          <td className="number-cell">{fixed(gaps.scf, 6)}</td>
+                          <td className="number-cell">
+                            {problem
+                              ? "—"
+                              : gapChange(gaps.scf, referenceGaps?.scf)}
+                          </td>
+                          <td className="number-cell">
+                            {fixed(gaps.combined, 6)}
+                          </td>
+                          <td className="number-cell">
+                            {problem
+                              ? "—"
+                              : gapChange(
+                                  gaps.combined,
+                                  referenceGaps?.combined,
+                                )}
+                          </td>
+                          <td className="number-cell">
+                            {fixed(job.result?.elapsed_seconds, 1)}
+                          </td>
+                          <td className="number-cell">
+                            {fixed(job.result?.peak_memory_mb, 1)}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="number-cell">
+                            {shownEnergy(job).toFixed(9)}
+                            {job.status !== "succeeded" && " (미수렴)"}
+                          </td>
+                          <td>
+                            {!problem && reference
+                              ? (
+                                  shownEnergy(job) - shownEnergy(reference)
+                                ).toFixed(9)
+                              : "—"}
+                          </td>
+                        </>
+                      )}
+                      <td>
+                        {problem ??
+                          (job.id === reference?.id
+                            ? "기준"
+                            : gapMode
+                              ? "비교 조건 일치"
+                              : "구조·전자 모델·버전 일치")}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -663,11 +792,22 @@ export function Compare({
         />
       )}
       <p className="science-note">
-        <Info size={14} /> 최종 구조·전하·스핀·방법·함수형·핵심 전자 처리·엔진
-        버전이 같은 수렴 결과만 차이를 계산합니다. 좌표 정렬이나 에너지 보정은
-        하지 않습니다. 기저·수치 격자·k점·허용오차는 달라도 표에 함께 표시하므로
-        한 조건씩 비교하세요. 다른 방법의 비교는 학습 실험의 방법 비교를
-        사용하세요.
+        <Info size={14} />{" "}
+        {gapMode ? (
+          <>
+            두 값은 서로 다른 k점 집합에서 구한 표본 Kohn–Sham 간접 갭입니다.
+            Δ갭은 현재 행에서 기준 계산을 뺀 값이며, 기저·FFT 격자·SCF 기준·실제
+            밴드 경로까지 맞는 경우에 계산합니다. 소요 시간과 최대 RSS는 각
+            작업의 실측값입니다.
+          </>
+        ) : (
+          <>
+            최종 구조·전하·스핀·방법·함수형·핵심 전자 처리·엔진 버전이 같은 수렴
+            결과만 차이를 계산합니다. 좌표 정렬이나 에너지 보정은 하지 않습니다.
+            기저·수치 격자·k점·허용오차는 달라도 표에 함께 표시하므로 한 조건씩
+            비교하세요. 다른 방법의 비교는 학습 실험의 방법 비교를 사용하세요.
+          </>
+        )}
       </p>
     </div>
   );

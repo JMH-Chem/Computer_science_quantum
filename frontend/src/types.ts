@@ -112,7 +112,10 @@ export interface RootSearch {
 }
 export interface Result {
   converged: boolean;
+  scf_converged?: boolean;
   energy_hartree?: number;
+  elapsed_seconds?: number;
+  peak_memory_mb?: number;
   atoms?: Atom[];
   lattice?: number[][] | null;
   engine?: { name: string; version: string };
@@ -132,6 +135,7 @@ export interface Result {
   sampled_dos_unavailable_reason?: string;
   crystal_properties?: CrystalProperties;
   sampled_band_edges?: SampledBandEdges;
+  sampled_scf_gap_ev?: number;
   excitations?: Excitation[];
   optimization?: OptimizationStep[];
   artifact?: string;
@@ -145,6 +149,8 @@ export interface Result {
     labels: { distance: number; label: string }[];
     reference: string;
     gap_ev?: number;
+    path?: string;
+    kpoints_scaled?: number[][];
   };
   education?: Record<string, unknown>;
   metadata?: Record<string, unknown>;

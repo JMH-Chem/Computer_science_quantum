@@ -1,5 +1,13 @@
 import type { Job } from "./types";
 
+function validVector(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((entry) => typeof entry === "number" && Number.isFinite(entry))
+  );
+}
+
 export function finalEnergy(job: Job): number | null {
   const energy = job.result?.energy_hartree;
   return job.status === "succeeded" &&
@@ -54,10 +62,6 @@ export function comparisonProblem(
         (candidate.spec.active_orbitals ?? 2))
   )
     return "활성 공간이 다름";
-  const validVector = (value: unknown): value is number[] =>
-    Array.isArray(value) &&
-    value.length === 3 &&
-    value.every((entry) => typeof entry === "number" && Number.isFinite(entry));
   const validAtoms = (value: unknown) =>
     Array.isArray(value) &&
     value.length > 0 &&
@@ -123,5 +127,87 @@ export function comparisonProblem(
       return "필요한 라이브러리 버전 기록 없음";
     if (a !== b) return "계산 라이브러리 버전이 다름";
   }
+  return null;
+}
+
+export function crystalGaps(job: Job) {
+  const result = job.result;
+  if (!result || finalEnergy(job) === null || result.scf_converged === false)
+    return { scf: null, combined: null };
+  const { sampled_scf_gap_ev, bands } = result;
+  const gap = (value: number | undefined) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0
+      ? value
+      : null;
+  return { scf: gap(sampled_scf_gap_ev), combined: gap(bands?.gap_ev) };
+}
+
+function bandPath(job: Job) {
+  const { path, kpoints_scaled: points } = job.result?.bands ?? {};
+  return typeof path === "string" &&
+    path.trim() &&
+    Array.isArray(points) &&
+    points.length >= 2 &&
+    points.every(validVector)
+    ? { path, points }
+    : null;
+}
+
+function crystalGapDataProblem(job: Job): string | null {
+  if (finalEnergy(job) === null || job.result?.scf_converged !== true)
+    return "최종 SCF 수렴 기록 없음";
+  const { scf, combined } = crystalGaps(job);
+  if (scf === null || combined === null) return "표본 밴드갭 기록 없음";
+  if (!bandPath(job)) return "실제 밴드 경로 기록 없음";
+  const { basis, kmesh, mesh, conv_tol, max_cycle } = job.spec;
+  if (typeof basis !== "string" || !basis.trim())
+    return "주기계 기저 기록 없음";
+  if (!validVector(kmesh) || !validVector(mesh))
+    return "k점 또는 FFT 격자 기록 없음";
+  if (!Number.isFinite(conv_tol) || !Number.isFinite(max_cycle))
+    return "SCF 기준 기록 없음";
+  return null;
+}
+
+export function crystalGapRecordProblem(job: Job): string | null {
+  return crystalGapDataProblem(job) ?? comparisonProblem(job, job);
+}
+
+export function crystalGapComparisonProblem(
+  reference: Job,
+  candidate: Job,
+): string | null {
+  const problem =
+    crystalGapDataProblem(reference) ??
+    crystalGapDataProblem(candidate) ??
+    comparisonProblem(reference, candidate);
+  if (problem) return problem;
+
+  const left = reference.spec;
+  const right = candidate.spec;
+  if (
+    typeof left.basis !== "string" ||
+    typeof right.basis !== "string" ||
+    left.basis.toLowerCase() !== right.basis.toLowerCase()
+  )
+    return "주기계 기저가 다름";
+  if (left.mesh.some((point, axis) => point !== right.mesh[axis]))
+    return "FFT 격자가 다름";
+  if (left.conv_tol !== right.conv_tol || left.max_cycle !== right.max_cycle)
+    return "SCF 기준이 다름";
+
+  const a = bandPath(reference);
+  const b = bandPath(candidate);
+  if (!a || !b) return "실제 밴드 경로 기록 없음";
+  if (
+    a.path !== b.path ||
+    a.points.length !== b.points.length ||
+    a.points.some((point, index) =>
+      point.some(
+        (coord, axis) => Math.abs(coord - b.points[index][axis]) > 1e-9,
+      ),
+    )
+  )
+    return "실제 밴드 경로 표본이 다름";
   return null;
 }
