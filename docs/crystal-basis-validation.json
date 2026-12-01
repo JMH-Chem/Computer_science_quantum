@@ -1,0 +1,521 @@
+{
+  "recorded_utc": "2026-12-01T17:12:55.536249+00:00",
+  "public_cli_base_revision": "040b3b744394f1508fedd3ba46b97cf5c381097d",
+  "criteria": {
+    "started_utc": "2026-12-01T17:03:52.446149+00:00",
+    "purpose": "One-change supported basis sensitivity for diamond and a second supported nonmetal primitive cell cost smoke",
+    "basis_comparison_changes": [
+      "basis",
+      "name"
+    ],
+    "scope_comparison_changes": [
+      "atoms",
+      "lattice",
+      "name"
+    ],
+    "mgo_nominal_conventional_lattice_angstrom": 4.21,
+    "mgo_geometry": "Ideal rocksalt Fm-3m in a 2-atom fcc primitive cell, fixed nominal lattice for a software smoke check",
+    "baseline_input_sha256": "615c42711212393b1c4351bbd31dc68eea6c1a3d633df0faaeda56990691b1f4",
+    "baseline_raw_report_sha256": "a34e0784c9912e07c0f17fe5297bc13b87db9be3ff3cafad67911432d999a7a4",
+    "cgroup_memory_limit_bytes": 17179869184,
+    "cgroup_cpu_max": "400000 100000",
+    "timeout_seconds_per_case": 480,
+    "pass_condition": "Public CLI returns 0 with durable succeeded status, final SCF convergence, finite positive sampled band gaps, DOS state/electron integrals from the engine, and input/provenance check completed"
+  },
+  "worker_environment": {
+    "quantum_lab_version": "0.3.1",
+    "python_version": "3.12.14",
+    "python_implementation": "cpython",
+    "operating_system": "Linux",
+    "architecture": "x86_64",
+    "packages": {
+      "pyscf": "2.15.0",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1",
+      "ase": "3.29.0",
+      "geometric": "1.1.1",
+      "basis-set-exchange": "0.12"
+    },
+    "source_sha256": {
+      "__init__.py": "85de15a2468baf42a233decba25bb15b0f6b2a3d5d3ca213c8419e074343bf7a",
+      "api.py": "2a823dd9dc70a24b5ef901c6168d470008ea4145a4098682f8bde8722285d727",
+      "catalog.py": "e9d499dea803773573911b938c846856cc43300a355ea3e2015ff24874d88322",
+      "cli.py": "94844861226afe22ea22063625f1e2b19716096044ab591f2de0baf69aaa9b87",
+      "engines/__init__.py": "ac47cbf9400f17a64345f0ad5f2eb3f04699a9eb4d9a53391fc1266137b7e9b3",
+      "engines/correlated.py": "936a4880cb36818bd82b29a4bba8795292187b3eb08cb4da1ffb4b82a41a8b15",
+      "engines/educational.py": "3bae60f9052b545926dfafcf48c7f57043a7aa548357cd0b4314ff2e2eca1552",
+      "engines/molecular.py": "2d622363a9d2d81c42005b36451bfbdc62b751037542f34339d40ff9892e5642",
+      "engines/periodic.py": "fda0ef6fa6af053aa983ba4cfc22d1e6b300521c00c05e8c652523441042b60e",
+      "engines/periodic_analysis.py": "9c332d5dcb2602829c76c0162d50bce983d05c6742fe5c35c51c6670297b5572",
+      "engines/properties.py": "2a1e5b87134ff3e4ea44e2341988e98629d8ab3c799896ee6297685251058729",
+      "engines/response.py": "3845cc585f40e1ae1960f2fe2aad610ebdeb40d41b987c65958d62e9cef0fe88",
+      "engines/symmetry.py": "0fdde775d222fd5aea4bb6f28855fc196d7f62e32c67f53b670b9868ae8c5c1f",
+      "examples.py": "f96c49431fb2b7c0fd5b725779360142cd27c093926488e64803fe1e9765e696",
+      "experiment_science.py": "6dfbaa663fc190ea4a10dd9e4a99ed780712e33e2f5d117e7d3c53bfcab6a24a",
+      "experiments.py": "fc3d0e9cb1cbb1510f21f45d337cdd55210ed52e662b1b0e1deeb46a79a913f4",
+      "jobs.py": "5f7f9c7ec74607e6c1de6c343301bcf3359a5682d40f53bb9d1b0b690f4e96d2",
+      "models.py": "0cddc9eb666634315f9e169aa0750137cbd708325baa6c9a1569909008caf31c",
+      "provenance.py": "1384da95c58f57b887938a0492eef39d25e1694a6e49dc7c2ecd78b762289383",
+      "reports.py": "65951ca1a5537d5dad22424ff3dd8db6429d927033bd62d957bf55f8c67a8dc8",
+      "storage.py": "dffd3f0754fdaf3cf420149dc5f7b13c0211dfd136a0a5a0a78b6e320f994da0",
+      "structures.py": "4c1373a63e22a80221d198f85ff58b40abdced02ef6643fc05e88191e6b92bc2",
+      "worker.py": "274879a0444c5ca33e28b83e97d4437df27a8efc916892c5f4aed98fb1e41dce"
+    },
+    "source_hash_scope": "Quantum Lab Python source files read at worker startup; dependencies recorded by version"
+  },
+  "case_notes": {
+    "diamond-k4": "Reused verified durable public CLI run from the mesh-refinement baseline. Source and packages match both new runs. Raw source records were not rewritten.",
+    "diamond-k4-szv": "Only basis and display name differ from the reused DZVP baseline. SCF and ASE k-point samples match exactly.",
+    "rocksalt-mgo-k4-dzvp": "One nominal fixed ideal cell, measured once. The measurement covers public CLI execution and resource use at the declared conditions."
+  },
+  "baseline_portable_record": "docs/diamond-kmesh-refinement.json",
+  "baseline_portable_record_revision": "9166aff3e8f33edb4eef4e0a6c57f196dae281a9",
+  "cases": [
+    {
+      "case": "diamond-k4",
+      "status": "completed",
+      "public_cli_exit_code": 0,
+      "job_status": "succeeded",
+      "scf_converged": true,
+      "predeclared_checks": "passed",
+      "input": {
+        "name": "Literature diamond PBE/GTH-DZVP k4 FFT33",
+        "domain": "crystal",
+        "task": "bands",
+        "atoms": [
+          {
+            "symbol": "C",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "symbol": "C",
+            "position": [
+              0.8916515043244243,
+              0.8916515043244243,
+              0.8916515043244243
+            ]
+          }
+        ],
+        "lattice": [
+          [
+            0.0,
+            1.7833030086488486,
+            1.7833030086488486
+          ],
+          [
+            1.7833030086488486,
+            0.0,
+            1.7833030086488486
+          ],
+          [
+            1.7833030086488486,
+            1.7833030086488486,
+            0.0
+          ]
+        ],
+        "charge": 0,
+        "spin": 0,
+        "method": "DFT",
+        "basis": "gth-dzvp",
+        "ecp": null,
+        "functional": "PBE",
+        "restricted": true,
+        "kmesh": [
+          4,
+          4,
+          4
+        ],
+        "pseudo": "gth-pbe",
+        "grid_level": 2,
+        "mesh": [
+          33,
+          33,
+          33
+        ],
+        "max_cycle": 100,
+        "conv_tol": 1e-09,
+        "nstates": 5,
+        "max_steps": 50,
+        "threads": 1,
+        "memory_mb": 6000,
+        "band_points": 100,
+        "frozen_orbitals": 0,
+        "active_electrons": 2,
+        "active_orbitals": 2,
+        "ir_intensities": false,
+        "temperature_kelvin": 298.15,
+        "pressure_pa": 101325.0,
+        "parent_job_id": null,
+        "volume": null
+      },
+      "normalized_input_sha256": "6da334beda7749ac2b52c3b52aae05ee166c083834b8a3d8f19454a7fcc2aabd",
+      "saved_artifact_sha256": {
+        "input.json": "7066c998d2b2de1d833302ad68175f751492aa8283cf7cd48ea7334a1a892c79",
+        "result.json": "080c79b8b6bedf2a86b00e5d8ea6d0be90c592b58b2653db9335ca127a843747",
+        "environment.json": "a82ba27b1ee1a077e5c834c8d11546769c73fcd27c50be0d6dae76ce8adcdcf2",
+        "periodic_basis.json": "b1bc478703e5a078449a649fa1af9d7f89bf29fd0ff9c2e32d9c15b29d2d3adf"
+      },
+      "pseudopotential_valence_electrons_per_element": {
+        "C": 4
+      },
+      "density_fitting": "FFTDF",
+      "libxc_version": "7.1.2",
+      "scf_kpoints": 64,
+      "ase_band_path_points": 100,
+      "ase_band_path": "GXWKGLUWLK,UX",
+      "ase_band_path_sample_sha256": "2439819a0e28ee4bad2b08612f514d41b028c82a31cdadebd41291ffb03c346b",
+      "scf_iterations": 6,
+      "nominal_basis_functions_per_kpoint": 26,
+      "total_energy_hartree": -11.372797663794662,
+      "scf_mesh_only_indirect_gap_ev": 4.496769579217925,
+      "combined_sampled_indirect_gap_ev": 4.187655154920696,
+      "combined_sampled_direct_gap_ev": 5.625843038557257,
+      "vbm": {
+        "kpoint_scaled": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "source": "scf_mesh",
+        "index": 0,
+        "energy_hartree": 0.4923860857229342,
+        "energy_ev": 0.0,
+        "band_index": 3
+      },
+      "cbm": {
+        "kpoint_scaled": [
+          0.36666666666666664,
+          0.0,
+          0.36666666666666664
+        ],
+        "source": "band_path",
+        "index": 11,
+        "energy_hartree": 0.6462795741716573,
+        "energy_ev": 4.187655154920696,
+        "band_index": 4
+      },
+      "scf_retained_orbitals_histogram": {
+        "24": 3,
+        "26": 61
+      },
+      "path_retained_orbitals_histogram": {
+        "24": 6,
+        "25": 1,
+        "26": 93
+      },
+      "dos_display_available": true,
+      "dos_display_unavailable_reason": null,
+      "scf_retained_orbital_energy_span_ev": 261.8271167146883,
+      "dos_display_required_grid_points_at_sigma_0_1_ev": 21076,
+      "dos_display_maximum_grid_points": 100001,
+      "dos_state_integral_per_cell": 51.8125,
+      "dos_expected_retained_states_per_cell": 51.8125,
+      "dos_electron_integral_per_cell": 8.0,
+      "dos_expected_electrons_per_cell": 8,
+      "worker_elapsed_seconds": 311.501513221,
+      "worker_peak_rss_mib": 5738.69140625
+    },
+    {
+      "case": "diamond-k4-szv",
+      "status": "completed",
+      "public_cli_exit_code": 0,
+      "job_status": "succeeded",
+      "scf_converged": true,
+      "predeclared_checks": "passed",
+      "input": {
+        "name": "Diamond PBE/GTH-SZV k4 FFT33 basis sensitivity",
+        "domain": "crystal",
+        "task": "bands",
+        "atoms": [
+          {
+            "symbol": "C",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "symbol": "C",
+            "position": [
+              0.8916515043244243,
+              0.8916515043244243,
+              0.8916515043244243
+            ]
+          }
+        ],
+        "lattice": [
+          [
+            0.0,
+            1.7833030086488486,
+            1.7833030086488486
+          ],
+          [
+            1.7833030086488486,
+            0.0,
+            1.7833030086488486
+          ],
+          [
+            1.7833030086488486,
+            1.7833030086488486,
+            0.0
+          ]
+        ],
+        "charge": 0,
+        "spin": 0,
+        "method": "DFT",
+        "basis": "gth-szv",
+        "ecp": null,
+        "functional": "PBE",
+        "restricted": true,
+        "kmesh": [
+          4,
+          4,
+          4
+        ],
+        "pseudo": "gth-pbe",
+        "grid_level": 2,
+        "mesh": [
+          33,
+          33,
+          33
+        ],
+        "max_cycle": 100,
+        "conv_tol": 1e-09,
+        "nstates": 5,
+        "max_steps": 50,
+        "threads": 1,
+        "memory_mb": 6000,
+        "band_points": 100,
+        "frozen_orbitals": 0,
+        "active_electrons": 2,
+        "active_orbitals": 2,
+        "ir_intensities": false,
+        "temperature_kelvin": 298.15,
+        "pressure_pa": 101325.0,
+        "parent_job_id": null,
+        "volume": null
+      },
+      "normalized_input_sha256": "d6c285e544a4cf3cccd2c174241dd24ddf13edd1e283e03fcd685b44919b7483",
+      "saved_artifact_sha256": {
+        "input.json": "640a6f1eeaddc0afe15a713d584e21cf609da095230fe4ced4dc04c973b70253",
+        "result.json": "f5fdefcca1c4ace145b03a02e1dc94651ea3e8821327a059ec4d131d7931e275",
+        "environment.json": "a82ba27b1ee1a077e5c834c8d11546769c73fcd27c50be0d6dae76ce8adcdcf2",
+        "periodic_basis.json": "0eb6936179dd94beffbd6170e1bbea618e27a8524d4b2f2d54a20cba50cd4ed7"
+      },
+      "pseudopotential_valence_electrons_per_element": {
+        "C": 4
+      },
+      "density_fitting": "FFTDF",
+      "libxc_version": "7.1.2",
+      "scf_kpoints": 64,
+      "ase_band_path_points": 100,
+      "ase_band_path": "GXWKGLUWLK,UX",
+      "ase_band_path_sample_sha256": "2439819a0e28ee4bad2b08612f514d41b028c82a31cdadebd41291ffb03c346b",
+      "scf_iterations": 5,
+      "nominal_basis_functions_per_kpoint": 8,
+      "total_energy_hartree": -11.306824417322547,
+      "scf_mesh_only_indirect_gap_ev": 6.252387995117824,
+      "combined_sampled_indirect_gap_ev": 6.2303222705716035,
+      "combined_sampled_direct_gap_ev": 6.339990619885659,
+      "vbm": {
+        "kpoint_scaled": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "source": "scf_mesh",
+        "index": 0,
+        "energy_hartree": 0.4798788066349178,
+        "energy_ev": 0.0,
+        "band_index": 3
+      },
+      "cbm": {
+        "kpoint_scaled": [
+          0.2,
+          0.0,
+          0.2
+        ],
+        "source": "band_path",
+        "index": 6,
+        "energy_hartree": 0.708838927014312,
+        "energy_ev": 6.2303222705716035,
+        "band_index": 4
+      },
+      "scf_retained_orbitals_histogram": {
+        "8": 64
+      },
+      "path_retained_orbitals_histogram": {
+        "8": 100
+      },
+      "dos_display_available": true,
+      "dos_display_unavailable_reason": null,
+      "scf_retained_orbital_energy_span_ev": 41.01155746912773,
+      "dos_display_required_grid_points_at_sigma_0_1_ev": 3410,
+      "dos_display_maximum_grid_points": 100001,
+      "dos_state_integral_per_cell": 16.0,
+      "dos_expected_retained_states_per_cell": 16.0,
+      "dos_electron_integral_per_cell": 8.0,
+      "dos_expected_electrons_per_cell": 8,
+      "worker_elapsed_seconds": 122.44907946400008,
+      "worker_peak_rss_mib": 2874.71875
+    },
+    {
+      "case": "rocksalt-mgo-k4-dzvp",
+      "status": "completed",
+      "public_cli_exit_code": 0,
+      "job_status": "succeeded",
+      "scf_converged": true,
+      "predeclared_checks": "partial_due_to_dos_display_limit",
+      "input": {
+        "name": "Rocksalt MgO PBE/GTH-DZVP k4 FFT33 scope and cost",
+        "domain": "crystal",
+        "task": "bands",
+        "atoms": [
+          {
+            "symbol": "Mg",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "symbol": "O",
+            "position": [
+              2.105,
+              2.105,
+              2.105
+            ]
+          }
+        ],
+        "lattice": [
+          [
+            0.0,
+            2.105,
+            2.105
+          ],
+          [
+            2.105,
+            0.0,
+            2.105
+          ],
+          [
+            2.105,
+            2.105,
+            0.0
+          ]
+        ],
+        "charge": 0,
+        "spin": 0,
+        "method": "DFT",
+        "basis": "gth-dzvp",
+        "ecp": null,
+        "functional": "PBE",
+        "restricted": true,
+        "kmesh": [
+          4,
+          4,
+          4
+        ],
+        "pseudo": "gth-pbe",
+        "grid_level": 2,
+        "mesh": [
+          33,
+          33,
+          33
+        ],
+        "max_cycle": 100,
+        "conv_tol": 1e-09,
+        "nstates": 5,
+        "max_steps": 50,
+        "threads": 1,
+        "memory_mb": 6000,
+        "band_points": 100,
+        "frozen_orbitals": 0,
+        "active_electrons": 2,
+        "active_orbitals": 2,
+        "ir_intensities": false,
+        "temperature_kelvin": 298.15,
+        "pressure_pa": 101325.0,
+        "parent_job_id": null,
+        "volume": null
+      },
+      "normalized_input_sha256": "34a0fc6203105ecb30dac3a262a3d754803839e917f25542cbf426c1f976a99d",
+      "saved_artifact_sha256": {
+        "input.json": "08b8762e22d5a0e2ce1db1fd707dbccece798e53bdd9987fdafe02fac5d0bdd1",
+        "result.json": "35e4aedde6ef4f93a993b6662d483333a78cf42b2cfeefa184062fe20c5cd9dd",
+        "environment.json": "a82ba27b1ee1a077e5c834c8d11546769c73fcd27c50be0d6dae76ce8adcdcf2",
+        "periodic_basis.json": "36262ade10292133464930eacc6682ea649c73d007f50721c1309ef486b7507b"
+      },
+      "pseudopotential_valence_electrons_per_element": {
+        "O": 6,
+        "Mg": 10
+      },
+      "density_fitting": "FFTDF",
+      "libxc_version": "7.1.2",
+      "scf_kpoints": 64,
+      "ase_band_path_points": 100,
+      "ase_band_path": "GXWKGLUWLK,UX",
+      "ase_band_path_sample_sha256": "2439819a0e28ee4bad2b08612f514d41b028c82a31cdadebd41291ffb03c346b",
+      "scf_iterations": 7,
+      "nominal_basis_functions_per_kpoint": 27,
+      "total_energy_hartree": -79.38202326234543,
+      "scf_mesh_only_indirect_gap_ev": 4.670894898287074,
+      "combined_sampled_indirect_gap_ev": 4.670889187256733,
+      "combined_sampled_direct_gap_ev": 4.6708909903403475,
+      "vbm": {
+        "kpoint_scaled": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "source": "band_path",
+        "index": 0,
+        "energy_hartree": 0.2915850064297279,
+        "energy_ev": 0.0,
+        "band_index": 7
+      },
+      "cbm": {
+        "kpoint_scaled": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "source": "scf_mesh",
+        "index": 0,
+        "energy_hartree": 0.46323701801900885,
+        "energy_ev": 4.670889187256733,
+        "band_index": 8
+      },
+      "scf_retained_orbitals_histogram": {
+        "27": 64
+      },
+      "path_retained_orbitals_histogram": {
+        "27": 100
+      },
+      "dos_display_available": false,
+      "dos_display_unavailable_reason": "DOS energy span is too large for the supported resolved display grid.",
+      "scf_retained_orbital_energy_span_ev": 1277.9388612668554,
+      "dos_display_required_grid_points_at_sigma_0_1_ev": 102365,
+      "dos_display_maximum_grid_points": 100001,
+      "dos_state_integral_per_cell": null,
+      "dos_expected_retained_states_per_cell": 54.0,
+      "dos_electron_integral_per_cell": null,
+      "dos_expected_electrons_per_cell": 16,
+      "worker_elapsed_seconds": 348.38472019699975,
+      "worker_peak_rss_mib": 5718.92578125
+    }
+  ],
+  "basis_sensitivity_dzvp_minus_szv": {
+    "total_energy_hartree": -0.06597324647211522,
+    "scf_mesh_only_indirect_gap_ev": -1.7556184158998995,
+    "combined_sampled_indirect_gap_ev": -2.0426671156509073,
+    "combined_sampled_direct_gap_ev": -0.714147581328402
+  },
+  "scope": "The observations cover C2 diamond at one fixed k mesh and a nominal rocksalt MgO cell at one fixed k mesh. Resource measurements apply to these individual Linux runs."
+}
