@@ -96,46 +96,68 @@ def test_excited_states_match_direct_roots_strengths_and_normalized_ntos(task, c
     settings = spec(FORMALDEHYDE, method="DFT", task=task, conv_tol=conv_tol)
     result = run(settings, lambda *_: None, tmp_path)
     reference = direct_reference(settings, tmp_path)
-    td = reference.TDA() if task == "tda" else reference.TDDFT()
-    td.nstates = settings["nstates"]
-    td.singlet = True
-    td.conv_tol = settings["conv_tol"]
-    td.max_cycle = settings["max_cycle"]
-    td.kernel()
-    assert result["converged"] and np.all(td.converged)
-    assert len(result["excitations"]) == settings["nstates"]
-    np.testing.assert_allclose(
-        [x["energy_ev"] for x in result["excitations"]], np.asarray(td.e) * EV_PER_HARTREE,
-        atol=1e-4, rtol=0,
-    )
-    np.testing.assert_allclose(
-        [x["oscillator_strength"] for x in result["excitations"]],
-        td.oscillator_strength(gauge="length"), atol=1e-7, rtol=0,
-    )
+    assert result["converged"] and reference.converged
+    nstates = settings["nstates"]
+    assert len(result["excitations"]) == nstates
     if task == "tda":
-        # Independently diagonalize the complete small response matrix. Tiny
-        # Davidson dependence cutoffs can produce spurious roots even when
-        # the ground-state reference and requested tolerance are unchanged.
-        response_matrix, _ = reference.TDA().get_ab()
-        dimension = np.prod(response_matrix.shape[:2])
-        dense_roots = np.linalg.eigvalsh(response_matrix.reshape(dimension, dimension))
-        np.testing.assert_allclose(
-            [state["energy_ev"] for state in result["excitations"]],
-            dense_roots[:settings["nstates"]] * EV_PER_HARTREE, atol=1e-4, rtol=0,
-        )
-        vind, _ = reference.TDA().gen_vind()
+        # A complete direct eigensolve avoids the reference Davidson solver's
+        # dependence cutoff, which can discard corrections before 1e-12 Eh.
+        td = reference.TDA()
+        response_matrix, _ = td.get_ab()
+        pair_shape = response_matrix.shape[:2]
+        dimension = np.prod(pair_shape)
+        matrix = response_matrix.reshape(dimension, dimension)
+        np.testing.assert_allclose(matrix, matrix.T, atol=1e-12, rtol=0)
+        roots, vectors = np.linalg.eigh(matrix)
+        assert roots[0] > 0
+        # Isolated roots allow state-by-state oscillator strengths and NTO weights.
+        assert np.all(np.diff(roots[:nstates + 1]) * EV_PER_HARTREE > 1e-4)
+        energies = roots[:nstates]
+        amplitudes = vectors[:, :nstates].T.reshape(nstates, *pair_shape)
+
+        # Unit-norm spin-adapted singlets have a sqrt(2) spatial dipole factor.
+        ao_dipoles = reference.mol.intor_symmetric("int1e_r", comp=3)
+        occupied = reference.mo_coeff[:, reference.mo_occ == 2]
+        virtual = reference.mo_coeff[:, reference.mo_occ == 0]
+        ov_dipoles = np.einsum("xpq,pi,qa->xia", ao_dipoles, occupied, virtual)
+        dipoles = np.sqrt(2) * np.einsum("xia,sia->sx", ov_dipoles, amplitudes)
+        strengths = (2 / 3) * energies * np.sum(dipoles**2, axis=1)
+
+        vind, _ = td.gen_vind()
         saved = lib.chkfile.load(str(tmp_path / "checkpoint.chk"), "tddft")
         for energy, pair in zip(saved["e"], saved["xy"], strict=True):
             vector = np.asarray(pair[0]).ravel()
             vector = vector / np.linalg.norm(vector)
             residual = np.asarray(vind(vector[None, :]))[0] - float(energy) * vector
-            assert np.linalg.norm(residual) < settings["conv_tol"]
+            assert np.linalg.norm(residual) < conv_tol
+    else:
+        td = reference.TDDFT()
+        td.nstates = nstates
+        td.singlet = True
+        td.conv_tol = conv_tol
+        td.max_cycle = settings["max_cycle"]
+        td.kernel()
+        assert np.all(td.converged)
+        energies = np.asarray(td.e)
+        strengths = td.oscillator_strength(gauge="length")
+        amplitudes = np.asarray([x for x, _ in td.xy])
+
+    np.testing.assert_allclose(
+        [x["energy_ev"] for x in result["excitations"]], energies * EV_PER_HARTREE,
+        atol=1e-4, rtol=0,
+    )
+    np.testing.assert_allclose(
+        [x["oscillator_strength"] for x in result["excitations"]], strengths, atol=1e-7, rtol=0,
+    )
     overlap = reference.mol.intor("int1e_ovlp")
     with np.load(tmp_path / "orbitals.npz") as arrays:
         for index, state in enumerate(result["excitations"]):
             assert state["energy_ev"] > 0
             assert state["converged"]
             assert abs(sum(state["nto_weights"]) - 1) < 1e-10
+            x = amplitudes[index]
+            weights = np.linalg.svd(x / np.linalg.norm(x), compute_uv=False)**2
+            np.testing.assert_allclose(state["nto_weights"], weights, atol=1e-7, rtol=0)
             for kind in ["nto_hole", "nto_particle"]:
                 coeff = arrays[f"{kind}_{index}"]
                 np.testing.assert_allclose(coeff.T @ overlap @ coeff, np.eye(coeff.shape[1]), atol=1e-8)

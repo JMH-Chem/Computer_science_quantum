@@ -4,7 +4,7 @@
 
 **처음이라면 두 수소 원자 사이 거리를 골라 보세요.** 설치 없이 원자 그림과 실제 계산 에너지가 함께 바뀝니다. [수소 분자의 결합 거리 체험](https://jmh-chem.github.io/Computer_science_quantum/)
 
-직접 계산하려면 Linux x86-64용 설치 묶음을 내려받으세요. [v0.4.0 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.4.0/quantum-lab-0.4.0-linux.zip) · [설치와 실행](#설치와-실행)
+직접 계산하려면 Linux x86-64용 설치 묶음을 내려받으세요. [v0.4.0 설치본](https://github.com/JMH-Chem/Computer_science_quantum/raw/refs/heads/gh-pages/downloads/v0.4.0/quantum-lab-0.4.0-linux.zip) · [설치와 실행](#설치와-실행)
 
 [실제 계산 화면: 포름알데히드의 흡수 스펙트럼과 NTO](docs/images/workspace.png)
 
