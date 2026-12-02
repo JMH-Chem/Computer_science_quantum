@@ -2,6 +2,16 @@
 
 이 파일은 실행한 검증과 앞으로 실행할 항목을 구분한다. 테스트 코드가 존재하거나 설치 명령이 성공했다는 사실만으로 수치 계산과 화면 동작을 검증했다고 표시하지 않는다.
 
+## v0.6.0 재시도·구조 측정·SDF 내보내기
+
+Linux에서 Python 검사 440개가 통과했다. 공개한 ZIP을 새 디렉터리에 풀어 설치하고 설치된 패키지의 서버에 Chromium을 연결했다. 실제 Quantum ESPRESSO를 사용한 알루미늄 계산을 포함해 브라우저 시나리오 38개가 모두 통과했다. 릴리스 파일의 SHA-256과 테스트한 ZIP의 해시가 일치했다. [공식 릴리스](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.6.0) · [배포 파일 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46915199461)
+
+- 접수된 H₂ 계산의 응답을 끊고 새로고침한 뒤 같은 요청을 다시 보내 작업 ID가 유지되는지 확인했다. 입력을 고치거나 완료 후 다시 실행하면 새 ID가 생겼다. 예제 목록과 저장 작업 이력을 처음 읽을 때 일시적으로 오류를 일으켜 자동 복구도 확인했다. [브라우저 회귀 검사](../frontend/e2e/job-recovery.spec.ts)
+- H₂ 그림에서 두 원자를 클릭해 0.740 Å를, 물에서 원자 번호를 골라 104.42°를 읽었다. 같은 원자 순서에서 마지막 좌표를 바꾼 예제는 이면각 +90°와 −90°를 구분했다. [측정 화면과 사용법](usage.md#물-분자의-결합각-재기)
+- 뷰테인 SDF의 레코드 순서를 에너지 순위와 다르게 놓고 계산한 뒤 다운로드했다. 원래 레코드 순서·구조·기존 속성과 새 순위·에너지·작업 ID를 대조했다. Python 검사에서는 비교 제외 상태, 속성 이름 충돌, 기존 RDKit 배치의 입체화학과 좌표도 확인했다. [SDF 회귀 검사](../tests/test_sdf_conformers.py)
+
+같은 소스의 GitHub Linux CI와, Windows Server에서 공개 ZIP을 설치하고 Windows용 Chrome으로 조작하는 WSL2 검증의 실행 기록도 공개한다. [Linux CI](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46914058723) · [v0.6.0 Windows WSL2](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46915292047)
+
 ## v0.5.0 SDF 컨포머와 결정 교차검증
 
 Linux에서 전체 Python 검사 437개가 통과했다. Chromium에서는 실제 PWscf를 연결한 평면파 비교를 포함해 브라우저 시나리오 32개가 통과했다.
