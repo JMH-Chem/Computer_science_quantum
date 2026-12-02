@@ -87,16 +87,16 @@ jobs:
         shell: pwsh
         run: |
           $guest = @('--distribution', $env:WSL_DISTRO, '--user', 'root', '--exec')
-          wsl.exe @guest bash -c 'command -v curl && command -v unzip'
+          wsl.exe @guest bash -c 'command -v curl && command -v unzip && test -x /usr/sbin/useradd'
           if ($LASTEXITCODE -ne 0) {
             wsl.exe @guest apt-get update
             if ($LASTEXITCODE -ne 0) { throw 'Unable to refresh the Ubuntu package index.' }
-            wsl.exe @guest env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl unzip
+            wsl.exe @guest env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl unzip passwd
             if ($LASTEXITCODE -ne 0) { throw 'Unable to install prerequisites in the disposable Ubuntu guest.' }
           }
           wsl.exe @guest id -u quantumlab-validation
           if ($LASTEXITCODE -ne 0) {
-            wsl.exe @guest useradd --create-home --shell /bin/bash quantumlab-validation
+            wsl.exe @guest /usr/sbin/useradd --create-home --shell /bin/bash quantumlab-validation
             if ($LASTEXITCODE -ne 0) { throw 'Unable to create the validation user in the disposable Ubuntu guest.' }
           }
 
