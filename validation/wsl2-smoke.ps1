@@ -23,6 +23,7 @@ $previousNpmCache = $env:npm_config_cache
 $previousWslEncoding = $env:WSL_UTF8
 $server = $null
 $linuxWork = $null
+$base = "http://127.0.0.1:$Port"
 
 function Invoke-GuestScript([string[]]$Arguments, [string]$ScriptText) {
     # Send the script as UTF-8 with LF. A Windows PowerShell pipeline appends CRLF.
@@ -40,6 +41,74 @@ function Invoke-GuestScript([string[]]$Arguments, [string]$ScriptText) {
     } finally {
         $process.Dispose()
     }
+}
+
+function Start-TestServer([string]$LogName) {
+    $command = 'printf "%s\n" "$$" > "$1/server.pid"; exec "$1/release/.quantum-lab-venv/bin/quantum-lab" serve --host 127.0.0.1 --port "$2" --data-dir "$1/data"'
+    $options = [Diagnostics.ProcessStartInfo]::new($wsl)
+    $options.UseShellExecute = $false
+    $options.RedirectStandardInput = $true
+    $options.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
+    $options.RedirectStandardOutput = $true
+    $options.RedirectStandardError = $true
+    $arguments = $wslArgs + $guestEnv + @('bash', '-s', '--', $linuxWork, [string]$Port)
+    foreach ($argument in $arguments) { $options.ArgumentList.Add($argument) }
+    $process = [Diagnostics.Process]::Start($options)
+    $launch = [pscustomobject]@{
+        Process = $process
+        Output = $process.StandardOutput.ReadToEndAsync()
+        Error = $process.StandardError.ReadToEndAsync()
+        LogName = $LogName
+    }
+    $process.StandardInput.Write($command + "`n")
+    $process.StandardInput.Close()
+    return $launch
+}
+
+function Confirm-TestServer($Launch) {
+    $health = $null
+    $lastError = $null
+    for ($attempt = 0; $attempt -lt 40; $attempt++) {
+        if ($Launch.Process.HasExited) { throw "The WSL2 application server quit with code $($Launch.Process.ExitCode)." }
+        try {
+            $health = Invoke-RestMethod "$base/api/health" -TimeoutSec 2
+            break
+        } catch {
+            $lastError = $_.Exception.Message
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    if ($health.status -ne 'ok' -or $health.version -ne '0.5.0') {
+        throw "Windows could not contact Quantum Lab 0.5.0 through localhost. $lastError"
+    }
+    $guestJob = Invoke-RestMethod "$base/api/jobs/$($checkJob.job_id)" -TimeoutSec 4
+    if ($guestJob.id -ne $checkJob.job_id -or $guestJob.spec.name -ne $spec.name -or
+        $guestJob.status -ne 'succeeded' -or $guestJob.result.energy_hartree -ne $checkJob.energy_hartree) {
+        throw 'The Windows loopback response did not match the H₂ job from this WSL2 guest.'
+    }
+    return $health
+}
+
+function Stop-TestServer($Launch) {
+    $process = $Launch.Process
+    if (-not $process.HasExited) {
+        # Signal only the process with this run's unique data path in its arguments.
+        $stop = @'
+set -e
+read -r server_pid < "$1/server.pid"
+if [[ $server_pid =~ ^[1-9][0-9]+$ ]] &&
+    tr '\0' '\n' < "/proc/$server_pid/cmdline" | grep -Fx -- "$1/data" >/dev/null; then
+    kill -TERM "$server_pid"
+fi
+'@
+        $null = Invoke-GuestScript ($wslArgs + @('--exec', 'bash', '-s', '--', $linuxWork)) $stop
+        if (-not $process.WaitForExit(10000)) {
+            throw 'The owned WSL2 application server did not exit after TERM.'
+        }
+    }
+    ($Launch.Output.GetAwaiter().GetResult() + $Launch.Error.GetAwaiter().GetResult()) |
+        Set-Content (Join-Path $evidence $Launch.LogName)
+    $process.Dispose()
 }
 
 Start-Transcript -Path (Join-Path $evidence 'windows-smoke.txt')
@@ -116,42 +185,8 @@ try {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $Port)
     $listener.Start()
     $listener.Stop()
-    $command = 'printf "%s\n" "$$" > "$1/server.pid"; exec "$1/release/.quantum-lab-venv/bin/quantum-lab" serve --host 127.0.0.1 --port "$2" --data-dir "$1/data"'
-    $options = [Diagnostics.ProcessStartInfo]::new($wsl)
-    $options.UseShellExecute = $false
-    $options.RedirectStandardInput = $true
-    $options.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
-    $options.RedirectStandardOutput = $true
-    $options.RedirectStandardError = $true
-    $arguments = $wslArgs + $guestEnv + @('bash', '-s', '--', $linuxWork, [string]$Port)
-    foreach ($argument in $arguments) { $options.ArgumentList.Add($argument) }
-    $server = [Diagnostics.Process]::Start($options)
-    $serverOutput = $server.StandardOutput.ReadToEndAsync()
-    $serverError = $server.StandardError.ReadToEndAsync()
-    $server.StandardInput.Write($command + "`n")
-    $server.StandardInput.Close()
-
-    $base = "http://127.0.0.1:$Port"
-    $health = $null
-    $lastError = $null
-    for ($attempt = 0; $attempt -lt 40; $attempt++) {
-        if ($server.HasExited) { throw "The WSL2 application server quit with code $($server.ExitCode)." }
-        try {
-            $health = Invoke-RestMethod "$base/api/health" -TimeoutSec 2
-            break
-        } catch {
-            $lastError = $_.Exception.Message
-            Start-Sleep -Milliseconds 500
-        }
-    }
-    if ($health.status -ne 'ok' -or $health.version -ne '0.5.0') {
-        throw "Windows could not contact Quantum Lab 0.5.0 through localhost. $lastError"
-    }
-    $guestJob = Invoke-RestMethod "$base/api/jobs/$($checkJob.job_id)" -TimeoutSec 4
-    if ($guestJob.id -ne $checkJob.job_id -or $guestJob.spec.name -ne $spec.name -or
-        $guestJob.status -ne 'succeeded' -or $guestJob.result.energy_hartree -ne $checkJob.energy_hartree) {
-        throw 'The Windows loopback response did not match the H₂ job from this WSL2 guest.'
-    }
+    $server = Start-TestServer 'wsl2-server.log'
+    $health = Confirm-TestServer $server
     $health | ConvertTo-Json | Set-Content (Join-Path $evidence 'windows-localhost-health.json')
 
     # Run the existing browser tests with Windows executables in an isolated checkout of the fixtures.
@@ -175,6 +210,51 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The Windows reconnect and CUBE content checks failed.' }
     $metrics = Get-Content -Raw -LiteralPath $browserReport | ConvertFrom-Json
     if ($metrics.browser_host_platform -ne 'win32') { throw 'The browser test did not use Windows Node.js.' }
+
+    # Restart only this released app process and verify the retained status and exports.
+    $exports = @{}
+    foreach ($format in 'json', 'csv') {
+        $exports[$format] = (Invoke-WebRequest "$base/api/jobs/$($checkJob.job_id)/export?format=$format" -TimeoutSec 5).Content
+        if (-not $exports[$format]) { throw "The completed H₂ $format export was empty." }
+    }
+    $examples = Invoke-RestMethod "$base/api/examples" -TimeoutSec 5
+    $diamond = ($examples | Where-Object id -eq 'diamond').spec
+    $diamond.name = 'WSL2 restart interruption check'
+    $diamond.threads = 1
+    $diamond.kmesh = @(3, 3, 3)
+    $diamond.mesh = @(27, 27, 27)
+    $diamond.memory_mb = 3000
+    $restartJob = Invoke-RestMethod "$base/api/jobs" -Method Post -ContentType 'application/json' `
+        -Body ($diamond | ConvertTo-Json -Depth 20 -Compress) -TimeoutSec 6
+    $restartJobUrl = "$base/api/jobs/$($restartJob.id)"
+    for ($attempt = 0; $attempt -lt 30 -and $restartJob.status -eq 'queued'; $attempt++) {
+        Start-Sleep -Milliseconds 100
+        $restartJob = Invoke-RestMethod $restartJobUrl -TimeoutSec 4
+    }
+    if ($restartJob.status -ne 'running') { throw 'The diamond job did not enter the running state before restart.' }
+    $originalGuestPid = (& $wsl @wslArgs --exec cat "$linuxWork/server.pid" | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $originalGuestPid -notmatch '^[1-9][0-9]+$') {
+        throw 'Unable to identify the original WSL2 server PID.'
+    }
+    Stop-TestServer $server
+    $server = $null
+    $server = Start-TestServer 'wsl2-server-restarted.log'
+    $null = Confirm-TestServer $server
+    $newGuestPid = (& $wsl @wslArgs --exec cat "$linuxWork/server.pid" | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $newGuestPid -notmatch '^[1-9][0-9]+$' -or $newGuestPid -eq $originalGuestPid) {
+        throw 'The restarted app did not report a new WSL2 server PID.'
+    }
+    $restored = Invoke-RestMethod $restartJobUrl -TimeoutSec 5
+    $history = Invoke-RestMethod "$restartJobUrl/history" -TimeoutSec 5
+    if ($restored.status -ne 'interrupted' -or $history[-1].data.status -ne 'interrupted') {
+        throw 'The running diamond job was not retained as interrupted after the app restart.'
+    }
+    foreach ($format in 'json', 'csv') {
+        $content = (Invoke-WebRequest "$base/api/jobs/$($checkJob.job_id)/export?format=$format" -TimeoutSec 5).Content
+        if ($content -cne $exports[$format]) { throw "The H₂ $format export changed after restarting the app." }
+    }
+    $restartReport = @{completed_h2_retained = $true; exports_retained = @('json', 'csv'); interrupted_job_status = $restored.status}
+    $restartReport | ConvertTo-Json | Set-Content (Join-Path $evidence 'windows-server-restart.json')
     if ($env:GITHUB_STEP_SUMMARY) {
         @(
             '## Quantum Lab 0.5.0 on WSL2',
@@ -184,40 +264,27 @@ try {
             "- Windows loopback: $base returned version $($health.version) and matched the unique H₂ job created in the guest.",
             '- Browser checks passed for H₂, diamond bands/DOS, water basis comparison, cancellation, and SDF ranking.',
             "- H₂ survived a closed tab while $($metrics.hydrogen_reconnect.detached_status) and yielded $($metrics.hydrogen_reconnect.energy_hartree) Eh.",
-            "- CUBE grid was $($metrics.hydrogen_reconnect.cube_grid -join ' × '). Queued and running jobs ended as $($metrics.cancelled.queued) and $($metrics.cancelled.running)."
+            "- CUBE grid was $($metrics.hydrogen_reconnect.cube_grid -join ' × '). Queued and running jobs ended as $($metrics.cancelled.queued) and $($metrics.cancelled.running).",
+            '- After the app server restarted, the completed H₂ result and JSON/CSV exports were preserved. The previously running diamond job was interrupted.'
         ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
     }
 } finally {
     $env:CHROMIUM_PATH = $previousBrowser
     $env:QUANTUM_LAB_URL = $previousUrl
     $env:npm_config_cache = $previousNpmCache
-    if ($null -ne $server) {
-        if (-not $server.HasExited) {
-            # Signal only the process created by this run. The distribution stays running.
-            $stop = @'
-set -e
-read -r server_pid < "$1/server.pid"
-if [[ $server_pid =~ ^[1-9][0-9]+$ ]] &&
-    tr '\0' '\n' < "/proc/$server_pid/cmdline" | grep -Fx -- "$1/data" >/dev/null; then
-    kill -TERM "$server_pid"
-fi
-'@
-            $null = Invoke-GuestScript ($wslArgs + @('--exec', 'bash', '-s', '--', $linuxWork)) $stop
-            if (-not $server.WaitForExit(10000)) { $server.Kill(); $server.WaitForExit() }
+    try {
+        if ($null -ne $server) { Stop-TestServer $server }
+        if ($linuxWork -match '^/tmp/quantum-lab-wsl2\.[A-Za-z0-9]{8}$') {
+            & $wsl @wslArgs --exec rm -rf -- $linuxWork
         }
-        ($serverOutput.GetAwaiter().GetResult() + $serverError.GetAwaiter().GetResult()) |
-            Set-Content (Join-Path $evidence 'wsl2-server.log')
-        $server.Dispose()
+    } finally {
+        $env:WSL_UTF8 = $previousWslEncoding
+        $screenshots = Join-Path $hostWork 'frontend/test-results'
+        if (Test-Path -LiteralPath $screenshots) {
+            Get-ChildItem -LiteralPath $screenshots -Filter '*.png' -File | Copy-Item -Destination $evidence
+        }
+        Remove-Item -Recurse -Force -LiteralPath $hostWork
+        Stop-Transcript
+        Write-Host "WSL2 validation evidence: $evidence"
     }
-    if ($linuxWork -match '^/tmp/quantum-lab-wsl2\.[A-Za-z0-9]{8}$') {
-        & $wsl @wslArgs --exec rm -rf -- $linuxWork
-    }
-    $env:WSL_UTF8 = $previousWslEncoding
-    $screenshots = Join-Path $hostWork 'frontend/test-results'
-    if (Test-Path -LiteralPath $screenshots) {
-        Get-ChildItem -LiteralPath $screenshots -Filter '*.png' -File | Copy-Item -Destination $evidence
-    }
-    Remove-Item -Recurse -Force -LiteralPath $hostWork
-    Stop-Transcript
-    Write-Host "WSL2 validation evidence: $evidence"
 }

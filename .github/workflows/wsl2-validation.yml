@@ -111,3 +111,4 @@ jobs:
           name: windows-wsl2-validation
           path: ${{ runner.temp }}/quantum-lab-wsl2
           if-no-files-found: warn
+          retention-days: 7

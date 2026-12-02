@@ -317,12 +317,22 @@ PySCF의 응답 풀이기는 보정 벡터의 제곱 노름을 `lindep`와 비�
 
 ## WSL2 확인표
 
-아래 항목은 실제 Windows 장비에서 수행하기 전까지 미검증 상태다.
+### 검증을 다시 실행하는 방법
+
+설치만 하려면 [Windows WSL2 사용법](../README.md#windows-wsl2)을 따른다. 배포본의 계산과 Windows 브라우저 조작까지 재검증하려면 PowerShell 7, Windows용 Node.js 24·npm, Chrome 또는 Edge와 WSL2의 Ubuntu 24.04(x86-64)를 준비한다. 아래 명령은 Windows에서 체크아웃한 저장소 루트에서 실행한다.
+
+```powershell
+./validation/wsl2-smoke.ps1 -Distribution Ubuntu-24.04
+```
+
+검사기는 Ubuntu 일반 사용자로 임시 폴더에 공식 v0.5.0 ZIP을 내려받아 SHA-256을 확인하고 설치한다. Windows에서 전용 데이터 폴더의 H₂ 작업 ID를 조회한 뒤 브라우저 검사를 시작한다. 기본 검사 포트인 8126을 사용 중이면 `-Port 8127`처럼 빈 포트를 지정한다. 진단 파일 위치는 실행이 끝날 때 PowerShell에 표시된다. [검증 스크립트](../validation/wsl2-smoke.ps1) · [GitHub Actions에서 다시 실행](https://github.com/JMH-Chem/Computer_science_quantum/actions/workflows/wsl2-validation.yml)
+
+### 실물 16GB Windows PC에서 확인할 항목
+
+실물 PC가 확보되면 다음 사항을 확인한다.
 
 1. Windows PowerShell의 `wsl --version`, `wsl -l -v`와 Windows 버전, 물리 메모리, 브라우저 버전을 기록한다. WSL Ubuntu에서 `cat /etc/os-release`, `free -h`로 배포판과 할당 메모리를 확인한다.
-2. WSL 홈 아래의 새 체크아웃에서 커밋 SHA를 기록한다. `uv sync --frozen`, `npm --prefix frontend ci`, `npm --prefix frontend run build`를 실행하고 `uv run --frozen quantum-lab doctor --json` 결과를 보관한다. 설치 패키지를 시험할 때는 별도 가상환경에서 [잠금 파일과 wheel 설치 절차](../README.md#화면을-포함한-설치-패키지)를 따른다.
-3. `mkdir -p .cache`를 실행한 뒤 `data_dir=$(mktemp -d "$PWD/.cache/wsl2-XXXXXX")`로 새 데이터 폴더를 만든다. 재시작 때 다시 쓸 수 있도록 절대 경로를 기록하고 `uv run --frozen quantum-lab serve --data-dir "$data_dir"`로 서버를 실행한다. Windows의 Edge나 Chrome에서 `http://localhost:8000`에 접속해 H₂O·다이아몬드 예제를 실행하고 CUBE 및 결과 파일을 다운로드한다. 완료 상태와 에너지·밴드·DOS를 보관한다.
+2. Ubuntu 홈의 새 폴더에 공개 ZIP을 풀어 설치하고 `.quantum-lab-venv/bin/quantum-lab doctor --json`으로 설치 상태를 기록한다. [배포본 설치 순서](../README.md#windows-wsl2)
+3. 설치 폴더에서 `data_dir=$(mktemp -d)`로 새 데이터 폴더를 만든다. 재시작 때 다시 쓸 수 있도록 절대 경로를 기록하고 `.quantum-lab-venv/bin/quantum-lab serve --data-dir "$data_dir"`로 서버를 실행한다. Windows 브라우저에서 `http://127.0.0.1:8000`에 접속해 H₂·물·다이아몬드 예제를 실행하고 CUBE 및 결과 파일을 다운로드한다.
 4. 실행 중 탭을 닫았다가 같은 작업을 열어 완료 상태와 이벤트 복구를 확인한다. 새 작업을 만들어 대기 중·실행 중 취소를 각각 확인한다. 테스트 서버 또는 테스트 WSL 배포판을 종료한 뒤 같은 데이터 경로로 재시작해 완료 작업의 결과 파일과 계산 도중 중단한 작업의 `interrupted` 상태를 확인한다.
 5. 각 계산의 입력, 설정한 메모리·스레드 수, `result.json`의 `elapsed_seconds`·`peak_memory_mb`와 브라우저 조작 중 멈춤 여부를 기록한다. 실패한 단계에는 작업 상태와 관련 로그를 첨부한다.
-
-Linux 검증 결과를 WSL2 검증 결과로 대신 기재하지 않는다.
