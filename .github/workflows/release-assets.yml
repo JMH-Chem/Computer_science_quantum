@@ -1,0 +1,120 @@
+name: Publish verified release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (for example, v0.4.0)
+        required: true
+        type: string
+      checksums_sha256:
+        description: SHA-256 of the verified downloads/<tag>/SHA256SUMS file
+        required: true
+        type: string
+
+concurrency:
+  group: release-assets-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      CHECKSUMS_SHA256: ${{ inputs.checksums_sha256 }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/gh-pages
+          persist-credentials: false
+
+      - name: Verify staged files against the release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || ! "$CHECKSUMS_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo 'Expected a stable release tag and a lowercase SHA-256 digest.' >&2
+            exit 1
+          fi
+
+          release_api="repos/$GH_REPO/releases/tags/$RELEASE_TAG"
+          gh api "$release_api" | jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and .draft == false' >/dev/null
+          export RELEASE_COMMIT
+          RELEASE_COMMIT=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq '.sha')
+          echo "Verifying $RELEASE_TAG at $RELEASE_COMMIT against gh-pages commit $(git rev-parse HEAD)"
+          asset_dir="$RUNNER_TEMP/release-assets"
+          mkdir "$asset_dir"
+          for asset in "quantum-lab-${RELEASE_TAG#v}-linux.zip" hydrogen-guide.zip SHA256SUMS; do
+            git cat-file blob "HEAD:downloads/$RELEASE_TAG/$asset" > "$asset_dir/$asset"
+          done
+
+          cd "$asset_dir"
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          version = os.environ['RELEASE_TAG'][1:]
+          linux_zip = Path(f'quantum-lab-{version}-linux.zip')
+          guide_zip = Path('hydrogen-guide.zip')
+          checksums = Path('SHA256SUMS').read_bytes()
+          if hashlib.sha256(checksums).hexdigest() != os.environ['CHECKSUMS_SHA256']:
+              raise SystemExit('Published SHA256SUMS differs from the verified digest.')
+
+          lines = [re.fullmatch(r'([0-9a-f]{64})  ([a-zA-Z0-9.-]+)', line)
+                   for line in checksums.decode('ascii').splitlines()]
+          expected_files = {linux_zip.name, guide_zip.name}
+          if len(lines) != len(expected_files) or not all(lines) or {line[2] for line in lines} != expected_files:
+              raise SystemExit('SHA256SUMS must describe the Linux and offline guide ZIPs exactly once.')
+          for checksum, filename in [line.groups() for line in lines]:
+              if hashlib.sha256(Path(filename).read_bytes()).hexdigest() != checksum:
+                  raise SystemExit(f'Checksum mismatch: {filename}')
+
+          with ZipFile(linux_zip) as installer, ZipFile(guide_zip) as guide:
+              if installer.testzip() or guide.testzip():
+                  raise SystemExit('Invalid installer or guide ZIP.')
+              manifest = json.loads(installer.read('manifest.json'))
+              if manifest.get('version') != version or manifest.get('git_commit') != os.environ['RELEASE_COMMIT']:
+                  raise SystemExit('Installer manifest does not match the tagged source.')
+              if guide.namelist() != ['guide.html'] or guide.read('guide.html') != installer.read('guide.html'):
+                  raise SystemExit('Offline guide and bundled guide differ.')
+          PY
+
+      - name: Upload missing assets and check GitHub digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/release-assets"
+          release_api="repos/$GH_REPO/releases/tags/$RELEASE_TAG"
+          assets=("quantum-lab-${RELEASE_TAG#v}-linux.zip" hydrogen-guide.zip SHA256SUMS)
+          existing=$(gh api "$release_api")
+          missing=()
+          for asset in "${assets[@]}"; do
+            expected="sha256:$(sha256sum "$asset" | cut -d ' ' -f 1)"
+            uploaded=$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest // "unverified"' <<< "$existing")
+            if [[ -z "$uploaded" ]]; then
+              missing+=("$asset")
+            elif [[ "$uploaded" != "$expected" ]]; then
+              echo "Existing asset differs or has no digest: $asset" >&2
+              exit 1
+            fi
+          done
+          if ((${#missing[@]})); then
+            gh release upload "$RELEASE_TAG" "${missing[@]}"
+          fi
+          published=$(gh api "$release_api")
+          for asset in "${assets[@]}"; do
+            expected="sha256:$(sha256sum "$asset" | cut -d ' ' -f 1)"
+            jq -e --arg name "$asset" --arg digest "$expected" \
+              '.assets | any(.name == $name and .state == "uploaded" and .digest == $digest)' <<< "$published" >/dev/null
+          done
