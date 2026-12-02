@@ -1,6 +1,7 @@
 """Durable jobs and ordered events; each operation owns its SQLite connection."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import shutil
@@ -15,6 +16,15 @@ TERMINAL = frozenset({"succeeded", "unconverged", "failed", "cancelled", "interr
 
 class ExperimentConflict(ValueError):
     """An idempotency key was reused for a different experiment request."""
+
+
+class JobRequestConflict(ValueError):
+    """A single-job submission key already identifies different inputs."""
+
+
+def _spec_digest(spec: dict) -> str:
+    canonical = json.dumps(spec, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def now() -> str:
@@ -64,6 +74,11 @@ class Store:
                     PRIMARY KEY(job_id, seq)
                 );
                 CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(status, created_at);
+                CREATE TABLE IF NOT EXISTS job_requests (
+                    request_id TEXT PRIMARY KEY,
+                    job_id TEXT NOT NULL UNIQUE REFERENCES jobs(id),
+                    spec_sha256 TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS experiments (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL, template_id TEXT NOT NULL,
                     prediction TEXT NOT NULL, request_id TEXT NOT NULL UNIQUE,
@@ -122,17 +137,47 @@ class Store:
         db.execute("INSERT INTO events VALUES (?, ?, ?, ?, ?)", (job_id, seq, stamp, kind, dumps(data)))
         return {"job_id": job_id, "seq": seq, "timestamp": stamp, "type": kind, "data": json_value(data)}
 
-    def create(self, spec: dict) -> dict:
-        job_id = str(uuid.uuid4())
-        workdir = self.job_dir(job_id)
-        workdir.mkdir()
-        atomic_json(workdir / "input.json", spec)
-        stamp = now()
+    def _requested_job(self, db, request_id: str, digest: str) -> dict | None:
+        binding = db.execute(
+            "SELECT job_id, spec_sha256 FROM job_requests WHERE request_id=?", (request_id,),
+        ).fetchone()
+        if binding is None:
+            return None
+        if binding["spec_sha256"] != digest:
+            raise JobRequestConflict("같은 요청 ID에 다른 계산 입력을 사용할 수 없습니다.")
+        row = db.execute("SELECT * FROM jobs WHERE id=?", (binding["job_id"],)).fetchone()
+        return self._record(row)
+
+    def find_job_request(self, request_id: str, spec: dict) -> dict | None:
         with self.connection() as db:
-            db.execute("BEGIN IMMEDIATE")
-            db.execute("INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)",
-                       (job_id, spec.get("name", "Calculation"), "queued", stamp, stamp, dumps(spec)))
-            self._event(db, job_id, "status", {"status": "queued"})
+            return self._requested_job(db, request_id, _spec_digest(spec))
+
+    def create(self, spec: dict, *, request_id: str | None = None) -> dict:
+        digest = _spec_digest(spec) if request_id is not None else None
+        created_dir = None
+        try:
+            with self.connection() as db:
+                db.execute("BEGIN IMMEDIATE")
+                if request_id is not None:
+                    existing = self._requested_job(db, request_id, digest)
+                    if existing is not None:
+                        return existing
+                job_id = str(uuid.uuid4())
+                directory = self.job_dir(job_id)
+                directory.mkdir()
+                created_dir = directory
+                atomic_json(directory / "input.json", spec)
+                stamp = now()
+                db.execute("INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)",
+                           (job_id, spec.get("name", "Calculation"), "queued", stamp, stamp, dumps(spec)))
+                if request_id is not None:
+                    db.execute("INSERT INTO job_requests (request_id, job_id, spec_sha256) VALUES (?, ?, ?)",
+                               (request_id, job_id, digest))
+                self._event(db, job_id, "status", {"status": "queued"})
+        except BaseException:
+            if created_dir is not None:
+                shutil.rmtree(created_dir)
+            raise
         return self.get(job_id)
 
     def get(self, job_id: str) -> dict:

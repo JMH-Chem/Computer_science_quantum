@@ -2,6 +2,7 @@ import json
 import os
 import time
 from itertools import pairwise
+from uuid import uuid4
 
 import pytest
 
@@ -60,6 +61,23 @@ def test_event_order_finite_json_and_cancelled_state_is_final(tmp_path):
     assert events[3]["data"]["energy_hartree"] > events[2]["data"]["energy_hartree"]
     assert [e["seq"] for e in store.events(job["id"], 3)] == [4, 5]
     json.dumps(events, allow_nan=False)
+
+
+def test_failed_single_job_transaction_leaves_key_reusable(tmp_path, monkeypatch):
+    store = Store(tmp_path)
+    request_id = str(uuid4())
+
+    def fail_event(*args):
+        raise OSError("Cannot write event")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "_event", fail_event)
+        with pytest.raises(OSError, match="Cannot write event"):
+            store.create(spec(), request_id=request_id)
+    assert store.list() == []
+    assert list((store.root / "jobs").iterdir()) == []
+    saved = store.create(spec(), request_id=request_id)
+    assert store.create(spec(), request_id=request_id) == saved
 
 
 def test_queue_is_sequential_and_distinguishes_failure_and_nonconvergence(tmp_path, fake_worker):

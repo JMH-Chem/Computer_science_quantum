@@ -37,8 +37,8 @@ class JobManager:
         self._thread = threading.Thread(target=self._run, name="quantum-job-scheduler", daemon=True)
         self._thread.start()
 
-    def submit(self, spec: dict) -> dict:
-        record = self.store.create(spec)
+    def submit(self, spec: dict, *, request_id: str | None = None) -> dict:
+        record = self.store.create(spec, request_id=request_id)
         self._wake.set()
         return record
 

@@ -8,8 +8,9 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -20,7 +21,7 @@ from . import __version__
 from .crystal_prepare import CrystalPrepareRequest, prepare_crystal
 from .jobs import JobManager
 from .models import JobSpec, VolumeRequest
-from .storage import TERMINAL, Store, dumps, json_value
+from .storage import TERMINAL, JobRequestConflict, Store, dumps, json_value
 from .structure_prepare import (
     StructurePreparationInput,
     StructurePreparationUnavailable,
@@ -59,6 +60,10 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
     async def missing_record(request, exc):
         return JSONResponse({"detail": "Job not found."}, status_code=404)
 
+    @app.exception_handler(JobRequestConflict)
+    async def conflicting_job_request(request, exc):
+        return JSONResponse({"detail": str(exc)}, status_code=409)
+
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
         # A rejected NaN/Infinity remains in Pydantic's diagnostic input. Serialize
@@ -87,7 +92,9 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
         return app.state.store.list()
 
     @app.post("/api/jobs", status_code=201)
-    def submit(spec: JobSpec):
+    def submit(spec: JobSpec, idempotency_key: UUID | None = Header(default=None)):
+        request_id = str(idempotency_key) if idempotency_key is not None else None
+        payload = spec.model_dump(mode="json")
         if spec.task == "volume":
             raise HTTPException(422, "Use the parent job's /volumes endpoint for volume generation.")
         if spec.crystal_engine == "espresso":
@@ -95,8 +102,13 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
 
             status = availability()
             if not status["available"]:
+                # A saved job can be reopened after the optional engine has been disconnected.
+                if request_id is not None:
+                    existing = app.state.store.find_job_request(request_id, payload)
+                    if existing is not None:
+                        return existing
                 raise HTTPException(503, status["reason"] or "Quantum ESPRESSO 설정이 필요합니다.")
-        return app.state.manager.submit(spec.model_dump(mode="json"))
+        return app.state.manager.submit(payload, request_id=request_id)
 
     @app.get("/api/jobs/{job_id}")
     def get_job(job_id: str):
