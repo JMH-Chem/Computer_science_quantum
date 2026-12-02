@@ -11,7 +11,9 @@ import {
 import { api } from "./api";
 import CrystalBuilder from "./CrystalBuilder";
 import ResearchSettings from "./ResearchSettings";
-import StructureBuilder from "./StructureBuilder";
+import StructureBuilder, {
+  type StructureBuilderHandle,
+} from "./StructureBuilder";
 import type {
   Atom,
   Catalog,
@@ -75,7 +77,9 @@ export default function Settings({
     [elementBasis, setElementBasis] = useState("");
   const [importing, setImporting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const structureBuilder = useRef<StructureBuilderHandle>(null);
   const coordinateInput = useRef<HTMLTextAreaElement>(null);
+  const canImportSdf = expert && spec.domain === "molecule";
   const kmeshValue = spec.kmesh.join(",");
   const update = (partial: Partial<Spec>) => {
     onDraftChange();
@@ -151,6 +155,17 @@ export default function Settings({
   async function parseFile(file: File) {
     setImporting(true);
     try {
+      if (/\.sdf?$/i.test(file.name)) {
+        if (!canImportSdf || !structureBuilder.current) {
+          throw new Error(
+            "전문가 화면의 분자 계산에서 SDF 파일을 가져올 수 있습니다.",
+          );
+        }
+        if (busy)
+          throw new Error("현재 계산이 끝나면 SDF 파일을 가져올 수 있습니다.");
+        await structureBuilder.current.readSdf(file);
+        return;
+      }
       if (file.name.toLowerCase().endsWith(".json")) {
         const record = JSON.parse(await file.text());
         const imported = await api<Spec>("/inputs/validate", {
@@ -479,12 +494,16 @@ export default function Settings({
           disabled={importing}
         >
           <FileUp size={13} />
-          {importing ? "읽는 중" : "XYZ / CIF / JSON"}
+          {importing
+            ? "읽는 중"
+            : canImportSdf
+              ? "XYZ / CIF / JSON / SDF"
+              : "XYZ / CIF / JSON"}
         </button>
         <input
           ref={input}
           type="file"
-          accept=".xyz,.cif,.json"
+          accept={canImportSdf ? ".xyz,.cif,.json,.sdf,.sd" : ".xyz,.cif,.json"}
           aria-label="구조 또는 계산 입력 파일"
           hidden
           onChange={(e) => {
@@ -496,10 +515,22 @@ export default function Settings({
       </div>
       {spec.domain === "molecule" && (
         <StructureBuilder
+          ref={structureBuilder}
           quantumSpec={expert ? spec : undefined}
           onOpenJob={onOpenJob}
           disabled={busy}
-          onApply={({ name, atoms, charge, spin }) => {
+          onApply={({ name, atoms, charge, spin, source }) => {
+            if (source === "sdf") {
+              load({
+                ...spec,
+                name: name.slice(0, 120),
+                atoms,
+                charge,
+                spin,
+                restricted: spin === 0 && spec.restricted,
+              });
+              return;
+            }
             load({
               ...spec,
               ...resetCorrections,

@@ -22,8 +22,8 @@ from .jobs import JobManager
 from .models import JobSpec, VolumeRequest
 from .storage import TERMINAL, Store, dumps, json_value
 from .structure_prepare import (
+    StructurePreparationInput,
     StructurePreparationUnavailable,
-    StructurePrepareInput,
     common_molecules,
     prepare_structure,
 )
@@ -63,7 +63,13 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
     async def invalid_request(request, exc):
         # A rejected NaN/Infinity remains in Pydantic's diagnostic input. Serialize
         # it as null, and exception contexts as text, rather than turning a 422 into 500.
-        detail = json_value(jsonable_encoder(exc.errors(), custom_encoder={Exception: str}))
+        errors = exc.errors()
+        # Even when validation fails, SDF submissions can carry a large source file.
+        if request.url.path in {"/api/structures/prepare", "/api/conformer-batches"} and isinstance(exc.body, dict):
+            preparation = exc.body.get("preparation", exc.body)
+            if isinstance(preparation, dict) and preparation.get("format") == "sdf":
+                errors = [{key: value for key, value in error.items() if key != "input"} for error in errors]
+        detail = json_value(jsonable_encoder(errors, custom_encoder={Exception: str}))
         return JSONResponse({"detail": detail}, status_code=422)
 
     @app.get("/api/health")
@@ -213,7 +219,7 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
         return common_molecules()
 
     @app.post("/api/structures/prepare")
-    def prepare(request: StructurePrepareInput):
+    def prepare(request: StructurePreparationInput):
         try:
             return prepare_structure(request)
         except StructurePreparationUnavailable as exc:

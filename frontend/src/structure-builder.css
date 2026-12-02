@@ -23,6 +23,39 @@
   overflow-wrap: anywhere;
 }
 
+.sdf-file-input {
+  max-width: 100%;
+}
+
+.sdf-source-name {
+  overflow-wrap: anywhere;
+}
+
+.sdf-coordinates {
+  margin: 0 0 10px;
+  color: var(--ink);
+}
+
+.sdf-coordinates summary {
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.sdf-coordinates pre {
+  overflow: auto;
+  max-height: 12rem;
+  padding: 8px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.sdf-batch-candidate {
+  min-width: 7.75rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
 .structure-builder-actions {
   display: flex;
   flex-wrap: wrap;

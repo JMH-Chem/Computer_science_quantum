@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Literal
+from typing import Annotated, Literal
 
 import numpy as np
 from ase.data import atomic_numbers
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from .sdf_conformers import SDFPrepareInput, prepare_sdf
 
 SEED = 72413
 MAX_INPUT_ATOMS = 60
@@ -84,6 +86,9 @@ class StructurePrepareInput(BaseModel):
         elif not self.content or not self.content.strip() or self.atoms or self.bonds:
             raise ValueError("분자 이름 또는 SMILES를 입력하세요.")
         return self
+
+
+StructurePreparationInput = Annotated[StructurePrepareInput | SDFPrepareInput, Field(discriminator="format")]
 
 
 def common_molecules() -> list[dict[str, str]]:
@@ -161,12 +166,19 @@ def _graph_data(molecule) -> tuple[dict, bool]:
     return {"atoms": atoms, "bonds": bonds}, editable
 
 
-def prepare_structure(body: StructurePrepareInput) -> dict:
+def _fingerprinted(preview: dict) -> dict:
+    serialized = json.dumps(preview, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return {**preview, "fingerprint": hashlib.sha256(serialized.encode()).hexdigest()}
+
+
+def prepare_structure(body: StructurePreparationInput) -> dict:
     try:
         from rdkit import Chem, rdBase
         from rdkit.Chem import AllChem
     except ImportError as exc:
         raise StructurePreparationUnavailable("로컬 RDKit을 불러올 수 없습니다. 잠금 의존성을 설치하세요.") from exc
+    if isinstance(body, SDFPrepareInput):
+        return _fingerprinted(prepare_sdf(body, MAX_COORDINATE_ATOMS))
 
     name, molecule = _input_molecule(body)
     if molecule.GetNumAtoms() > MAX_INPUT_ATOMS:
@@ -241,5 +253,4 @@ def prepare_structure(body: StructurePrepareInput) -> dict:
             for energy, _, positions in ranked
         ],
     }
-    serialized = json.dumps(preview, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
-    return {**preview, "fingerprint": hashlib.sha256(serialized.encode()).hexdigest()}
+    return _fingerprinted(preview)

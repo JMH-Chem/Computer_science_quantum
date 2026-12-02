@@ -7,6 +7,21 @@ export class ApiError extends Error {
   }
 }
 
+export function apiErrorText(problem: unknown): string {
+  if (problem instanceof ApiError && problem.message.startsWith("[")) {
+    try {
+      const issues: { msg?: string }[] = JSON.parse(problem.message);
+      const messages = [
+        ...new Set(issues.map(({ msg }) => msg).filter(Boolean)),
+      ];
+      if (messages.length) return messages.join(" · ");
+    } catch {
+      // Preserve the server message for responses without field diagnostics.
+    }
+  }
+  return problem instanceof Error ? problem.message : String(problem);
+}
+
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...options,

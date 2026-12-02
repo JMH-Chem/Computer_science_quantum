@@ -177,8 +177,10 @@ def build_release(repository: Path, output: Path, *, offline=False) -> Path:
         shutil.copy(repository / "scripts" / "install-linux.sh", release / "install-linux.sh")
         with zipfile.ZipFile(wheel) as source:
             (release / "guide.html").write_bytes(source.read("quantum_lab/static/guide.html"))
+        example = "butane-conformers.sdf"
+        shutil.copyfile(repository / "examples" / example, release / example)
         documents = [release / filename for filename in (wheel.name, requirements.name, "manifest.json",
-                                                         "install-linux.sh", "guide.html")]
+                                                         "install-linux.sh", "guide.html", example)]
         checksums = release / "SHA256SUMS"
         checksums.write_text("".join(f"{sha256(document)}  {document.name}\n" for document in documents),
                              encoding="utf-8")

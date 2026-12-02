@@ -1,4 +1,4 @@
-"""Run and rank the exact RDKit preview coordinates with one molecular model."""
+"""Run and rank the previewed fixed coordinates with one molecular model."""
 from __future__ import annotations
 
 import csv
@@ -17,7 +17,7 @@ from .experiment_science import _finite, _geometry_matches, _signature
 from .experiments import export_json_bundle
 from .models import JobSpec
 from .storage import ExperimentConflict, dumps
-from .structure_prepare import StructurePreparationUnavailable, StructurePrepareInput, prepare_structure
+from .structure_prepare import StructurePreparationInput, StructurePreparationUnavailable, prepare_structure
 
 TEMPLATE_ID = "conformer_batch_v1"
 HARTREE_KCAL_MOL = physical_constants["Hartree energy"][0] * Avogadro / (calorie_th * 1000)
@@ -32,7 +32,7 @@ class CreateConformerBatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     request_id: UUID
     name: str = Field(min_length=1, max_length=80)
-    preparation: StructurePrepareInput
+    preparation: StructurePreparationInput
     preview_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     base_spec: JobSpec
 
@@ -97,9 +97,11 @@ def _unranked_reason(job: dict, expected: dict, result: dict) -> str | None:
 
 def summarize_batch(record: dict, jobs: list[dict]) -> dict:
     definition = record["definition"]
+    preview = definition["preview"]
+    source = preview.get("source", "rdkit")
     rows, signatures = [], set()
     for index, (expected, candidate) in enumerate(
-        zip(definition["expected_specs"], definition["preview"]["conformers"], strict=True),
+        zip(definition["expected_specs"], preview["conformers"], strict=True),
     ):
         job = jobs[index] if index < len(jobs) else {}
         result = job.get("result") or {}
@@ -109,6 +111,8 @@ def summarize_batch(record: dict, jobs: list[dict]) -> dict:
         rows.append({
             "ordinal": index + 1,
             "job_id": job.get("id"),
+            "source": source,
+            "candidate_name": candidate.get("name"),
             "status": job.get("status", "interrupted"),
             "geometry_sha256": definition["geometry_sha256"][index],
             "force_field_energy_kcal_mol": candidate["energy_kcal_mol"],
@@ -135,11 +139,12 @@ def summarize_batch(record: dict, jobs: list[dict]) -> dict:
         "created_at": record["created_at"],
         "request_id": record["request_id"],
         "retry_of": definition.get("retry_of"),
+        "source": source,
         "cancel_requested": record["cancel_requested"],
         "basis": record["base_spec"]["basis"],
         "method": record["base_spec"]["method"],
         "functional": record["base_spec"]["functional"],
-        "smiles": definition["preview"]["smiles"],
+        "smiles": preview["smiles"],
         "active": any(row["status"] in ACTIVE for row in rows),
         "ranked_count": len(eligible),
         "candidate_count": len(rows),
@@ -172,9 +177,9 @@ def create_batch(body: CreateConformerBatch, request: Request):
             return _detail(request, existing["id"])
         preview = prepare_structure(body.preparation)
         if preview["fingerprint"] != body.preview_fingerprint:
-            raise HTTPException(409, "미리보기와 재생성 좌표가 다릅니다. 구조를 다시 준비하세요.")
+            raise HTTPException(409, "저장할 구조 입력이 미리보기와 다릅니다. 구조를 다시 준비하세요.")
         if len(preview["conformers"]) < 2:
-            raise ValueError("힘장 수렴 후보를 두 개 이상 준비하세요.")
+            raise ValueError("구조 후보를 두 개 이상 준비하세요.")
         base_spec = payload["base_spec"]
         if (body.base_spec.domain != "molecule" or body.base_spec.task != "single_point"
                 or body.base_spec.method not in {"HF", "DFT"}):
@@ -185,7 +190,9 @@ def create_batch(body: CreateConformerBatch, request: Request):
         specs, geometry_sha256 = [], []
         for ordinal, candidate in enumerate(preview["conformers"], start=1):
             atoms = candidate["atoms"]
-            name = f"{body.name} · 후보 {ordinal}"
+            suffix = f" · 후보 {ordinal}"
+            title = (candidate.get("name") or "").strip() or body.name
+            name = f"{title[:120 - len(suffix)]}{suffix}"
             specs.append({**base_spec, "name": name, "atoms": atoms})
             geometry_sha256.append(hashlib.sha256(dumps(atoms).encode()).hexdigest())
         definition = {
@@ -258,6 +265,7 @@ def export_batch(batch_id: str, request: Request, format: Literal["json", "csv"]
         fields = [
             "ordinal", "job_id", "status", "geometry_sha256", "rank", "force_field_energy_kcal_mol",
             "energy_hartree", "relative_energy_kcal_mol", "comparison_note", "error",
+            "source", "candidate_name",
         ]
         output = io.StringIO()
         writer = csv.DictWriter(output, fieldnames=fields)

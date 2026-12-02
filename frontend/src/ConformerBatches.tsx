@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, ApiError, apiErrorText } from "./api";
 import type {
   PreparedStructure,
   StructurePreparation,
@@ -9,16 +9,18 @@ import { statusLabels, type Spec } from "./types";
 type Prepared = { input: StructurePreparation; result: PreparedStructure };
 type BatchRow = {
   ordinal: number;
+  candidate_name?: string | null;
   job_id: string | null;
   status: string;
   rank: number | null;
-  force_field_energy_kcal_mol: number;
+  force_field_energy_kcal_mol: number | null;
   energy_hartree: number | null;
   relative_energy_kcal_mol: number | null;
   comparison_note: string | null;
   error: string | null;
 };
 type BatchSummary = {
+  source?: "sdf" | "rdkit";
   id: string;
   name: string;
   request_id: string;
@@ -33,10 +35,13 @@ type BatchSummary = {
 type Batch = BatchSummary & {
   definition: {
     expected_specs: Spec[];
-    preview: Pick<
-      PreparedStructure,
-      "force_field" | "seed" | "rdkit_version" | "smiles"
-    >;
+    preview: {
+      source?: "sdf" | "rdkit";
+      filename?: string;
+      force_field: string | null;
+      seed: number | null;
+      rdkit_version?: string;
+    };
   };
   rows: BatchRow[];
 };
@@ -54,6 +59,15 @@ type Intent =
 
 const PENDING_KEY = "quantum-lab.conformer-batch.pending";
 const SELECTED_KEY = "quantum-lab.conformer-batch.selected";
+
+function saveLocally(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // An oversized SDF stays retryable in memory. Saved batches live on the server.
+  }
+}
 
 function readIntent(): Intent | null {
   try {
@@ -81,8 +95,10 @@ function valueOrDash(value: number | null, digits: number) {
   return value === null ? "—" : value.toFixed(digits);
 }
 
-function visibleError(problem: unknown) {
-  return problem instanceof Error ? problem.message : String(problem);
+function candidateLabel(row: BatchRow) {
+  return row.candidate_name
+    ? `후보 ${row.ordinal} · ${row.candidate_name}`
+    : `후보 ${row.ordinal}`;
 }
 
 export default function ConformerBatches({
@@ -111,7 +127,7 @@ export default function ConformerBatches({
     (spec.method === "HF" || spec.method === "DFT");
 
   function choose(id: string) {
-    localStorage.setItem(SELECTED_KEY, id);
+    saveLocally(SELECTED_KEY, id);
     setSelected(id);
     setError("");
   }
@@ -132,14 +148,14 @@ export default function ConformerBatches({
           (item) => item.request_id === intent?.body.request_id,
         );
         if (recovered) {
-          localStorage.removeItem(PENDING_KEY);
-          localStorage.setItem(SELECTED_KEY, recovered.id);
+          saveLocally(PENDING_KEY, null);
+          saveLocally(SELECTED_KEY, recovered.id);
           setPending(null);
           setSelected(recovered.id);
         }
       })
       .catch((problem) => {
-        if (!controller.signal.aborted) setError(visibleError(problem));
+        if (!controller.signal.aborted) setError(apiErrorText(problem));
       });
     return () => controller.abort();
   }, []);
@@ -159,7 +175,7 @@ export default function ConformerBatches({
           timer = window.setTimeout(() => void refresh(), 1100);
       } catch (problem) {
         if (controller.signal.aborted) return;
-        setError(visibleError(problem));
+        setError(apiErrorText(problem));
         timer = window.setTimeout(() => void refresh(), 3000);
       }
     }
@@ -173,9 +189,9 @@ export default function ConformerBatches({
   async function send(intent: Intent) {
     setBusy(true);
     setError("");
-    localStorage.setItem(PENDING_KEY, JSON.stringify(intent));
     setPending(intent);
     try {
+      saveLocally(PENDING_KEY, JSON.stringify(intent));
       const path =
         intent.type === "create"
           ? "/conformer-batches"
@@ -184,7 +200,7 @@ export default function ConformerBatches({
         method: "POST",
         body: JSON.stringify(intent.body),
       });
-      localStorage.removeItem(PENDING_KEY);
+      saveLocally(PENDING_KEY, null);
       setPending(null);
       setBatches((history) => [
         created,
@@ -193,7 +209,14 @@ export default function ConformerBatches({
       setBatch(created);
       choose(created.id);
     } catch (problem) {
-      setError(visibleError(problem));
+      if (
+        problem instanceof ApiError &&
+        [400, 409, 413, 422].includes(problem.status)
+      ) {
+        saveLocally(PENDING_KEY, null);
+        setPending(null);
+      }
+      setError(apiErrorText(problem));
     } finally {
       setBusy(false);
     }
@@ -234,15 +257,17 @@ export default function ConformerBatches({
         }),
       );
     } catch (problem) {
-      setError(visibleError(problem));
+      setError(apiErrorText(problem));
     } finally {
       setBusy(false);
     }
   }
 
   const previewCount = prepared?.result.conformers.length ?? 0;
+  const sdfPreview = prepared?.result.source === "sdf";
   const spinMismatch = Boolean(prepared?.result.spin && spec.restricted);
   const model = current?.definition.expected_specs[0];
+  const source = current?.source ?? current?.definition.preview.source;
   const rows = [...(current?.rows ?? [])].sort(
     (a, b) =>
       (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.ordinal - b.ordinal,
@@ -252,8 +277,10 @@ export default function ConformerBatches({
     <section className="conformer-batches" aria-label="컨포머 에너지 비교">
       <h3>컨포머 에너지 비교</h3>
       <p className="settings-explanation">
-        힘장으로 준비한 후보의 좌표를 고정한 채 같은 HF 또는 DFT 단일점 모델로
-        계산합니다. 평형 점유율을 구하려면 각 구조의 자유 에너지가 필요합니다.
+        {sdfPreview
+          ? "SDF에 저장된 모든 후보의 좌표를 파일 순서대로 같은 HF 또는 DFT 단일점 모델로 계산합니다."
+          : "힘장으로 준비한 후보의 좌표를 고정한 채 같은 HF 또는 DFT 단일점 모델로 계산합니다."}{" "}
+        평형 점유율을 구하려면 각 구조의 자유 에너지가 필요합니다.
       </p>
       {!compatible && (
         <p className="settings-explanation">
@@ -277,7 +304,9 @@ export default function ConformerBatches({
       )}
       {previewCount < 2 && (
         <p className="settings-explanation">
-          힘장이 수렴한 구조를 두 개 이상 준비하세요.
+          {sdfPreview
+            ? "배치 계산에는 SDF에 두 구조 이상이 필요합니다. 한 구조는 계산 입력에 적용해 실행할 수 있습니다."
+            : "힘장이 수렴한 구조를 두 개 이상 준비하세요."}
         </p>
       )}
       <button
@@ -310,7 +339,7 @@ export default function ConformerBatches({
             className="secondary-button"
             type="button"
             onClick={() => {
-              localStorage.removeItem(PENDING_KEY);
+              saveLocally(PENDING_KEY, null);
               setPending(null);
               setError("");
             }}
@@ -333,7 +362,8 @@ export default function ConformerBatches({
           >
             {batches.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} · {item.id.slice(0, 8)}
+                {item.name}
+                {item.source === "sdf" && " · SDF"} · {item.id.slice(0, 8)}
               </option>
             ))}
           </select>
@@ -350,9 +380,20 @@ export default function ConformerBatches({
             {current.ranked_count}/{current.candidate_count}개 비교 가능
             {current.active && " · 계산 진행 중"}
             <br />
-            {current.definition.preview.force_field} · RDKit{" "}
-            {current.definition.preview.rdkit_version}
-            {" · "}시드 {current.definition.preview.seed}
+            {source === "sdf" ? (
+              <>
+                SDF 원본 좌표 ·{" "}
+                <span className="sdf-source-name">
+                  {current.definition.preview.filename}
+                </span>
+              </>
+            ) : (
+              <>
+                {current.definition.preview.force_field} · RDKit{" "}
+                {current.definition.preview.rdkit_version} · 시드{" "}
+                {current.definition.preview.seed}
+              </>
+            )}
           </p>
           {(current.active ||
             current.ranked_count < current.candidate_count) && (
@@ -375,11 +416,11 @@ export default function ConformerBatches({
               <thead>
                 <tr>
                   <th scope="col">순위</th>
-                  <th scope="col">후보</th>
+                  <th scope="col">{source === "sdf" ? "파일 후보" : "후보"}</th>
                   <th scope="col">상태</th>
                   <th scope="col">전자 에너지 (Eh)</th>
                   <th scope="col">상대값 (kcal/mol)</th>
-                  <th scope="col">힘장 (kcal/mol)</th>
+                  {source !== "sdf" && <th scope="col">힘장 (kcal/mol)</th>}
                 </tr>
               </thead>
               <tbody>
@@ -389,14 +430,18 @@ export default function ConformerBatches({
                     <td>
                       {row.job_id && onOpenJob ? (
                         <button
-                          className="secondary-button"
+                          className={
+                            source === "sdf"
+                              ? "secondary-button sdf-batch-candidate"
+                              : "secondary-button"
+                          }
                           type="button"
                           onClick={() => onOpenJob(row.job_id!)}
                         >
-                          후보 {row.ordinal} 결과
+                          {candidateLabel(row)} 결과
                         </button>
                       ) : (
-                        row.ordinal
+                        candidateLabel(row)
                       )}
                     </td>
                     <td>
@@ -408,7 +453,9 @@ export default function ConformerBatches({
                     </td>
                     <td>{valueOrDash(row.energy_hartree, 9)}</td>
                     <td>{valueOrDash(row.relative_energy_kcal_mol, 3)}</td>
-                    <td>{valueOrDash(row.force_field_energy_kcal_mol, 3)}</td>
+                    {source !== "sdf" && (
+                      <td>{valueOrDash(row.force_field_energy_kcal_mol, 3)}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>

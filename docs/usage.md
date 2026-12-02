@@ -2,7 +2,7 @@
 
 수소 원자 두 개를 얼마나 가까이 놓으면 에너지가 낮아질까요? 브라우저 체험에서는 거리를 골라 저장된 계산값을 비교할 수 있습니다. 설치판에서는 같은 조건으로 직접 계산해 답을 확인할 수 있습니다.
 
-[설치 없이 거리 바꿔 보기](#수소-원자-사이의-거리-바꾸기) · [내 컴퓨터에서 H₂ 계산하기](#수소-분자-계산하기) · [뷰테인 구조 비교와 CSV 저장](#뷰테인-구조-비교하기)
+[설치 없이 거리 바꿔 보기](#수소-원자-사이의-거리-바꾸기) · [내 컴퓨터에서 H₂ 계산하기](#수소-분자-계산하기) · [뷰테인 구조 만들기](#뷰테인-구조-비교하기) · [내 SDF 파일로 비교하기](#내-sdf-파일로-비교하기)
 
 ## 수소 원자 사이의 거리 바꾸기
 
@@ -16,13 +16,13 @@
 
 ![다섯 거리 중 0.74 Å가 가장 낮다는 답을 선택한 뒤, 평형 거리를 확인하는 방법을 안내하는 화면](images/usage/guide-feedback.png)
 
-인터넷 없이 체험하려면 [오프라인 체험 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/raw/refs/heads/gh-pages/downloads/v0.4.0/hydrogen-guide.zip)을 내려받아 압축을 풀고 `guide.html`을 브라우저에서 여세요.
+인터넷 없이 체험하려면 [오프라인 체험 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.5.0/hydrogen-guide.zip)을 내려받아 압축을 풀고 `guide.html`을 브라우저에서 여세요.
 
 ## 수소 분자 계산하기
 
 ### Linux에서 설치하고 열기
 
-1. Linux x86-64 컴퓨터에서 [v0.4.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/raw/refs/heads/gh-pages/downloads/v0.4.0/quantum-lab-0.4.0-linux.zip)을 새 폴더에 풉니다. 설치 도구 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 준비하세요. 처음 설치할 때는 Python과 계산 라이브러리를 내려받을 인터넷 연결이 필요합니다. 이미 해당 파일을 캐시에 갖고 있다면 오프라인 설치도 가능합니다.
+1. Linux x86-64 컴퓨터에서 [v0.5.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.5.0/quantum-lab-0.5.0-linux.zip)을 새 폴더에 풉니다. 설치 도구 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 준비하세요. 처음 설치할 때는 Python과 계산 라이브러리를 내려받을 인터넷 연결이 필요합니다. 이미 해당 파일을 캐시에 갖고 있다면 오프라인 설치도 가능합니다.
 2. `install-linux.sh`가 있는 폴더에서 터미널을 열고 다음 두 명령을 차례로 실행합니다.
 
    ```bash
@@ -58,5 +58,16 @@
    ![뷰테인의 3D 구조와 수렴한 두 후보의 순위표. 후보 1의 상대값은 0.000, 후보 2는 0.747 kcal/mol이고 표 아래에 에너지 CSV가 있다.](images/usage/conformer-ranking.png)
 
 4. **에너지 CSV**로 표를 저장하거나 **후보 1 결과**를 눌러 해당 계산을 열 수 있습니다. 여기서 **0.747 kcal/mol**은 두 고정 구조의 전자 에너지 차이입니다. 온도에 따른 분포를 구하려면 각 구조의 자유 에너지도 알아야 합니다.
+
+## 내 SDF 파일로 비교하기
+
+다른 분자 편집기에서 만든 여러 구조가 SDF 파일 하나에 들어 있다면 그 좌표를 그대로 계산할 수 있습니다. 다음 예제에는 뷰테인의 탄소 사슬을 펼친 구조(`Butane anti`)와 비튼 구조(`Butane gauche`)가 들어 있습니다.
+
+1. v0.5.0 설치 ZIP을 푼 폴더에서 `butane-conformers.sdf`를 찾습니다. 소스에서 실행했다면 저장소의 [뷰테인 SDF 예제](../examples/butane-conformers.sdf)를 사용할 수 있습니다.
+2. **전문가 → 계산 작업 → 분자**에서 **XYZ / CIF / JSON / SDF**를 눌러 파일을 엽니다. **구조 후보**에서 두 이름을 번갈아 골라 좌표와 3D 모양을 확인하세요.
+3. 예제와 같은 조건으로 비교하려면 **단일점 에너지**, **Hartree–Fock**, **sto-3g**를 선택하고 **컨포머 2개 계산**을 누르세요. 표의 후보 이름으로 원본 레코드를 찾을 수 있습니다. 상대 에너지의 기준인 0은 수렴한 후보 중 가장 낮은 값입니다.
+4. 예제의 두 작업이 수렴하면 `Butane anti`가 1위(0.000 kcal/mol), `Butane gauche`가 2위(+0.748 kcal/mol)입니다. **에너지 CSV**로 순위와 상대 에너지를 저장합니다. 원본 SDF와 계산에 사용한 좌표까지 보관하려면 **입력·결과 JSON**을 내려받으세요.
+
+![SDF에서 읽은 뷰테인 anti와 gauche 구조의 원본 이름, 고정 좌표에서 계산한 에너지 순위와 CSV 저장 버튼](images/usage/sdf-ranking.png)
 
 [연구 작업별 설정과 해석](research-workflows.md) · [수소 체험의 계산 조건과 데이터 출처](hydrogen-guide.md) · [Quantum Lab README로 돌아가기](../README.md)
