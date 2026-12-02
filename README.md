@@ -98,6 +98,8 @@ uv run quantum-lab serve
 
 3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 첫 화면을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에 실행할 때는 Ubuntu에서 `cd ~/quantum-lab-0.5.0` 후 마지막 서버 명령만 실행하면 같은 계산 기록을 다시 열 수 있습니다. [내 컴퓨터의 Quantum Lab 열기](http://127.0.0.1:8000/)
 
+GitHub의 16 GiB급 Windows Server 2025 가상 머신에서 v0.5.0을 설치하고 Windows용 Chrome으로 H₂·물·다이아몬드 계산, SDF 비교, 파일 내보내기와 서버 재시작 후 기록 복원을 확인했습니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [WSL2 검증 기록](docs/validation.md#wsl2-확인표)
+
 ## 첫 계산
 
 **수소 분자의 결합 거리**에서 실제로 미리 계산한 다섯 거리의 구조와 에너지를 살펴볼 수 있습니다. `guide.html`은 계산 서버 없이 정적 웹에서 실행되며, 앱 안에서는 같은 조건을 실제로 계산하는 학습 실험으로 연결됩니다. [정적 체험과 데이터 출처](docs/hydrogen-guide.md)
