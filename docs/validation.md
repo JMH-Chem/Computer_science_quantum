@@ -2,6 +2,20 @@
 
 이 파일은 실행한 검증과 앞으로 실행할 항목을 구분한다. 테스트 코드가 존재하거나 설치 명령이 성공했다는 사실만으로 수치 계산과 화면 동작을 검증했다고 표시하지 않는다.
 
+## v0.7.0 계산화학 수치 검증
+
+| 검증 대상 | 같은 입력에서 확인한 결과 |
+| --- | --- |
+| 뷰테인 완화 스캔 | RHF/STO-3G로 중앙 이면각을 30° 간격으로 한 바퀴 돌렸다. 13점 모두 수렴했고, 같은 좌표에서 독립적으로 실행한 Psi4의 전자 에너지와 최대 3.57 × 10⁻⁹ Eh 차이였다. 구속 방향을 제외한 원자별 힘의 최대 크기는 6.25 × 10⁻⁵ Eh/bohr였다. |
+| NH₃ 반전 속도 | 200, 298.15, 400 K에서 양쪽 최소점의 속도 6개를 회전·진동 분배함수 비로 재계산했다. 298.15 K에서 두 방향 모두 ΔG‡ 약 41.78 kJ/mol, k 약 2.97 × 10⁵ s⁻¹였다. |
+| 용매·분산 최적화 | 비대칭 물의 9개 Cartesian 성분을 독립적인 에너지 중앙차분과 대조했다. HF/ddCOSMO, PBE/D3(BJ), PBE/ddCOSMO+D3(BJ)에서 기울기 차이가 모두 6 × 10⁻⁹ Eh/bohr 미만이었다. |
+| CO₂ 비공명 라만 | RHF/STO-3G 대칭 신축 활성도는 7.87122 Å⁴/u, 같은 구조의 Psi4 CPHF 기준은 7.87106 Å⁴/u였다. 비대칭 신축에서는 IR 세기 342.14 km/mol와 수치상 거의 0인 라만 활성도를 얻었다. |
+| 결정 격자 응답 | Si의 Γ 광학 진동수 520.18–520.21 cm⁻¹를 `ph.x`의 520.68 cm⁻¹와 비교했다. bcc Fe의 스핀 분극 해와 비분극 해는 각각 직접 실행한 PWscf 입력과 3 × 10⁻¹⁰ Eh 이내에서 일치했다. |
+
+[연구 예제와 계산 조건](research-workflows.md) · [결정 비교 재실행](../validation/qe_lattice_response.py)
+
+릴리스 소스의 Python 검사 502개가 통과했다. 공개 ZIP과 같은 SHA-256의 설치 파일을 새 Linux 환경에 설치한 뒤 실제 Quantum ESPRESSO Si·Fe 계산을 포함한 Chromium 시나리오 45개가 모두 통과했다. GitHub의 Windows Server 가상 머신에서도 공개 ZIP을 설치하고 WSL2에서 계산한 NH₃ 반전 속도와 CSV를 Windows 브라우저에서 확인했다. [공식 릴리스](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.7.0) · [공개 파일 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939621251) · [Linux CI](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46938431142) · [Windows WSL2 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939791224)
+
 ## v0.6.0 재시도·구조 측정·SDF 내보내기
 
 Linux에서 Python 검사 440개가 통과했다. 공개한 ZIP을 새 디렉터리에 풀어 설치하고 설치된 패키지의 서버에 Chromium을 연결했다. 실제 Quantum ESPRESSO를 사용한 알루미늄 계산을 포함해 브라우저 시나리오 38개가 모두 통과했다. 릴리스 파일의 SHA-256과 테스트한 ZIP의 해시가 일치했다. [공식 릴리스](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.6.0) · [배포 파일 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46915199461)
