@@ -8,6 +8,23 @@ def _atom(symbol, *position):
 
 def examples():
     a = 3.5668
+    butane = [
+        _atom("C", -1.8976, -0.2598, -0.2848),
+        _atom("C", -0.6059, 0.4581, 0.0722),
+        _atom("C", 0.6059, -0.4581, -0.0861),
+        _atom("C", 1.8976, 0.2598, 0.2709),
+        _atom("H", -2.0559, -1.1279, 0.3631),
+        _atom("H", -1.8806, -0.6046, -1.3237),
+        _atom("H", -2.7515, 0.4141, -0.1645),
+        _atom("H", -0.6683, 0.8181, 1.1058),
+        _atom("H", -0.4939, 1.3384, -0.5715),
+        _atom("H", 0.4939, -1.3384, 0.5575),
+        _atom("H", 0.6683, -0.8181, -1.1197),
+        _atom("H", 2.0559, 1.1279, -0.3770),
+        _atom("H", 1.8806, 0.6046, 1.3097),
+        _atom("H", 2.7515, -0.4141, 0.1506),
+    ]
+    si, fe = 5.44, 2.866
     entries = [
         ("h2", "H₂ · 첫 SCF 계산", "HF/STO-3G의 에너지 수렴과 결합 오비탈을 살펴봅니다.",
          dict(atoms=[_atom("H", 0, 0, 0), _atom("H", 0, 0, .74)])),
@@ -49,6 +66,32 @@ def examples():
          dict(atoms=[_atom("N", 0, 0, .04), _atom("H", 1, 0, 0),
                      _atom("H", -.5, .8660254037844386, 0), _atom("H", -.5, -.8660254037844386, 0)],
               task="transition_state", threads=1)),
+        ("butane_pes", "뷰테인 · 회전 장벽", "중앙 C–C 결합을 30°씩 돌려 각 점의 구조를 완화하고 anti와 gauche 사이의 장벽을 읽습니다.",
+         dict(task="pes_scan", atoms=butane, threads=1, pes_scan=dict(coordinate="dihedral",
+              atom_indices=[1, 2, 3, 4], targets=list(range(-180, 181, 30))))),
+        ("ammonia_tst", "NH₃ · 온도별 우산 반전 속도", "평면 전이상태에서 양쪽 최소점을 확인하고 기체상 단분자 Eyring 속도를 구합니다.",
+         dict(task="irc", threads=1, tst_temperatures_kelvin=[200, 298.15, 400],
+              atoms=[_atom("N", -.000002156, -.000003734, .009969974),
+                     _atom("H", 1.005477374, .000006254, .010007247),
+                     _atom("H", -.502733271, .870772076, .010007247),
+                     _atom("H", -.502741947, -.870774595, .010015531)])),
+        ("water_solvent_optimize", "H₂O · 용액에서 구조 최적화", "PBE/def2-SVP, 물 ddCOSMO와 D3(BJ)를 포함한 에너지와 기울기로 물 분자의 구조를 최적화합니다.",
+         dict(task="optimize", atoms=[_atom("O", 0, 0, 0), _atom("H", 0, -.757, .587), _atom("H", 0, .757, .587)],
+              method="DFT", basis="def2-svp", solvent="water", dispersion="d3bj", threads=1)),
+        ("co2_raman", "CO₂ · IR과 Raman 선택 규칙", "선형 CO₂의 대칭 신축과 비대칭 신축에서 IR 세기와 Raman 활성도가 어떻게 달라지는지 비교합니다.",
+         dict(task="frequencies", atoms=[_atom("O", 0, 0, -1.18792596268649), _atom("C", 0, 0, 0),
+                                         _atom("O", 0, 0, 1.18792596268649)],
+              ir_intensities=True, raman_activities=True, threads=1)),
+        ("silicon_phonons", "Si · Γ점 포논", "다이아몬드형 Si의 원자를 양쪽으로 변위시켜 Γ점의 음향·광학 진동수를 계산합니다. Si.UPF가 필요합니다.",
+         dict(task="phonons", domain="crystal", crystal_engine="espresso", method="DFT", threads=1,
+              atoms=[_atom("Si", 0, 0, 0), _atom("Si", si/4, si/4, si/4)],
+              lattice=[[0, si/2, si/2], [si/2, 0, si/2], [si/2, si/2, 0]], kmesh=[4, 4, 4],
+              qe_ecutwfc_ry=40, qe_ecutrho_ry=160, conv_tol=1e-10, phonon_displacement_angstrom=.01)),
+        ("iron_magnetic", "bcc Fe · 공선 스핀 자성", "원시격자에 철 한 원자를 두고 스핀을 분극시켜 자기일관적인 셀 자기모멘트를 구합니다. Fe.UPF가 필요합니다.",
+         dict(task="single_point", domain="crystal", crystal_engine="espresso", method="DFT", threads=1,
+              atoms=[_atom("Fe", 0, 0, 0)], lattice=[[-fe/2, fe/2, fe/2], [fe/2, -fe/2, fe/2], [fe/2, fe/2, -fe/2]],
+              kmesh=[6, 6, 6], qe_ecutwfc_ry=60, qe_ecutrho_ry=240, qe_smearing_ev=.2,
+              qe_starting_magnetizations=[.3], conv_tol=1e-10)),
     ]
     return [{"id": key, "title": title, "description": description,
              "spec": JobSpec(name=title, **spec).model_dump(mode="json")}

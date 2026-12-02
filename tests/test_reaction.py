@@ -3,6 +3,8 @@ import json
 
 import numpy as np
 import pytest
+from ase import Atoms
+from scipy import constants
 
 from quantum_lab.engines.reaction import run
 
@@ -17,8 +19,8 @@ def test_ammonia_inversion_saddle_and_bidirectional_irc(tmp_path):
     ]
     request = {"atoms": atoms, "method": "HF", "basis": "sto-3g", "threads": 1, "max_steps": 50}
 
-    def compute(task, name, geometry):
-        return run({**request, "task": task, "atoms": geometry}, lambda *event: None, tmp_path / name)
+    def compute(task, name, geometry, **options):
+        return run({**request, "task": task, "atoms": geometry, **options}, lambda *event: None, tmp_path / name)
 
     ts = compute("transition_state", "ts", atoms)
     assert ts["converged"] and ts["reaction"]["first_order_saddle"]
@@ -27,7 +29,8 @@ def test_ammonia_inversion_saddle_and_bidirectional_irc(tmp_path):
     assert ts["energy_hartree"] == pytest.approx(-55.4376653, abs=2e-6)
     assert json.loads((tmp_path / "ts/reaction-final-hessian-response.json").read_text())["completed"]
 
-    irc = compute("irc", "irc", ts["atoms"])
+    temperatures = [200, 298.15, 400]
+    irc = compute("irc", "irc", ts["atoms"], tst_temperatures_kelvin=temperatures)
     assert irc["converged"]
     assert irc["energy_hartree"] == pytest.approx(ts["energy_hartree"], abs=1e-9)
     paths = irc["reaction"]["paths"]
@@ -49,6 +52,47 @@ def test_ammonia_inversion_saddle_and_bidirectional_irc(tmp_path):
     assert len(rows) == sum(len(path["points"]) for path in paths)
     assert {row["direction"] for row in rows} == {"forward", "backward"}
 
-    rejected = compute("irc", "minimum", paths[0]["endpoint"]["atoms"])
+    tst = irc["reaction"]["tst"]
+    assert tst["computed"] and tst["pressure_pa"] == 101325
+    assert tst["excluded_imaginary_frequency_cm1"] == pytest.approx(-1081.27, abs=1)
+    assert tst["saddle"]["positive_mode_count"] == 5 and tst["saddle"]["rotational_symmetry_number"] == 6
+    assert all(s["positive_mode_count"] == 6 and s["rotational_symmetry_number"] == 3
+               for s in tst["endpoints"].values())
+    assert tst == json.loads((tmp_path / "irc/tst.json").read_text())
+    with (tmp_path / "irc/tst-rates.csv").open(newline="", encoding="utf-8") as stream:
+        assert len(list(csv.DictReader(stream))) == 2 * len(temperatures)
+    for i, temperature in enumerate(temperatures):
+        forward, backward = tst["rows"][2 * i:2 * i + 2]
+        assert [forward["origin"], backward["origin"]] == ["forward", "backward"]
+        assert forward["temperature_kelvin"] == temperature
+        assert forward["reaction_gibbs_kj_mol"] == pytest.approx(0, abs=0.01)
+        assert forward["activation_gibbs_kj_mol"] == pytest.approx(backward["activation_gibbs_kj_mol"], abs=0.01)
+        for row, path in zip((forward, backward), paths, strict=True):
+            reference = _nh3_log_rate(irc, path["endpoint"], temperature)
+            assert row["log_rate_s_inverse"] == pytest.approx(reference, abs=0.0002)
+            assert row["rate_s_inverse"] == pytest.approx(np.exp(reference), rel=0.0002)
+    assert np.all(np.diff([r["rate_s_inverse"] for r in tst["rows"][::2]]) > 0)
+
+    rejected = compute("irc", "minimum", paths[0]["endpoint"]["atoms"], tst_temperatures_kelvin=[298.15])
     assert not rejected["converged"] and rejected["scf_converged"]
     assert not rejected["reaction"]["first_order_saddle"] and rejected["reaction"]["paths"] == []
+    assert not rejected["reaction"]["tst"]["computed"]
+    assert not (tmp_path / "minimum/tst-rates.csv").exists()
+
+
+def _nh3_log_rate(saddle, endpoint, temperature):
+    """Independent nonlinear-rotor partition-function ratio for D3h/C3v NH3."""
+    thermal = constants.k * temperature
+
+    def log_q(atoms, frequencies, symmetry):
+        geometry = Atoms([a["symbol"] for a in atoms], positions=[a["position"] for a in atoms])
+        x = constants.h * constants.c * 100 * np.asarray([n for n in frequencies if n > 0]) / thermal
+        log_vib = np.sum(-x / 2 - np.log(-np.expm1(-x)))
+        log_rot = 0.5 * np.log(geometry.get_moments_of_inertia()).sum() - np.log(symmetry)
+        return log_vib + log_rot
+
+    electronic_barrier = (saddle["energy_hartree"] - endpoint["energy_hartree"])
+    hartree = constants.physical_constants["Hartree energy"][0]
+    return (np.log(thermal / constants.h) - electronic_barrier * hartree / thermal
+            + log_q(saddle["atoms"], saddle["reaction"]["frequencies_cm1"], 6)
+            - log_q(endpoint["atoms"], endpoint["frequencies_cm1"], 3))

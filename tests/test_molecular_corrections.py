@@ -8,9 +8,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 from dftd3.pyscf import DFTD3Dispersion
-from pyscf import dft, gto, scf, solvent
+from pyscf import dft, gto, lib, scf, solvent
 
 from quantum_lab.engines.molecular import run
+from quantum_lab.engines.molecular_corrections import CorrectedGradientScanner
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -92,3 +93,88 @@ def test_gas_phase_d3bj_leaves_mean_field_density_unchanged(tmp_path):
     assert result["energy_hartree"] < reference.e_tot
     with np.load(tmp_path / "orbitals.npz", allow_pickle=False) as orbitals:
         np.testing.assert_allclose(orbitals["density"], reference.make_rdm1(), atol=1e-10, rtol=0)
+
+
+@pytest.mark.science
+@pytest.mark.parametrize("solvated,dispersive", [(True, False), (False, True), (True, True)])
+def test_corrected_cartesian_gradient_matches_displaced_total_energies(solvated, dispersive):
+    lib.num_threads(1)
+    molecule = gto.M(atom="O 0 0 0; H .12 -.76 .58; H 0 .8 .66", basis="sto-3g", verbose=0)
+    coords = molecule.atom_coords(unit="Bohr")
+
+    def reference_at(positions):
+        mol = molecule.set_geom_(positions, unit="Bohr", inplace=False)
+        if dispersive:
+            reference = dft.RKS(mol)
+            reference.xc = "PBE"
+            reference.grids.level = 2
+        else:
+            reference = scf.RHF(mol)
+        if solvated:
+            reference = solvent.ddCOSMO(reference)
+            reference.with_solvent.solvent = "water"
+        reference.conv_tol = 1e-12
+        reference.kernel()
+        assert reference.converged
+        return reference
+
+    def total_at(positions):
+        reference = reference_at(positions)
+        if not dispersive:
+            return reference.e_tot
+        correction, _, _ = DFTD3Dispersion(reference.mol, xc="pbe", version="d3bj", atm=False).kernel()
+        return reference.e_tot + correction
+
+    spec = {"method": "DFT" if dispersive else "HF", "dispersion": "d3bj" if dispersive else None}
+    scanner = CorrectedGradientScanner(reference_at(coords), spec)
+    energy, gradient = scanner(molecule)
+    assert energy == pytest.approx(total_at(coords), abs=1e-10, rel=0)
+    step_bohr = 1e-4
+    for index in np.ndindex(coords.shape):
+        shift = np.zeros_like(coords)
+        shift[index] = step_bohr
+        numeric = (total_at(coords + shift) - total_at(coords - shift)) / (2 * step_bohr)
+        assert gradient[index] == pytest.approx(numeric, abs=8e-8, rel=0)
+
+
+@pytest.mark.science
+@pytest.mark.parametrize("system,max_steps,expected_convergence", [
+    ("water", 25, True), ("argon_dimer", 25, True), ("argon_dimer", 1, False),
+])
+def test_corrected_optimization_steps_and_final_checkpoint(tmp_path, system, max_steps, expected_convergence):
+    spec = json.loads((ROOT / "examples" / "water.json").read_text())
+    spec.update(task="optimize", dispersion="d3bj", threads=1, conv_tol=1e-10, max_steps=max_steps)
+    if system == "water":
+        spec["solvent"] = "water"
+    else:
+        spec["atoms"] = [{"symbol": "Ar", "position": [0, 0, z]} for z in (0, 3.4)]
+    result = run(spec, lambda *_: None, tmp_path)
+    assert result["geometry_converged"] is expected_convergence and result["scf_converged"]
+    assert result["converged"] is expected_convergence
+    steps = result["optimization"]
+    for frame in steps:
+        reference = direct_reference({**spec, "atoms": frame["atoms"]}, tmp_path)
+        if system == "water":
+            reference = solvent.ddCOSMO(reference)
+            reference.with_solvent.solvent = "water"
+        reference.kernel()
+        assert reference.converged and frame["scf_converged"]
+        correction, gradient, _ = DFTD3Dispersion(reference.mol, xc="PBE", version="d3bj", atm=False).kernel()
+        derivatives = reference.nuc_grad_method()
+        derivatives.grid_response = True
+        assert frame["energy_before_dispersion_hartree"] == pytest.approx(reference.e_tot, abs=5e-9, rel=0)
+        assert frame["dispersion_energy_hartree"] == pytest.approx(correction, abs=1e-12, rel=0)
+        assert frame["energy_hartree"] == pytest.approx(reference.e_tot + correction, abs=5e-9, rel=0)
+        assert frame["gradient_norm"] == pytest.approx(np.linalg.norm(derivatives.kernel() + gradient), abs=5e-6)
+        if system == "water":
+            assert frame["polarization_energy_hartree"] == pytest.approx(reference.scf_summary["e_solvent"], abs=2e-7)
+    checkpoint, saved = scf.chkfile.load_scf(str(tmp_path / "checkpoint.chk"))
+    np.testing.assert_allclose(checkpoint.atom_coords(unit="Angstrom"), [a["position"] for a in result["atoms"]], atol=1e-10)
+    assert result["atoms"] == steps[-1]["atoms"]
+    assert result["energy_hartree"] == pytest.approx(steps[-1]["energy_hartree"], abs=5e-9, rel=0)
+    assert saved["e_tot"] == pytest.approx(result["dispersion"]["energy_before_dispersion_hartree"], abs=5e-9, rel=0)
+    with np.load(tmp_path / "orbitals.npz") as orbitals:
+        np.testing.assert_allclose(orbitals["density"], reference.make_rdm1(), atol=5e-6)
+    if expected_convergence:
+        assert steps[-1]["gradient_norm"] < 1e-4
+        assert steps[-1]["energy_hartree"] < steps[0]["energy_hartree"]

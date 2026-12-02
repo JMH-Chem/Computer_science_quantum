@@ -171,3 +171,35 @@ def test_basis_search_respects_elements_and_role():
     with pytest.raises(HTTPException) as error:
         search_bases(q="", elements="C,not_an_element")
     assert error.value.status_code == 422
+
+
+@pytest.mark.parametrize(("example_id", "overrides"), [
+    ("butane_pes", {"task": "single_point"}),
+    ("butane_pes", {"pes_scan": {"coordinate": "angle", "atom_indices": [1, 2, 15], "targets": [115]}}),
+    ("butane_pes", {"solvent": "water"}),
+    ("ammonia_tst", {"task": "transition_state"}),
+    ("ammonia_tst", {"tst_temperatures_kelvin": [200, 200]}),
+    ("ammonia_tst", {"tst_temperatures_kelvin": [float("inf")]}),
+    ("co2_raman", {"task": "single_point"}),
+    ("co2_raman", {"raman_activities": False, "raman_field_au": .002}),
+    ("co2_raman", {"raman_step_bohr_sqrt_amu": 0}),
+    ("silicon_phonons", {"crystal_engine": "pyscf"}),
+    ("silicon_phonons", {"task": "single_point"}),
+    ("iron_magnetic", {"qe_starting_magnetizations": [1]}),
+    ("iron_magnetic", {"qe_starting_magnetizations": [0]}),
+    ("iron_magnetic", {"qe_starting_magnetizations": [.3, -.3]}),
+    ("iron_magnetic", {"qe_smearing_ev": None}),
+    ("iron_magnetic", {"task": "phonons"}),
+])
+def test_scientific_example_rejects_incompatible_settings(example_id, overrides):
+    from quantum_lab.examples import examples
+
+    spec = next(item["spec"] for item in examples() if item["id"] == example_id)
+    with pytest.raises(ValidationError):
+        JobSpec.model_validate({**spec, **overrides})
+
+
+def test_existing_input_serialization_omits_new_optional_settings():
+    fields = {"pes_scan", "tst_temperatures_kelvin", "raman_activities", "raman_field_au",
+              "raman_step_bohr_sqrt_amu", "phonon_displacement_angstrom", "qe_starting_magnetizations"}
+    assert fields.isdisjoint(JobSpec(atoms=H2).model_dump(mode="json"))

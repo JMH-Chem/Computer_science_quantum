@@ -18,6 +18,7 @@ from pyscf.hessian import thermo
 from scipy.constants import Avogadro, atomic_mass, c, elementary_charge, epsilon_0
 
 from ..storage import atomic_json
+from .raman import run_raman
 
 STATIONARITY_THRESHOLD = 4.5e-4  # maximum Cartesian gradient, Eh/bohr
 IR_STEP_BOHR = 0.005
@@ -262,6 +263,13 @@ def run_frequencies(mf, spec: dict, emit, workdir: Path) -> dict:
     artifacts = ["vibrations.json", "vibrations.csv", "vibrations.npz", "hessian-response.json"]
     if ir["requested"]:
         artifacts.append("ir-displacements.json")
+    activities = None
+    if spec.get("raman_activities", False):
+        activities, raman = run_raman(mf, modes, frequencies, spec, _displaced_reference, emit, workdir)
+        artifacts.append("raman-response.json")
+        warnings.append("Raman 활동도는 정적 분극률 미분의 비공명 Placzek 값(Å⁴/u)입니다. 레이저 파장·온도에 따른 산란 세기는 별도입니다.")
+        if not raman["computed"]:
+            warnings.append("Raman 전기장 응답 계산이 완료되지 않아 활동도는 제공하지 않습니다.")
     result = {
         "converged": not ir["requested"] or ir["computed"],
         "frequencies_cm1": frequencies.tolist(),
@@ -287,14 +295,21 @@ def run_frequencies(mf, spec: dict, emit, workdir: Path) -> dict:
                                 "ir_intensity": "scipy.constants"},
         "warnings": warnings, "artifacts": artifacts,
     }
+    if activities is not None:
+        result["raman"] = raman
+        result["converged"] = result["converged"] and raman["computed"]
+        result["units"].update(static_polarizability="atomic units (bohr³)", raman_activity="angstrom^4/u")
+        for mode, activity in zip(result["modes"], activities, strict=True):
+            mode["raman_activity_a4_amu"] = activity
     atomic_json(workdir / "vibrations.json", result)
     np.savez_compressed(workdir / "vibrations.npz", hessian_hartree_per_bohr2=hessian,
                         gradient_hartree_per_bohr=gradient, frequencies_cm1=frequencies,
                         modes=modes, masses_amu=masses)
     with (workdir / "vibrations.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["index", "frequency_cm1", "imaginary",
-                                                   "reduced_mass_amu", "ir_intensity_km_mol"],
-                                extrasaction="ignore")
+        columns = ["index", "frequency_cm1", "imaginary", "reduced_mass_amu", "ir_intensity_km_mol"]
+        if activities is not None:
+            columns.append("raman_activity_a4_amu")
+        writer = csv.DictWriter(handle, fieldnames=columns, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(result["modes"])
     emit("stage", {"name": "frequencies", "modes": len(frequencies), "imaginary_modes": imaginary_count,

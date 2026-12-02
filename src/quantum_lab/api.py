@@ -176,13 +176,15 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
         parent = app.state.store.get(job_id)
         if parent["status"] != "succeeded" or parent["spec"]["task"] == "volume":
             raise HTTPException(409, "A converged calculation is required for a volume.")
-        if parent["spec"].get("crystal_engine") == "espresso":
+        if parent["spec"].get("crystal_engine") == "espresso" or parent["spec"]["task"] == "pes_scan":
             raise HTTPException(422, "이 작업에서는 전자밀도·오비탈 격자 생성을 지원하지 않습니다.")
         payload = request.model_dump(mode="json")
         if parent["spec"]["domain"] == "crystal" and payload["kind"] != "density":
             raise HTTPException(422, "Periodic volumes currently support electron density only.")
         spec = {**parent["spec"], "task": "volume", "parent_job_id": job_id, "volume": payload,
                 "name": f"{parent['name'][:95]} · {payload['kind']}"}
+        for option in ("tst_temperatures_kelvin", "raman_activities", "raman_field_au", "raman_step_bohr_sqrt_amu"):
+            spec.pop(option, None)
         validated = JobSpec.model_validate(spec)
         return app.state.manager.submit_volume(validated.model_dump(mode="json"))
 
@@ -206,7 +208,10 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
             result = job["result"] or {}
             atoms = result.get("atoms") or job["spec"]["atoms"]
             if format == "xyz":
-                lines = [str(len(atoms)), f"Quantum Lab {job_id}; coordinates in Angstrom; status={job['status']}"]
+                label = ""
+                if job["spec"]["task"] == "pes_scan":
+                    label = "; geometry=last sampled point" if result.get("atoms") else "; geometry=input"
+                lines = [str(len(atoms)), f"Quantum Lab {job_id}; coordinates in Angstrom; status={job['status']}{label}"]
                 lines.extend(f"{a['symbol']} " + " ".join(f"{x:.12f}" for x in a["position"]) for a in atoms)
                 content, media = "\n".join(lines) + "\n", "chemical/x-xyz"
             else:

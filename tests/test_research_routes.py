@@ -11,8 +11,9 @@ def test_research_fields_preserve_older_inputs_and_check_metal_occupations():
     baseline = JobSpec.model_validate(h2).model_dump(mode="json")
     assert not ({"solvent", "dispersion", "crystal_engine", "qe_smearing_ev"} & baseline.keys())
     assert JobSpec.model_validate({**h2, "solvent": "water"}).model_dump(mode="json")["solvent"] == "water"
+    assert JobSpec.model_validate({**h2, "solvent": "water", "task": "optimize"}).solvent == "water"
     with pytest.raises(ValidationError, match="용매·분산 보정"):
-        JobSpec.model_validate({**h2, "solvent": "water", "task": "optimize"})
+        JobSpec.model_validate({**h2, "solvent": "water", "task": "frequencies"})
 
     metal = {"domain": "crystal", "crystal_engine": "espresso", "method": "DFT",
              "atoms": [{"symbol": "Na", "position": [0, 0, 0]}],

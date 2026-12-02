@@ -84,6 +84,13 @@ def _write_input(path: Path, spec: JobSpec, atoms: Atoms, pseudos: dict) -> dict
     }
     # QE reads XC from the UPF; the parsed output is checked to require PBE.
     system = {"ecutwfc": wfc, "ecutrho": rho, "occupations": "fixed", "nspin": 1}
+    seeds = spec.qe_starting_magnetizations
+    if seeds is not None:
+        _site_labels(atoms.get_chemical_symbols(), seeds)
+        atoms = atoms.copy()
+        # ASE groups (element, initial value) into QE atom types. Pass QE fractions verbatim.
+        atoms.set_initial_magnetic_moments(seeds)
+        system["nspin"] = 2
     if smearing is not None:
         system.update(occupations="smearing", smearing="gaussian", degauss=smearing / _UNITS["Ry"])
     data = {
@@ -97,6 +104,8 @@ def _write_input(path: Path, spec: JobSpec, atoms: Atoms, pseudos: dict) -> dict
         "smearing_ev": smearing, "kmesh": list(spec.kmesh), "kpoint_offset": [0, 0, 0],
         "boundary": "3D periodic supercell",
     }
+    if seeds is not None:
+        provenance.update(nspin=2, starting_magnetization_fractions=list(seeds))
     cards = None
     if task == "cell_optimize":
         # Use explicitly recorded zero pressure and BFGS stopping criteria in QE's Ry/Bohr units.
@@ -115,7 +124,7 @@ def _write_input(path: Path, spec: JobSpec, atoms: Atoms, pseudos: dict) -> dict
                           ensemble="NVE, fixed cell", initial_velocities="zero")
     with path.open("w", encoding="utf-8") as stream:
         write_espresso_in(stream, atoms, input_data=data, pseudopotentials=pseudos,
-                          kpts=None if spec.kmesh == (1, 1, 1) else spec.kmesh, additional_cards=cards)
+                          rescale_magmom_fac=1.0, kpts=None if spec.kmesh == (1, 1, 1) else spec.kmesh, additional_cards=cards)
     return provenance
 
 
@@ -161,9 +170,26 @@ def _array(text: str, shape: tuple[int, ...]) -> np.ndarray:
     return np.array([_number(value) for value in text.split()]).reshape(shape)
 
 
-def _geometry(node: ET.Element, symbols: list[str]) -> dict:
+def _site_labels(symbols: list[str], fractions: list[float] | None) -> list[str]:
+    if fractions is None:
+        return symbols
+    # ASE assigns distinct QE kinds in first occurrence order within each chemical element.
+    types: dict[str, dict[float, str]] = {}
+    labels = []
+    for symbol, fraction in zip(symbols, fractions, strict=True):
+        by_fraction = types.setdefault(symbol, {})
+        if fraction not in by_fraction:
+            label = f"{symbol}{len(by_fraction)}" if by_fraction else symbol
+            if len(label) > 3:
+                raise ValueError("Quantum ESPRESSO 원자 종류 이름은 3자까지 가능합니다. 같은 원소의 서로 다른 초기 자화를 줄이세요.")
+            by_fraction[fraction] = label
+        labels.append(by_fraction[fraction])
+    return labels
+
+
+def _geometry(node: ET.Element, symbols: list[str], labels: list[str]) -> dict:
     positions = node.findall("atomic_structure/atomic_positions/atom")
-    if [atom.get("name") for atom in positions] != symbols:
+    if [atom.get("name") for atom in positions] != labels:
         raise ValueError("Quantum ESPRESSO 출력의 원자 종류 또는 순서가 입력과 다릅니다.")
     atoms = [{"symbol": symbol, "position": (_array(atom.text or "", (3,)) * _UNITS["Bohr"]).tolist()}
              for symbol, atom in zip(symbols, positions, strict=True)]
@@ -172,8 +198,8 @@ def _geometry(node: ET.Element, symbols: list[str]) -> dict:
     return {"atoms": atoms, "lattice": lattice}
 
 
-def _observation(node: ET.Element, symbols: list[str]) -> dict:
-    observation = {**_geometry(node, symbols), "energy_hartree": _number(node.findtext("total_energy/etot", ""))}
+def _observation(node: ET.Element, symbols: list[str], labels: list[str]) -> dict:
+    observation = {**_geometry(node, symbols, labels), "energy_hartree": _number(node.findtext("total_energy/etot", ""))}
     force = node.findtext("forces")
     if force:
         observation["forces_ev_angstrom"] = (
@@ -200,17 +226,30 @@ def _to_result(xml_path: Path, spec: JobSpec, version: str, observations: int, p
     if output.findtext("dft/functional", "").strip().upper() != "PBE":
         raise ValueError("Quantum ESPRESSO 출력에서 PBE를 확인하지 못했습니다. PBE UPF 파일을 사용하세요.")
     symbols = [atom.symbol for atom in spec.atoms]
+    labels = _site_labels(symbols, spec.qe_starting_magnetizations)
     steps = xml.findall("step")
-    step_frames = [{"step": int(step.get("n_step", "0")), **_observation(step, symbols)} for step in steps]
+    step_frames = [{"step": int(step.get("n_step", "0")), **_observation(step, symbols, labels)} for step in steps]
     scf = _xml_true(output, "convergence_info/scf_conv/convergence_achieved")
     all_scf = scf and all(_xml_true(step, "scf_conv/convergence_achieved") for step in steps)
-    result = {**_observation(output, symbols), "converged": scf, "scf_converged": scf, "method": "DFT",
+    result = {**_observation(output, symbols, labels), "converged": scf, "scf_converged": scf, "method": "DFT",
               "task": spec.task, "engine": {"name": "Quantum ESPRESSO PWscf", "version": version},
               "iteration_count": observations, "kmesh": list(spec.kmesh), "provenance": provenance,
               "analysis_artifacts": ["pw.in", "pw.out", "pw.schema.xml"],
               "warnings": ["표면·결함 입력은 지정된 3차원 주기 초격자로 계산됩니다. 진공 간격과 유한 크기를 별도로 확인하세요."],
               "units": {"energy": "hartree", "coordinates": "angstrom", "forces": "eV/angstrom",
                         "stress": "eV/angstrom^3, Voigt xx yy zz yz xz xy, positive tension"}}
+    if spec.qe_starting_magnetizations is not None:
+        if (not _xml_true(output, "magnetization/lsda")
+                or output.findtext("magnetization/noncolin", "").strip().lower() not in {"false", "0"}):
+            raise ValueError("Quantum ESPRESSO XML에서 공선 스핀 분극 계산을 확인할 수 없습니다.")
+        total = _number(output.findtext("magnetization/total", ""))
+        absolute = _number(output.findtext("magnetization/absolute", ""))
+        result["magnetism"] = {
+            "nspin": 2, "total_magnetization_mu_b": total, "absolute_magnetization_mu_b": absolute,
+            "magnetization_mu_b_per_atom": total / len(symbols),
+            "starting_fractions": list(spec.qe_starting_magnetizations),
+        }
+        result["warnings"].append("초기 자화에 따라 서로 다른 자기 상태로 수렴할 수 있습니다. 같은 조건에서 초기값을 바꿔 에너지와 자화를 비교하세요.")
     fermi = output.findtext("band_structure/fermi_energy")
     if fermi is not None and spec.qe_smearing_ev is not None:
         result["fermi_energy_ev"] = _number(fermi) * _UNITS["Hartree"]
@@ -229,7 +268,7 @@ def _to_result(xml_path: Path, spec: JobSpec, version: str, observations: int, p
             # PWscf's terminal geometry has been integrated once beyond its last reported SCF energy.
             result.update({key: value for key, value in frames[-1].items() if key not in {"step", "time_fs"}})
         if complete:
-            frames.append({**_geometry(output, symbols), "step": requested, "time_fs": requested * dt,
+            frames.append({**_geometry(output, symbols, labels), "step": requested, "time_fs": requested * dt,
                            "energy_hartree": None})
         result.update(converged=complete, scf_converged=all_scf,
                       dynamics={"frames": frames, "requested_steps": requested,
@@ -270,17 +309,32 @@ def run(spec: dict, emit: Callable[[str, dict], None], workdir: Path) -> dict:
     if np.linalg.det(atoms.cell.array) <= 1e-6:
         raise ValueError("Quantum ESPRESSO에는 오른손 방향의 유효한 단위격자가 필요합니다.")
 
-    input_file, log_file, xml_file = (workdir / name for name in ("pw.in", "pw.out", "pw.schema.xml"))
     with _clean_scratch_on_term(), tempfile.TemporaryDirectory(prefix="pwscf-", dir=workdir) as temporary:
         scratch = Path(temporary)
         filenames, pseudos = _prepare_pseudos(atoms.get_chemical_symbols(), pseudo_dir, scratch / "pseudos")
-        provenance = _write_input(input_file, spec, atoms, filenames)
-        provenance.update(executable_sha256=_sha256(executable), pseudopotentials=pseudos)
-        emit("stage", {"name": "scf", "message": "Quantum ESPRESSO 평면파 PBE 계산 중"})
-        code, observations = _launch(executable, input_file, log_file, scratch, emit)
-        produced_xml = scratch / "scratch" / "quantum-lab.save" / "data-file-schema.xml"
-        if produced_xml.is_file():
-            shutil.copyfile(produced_xml, xml_file)
+        frozen = {"executable_sha256": _sha256(executable), "pseudopotentials": pseudos}
+
+        def calculate(job, structure, output_dir, report):
+            return _run_pw(job, structure, output_dir, report, executable, scratch, filenames, frozen)
+
+        if spec.task == "phonons":
+            from .phonons import run_gamma
+
+            return run_gamma(spec, atoms, emit, workdir, scratch, calculate)
+        return calculate(spec, atoms, workdir, emit)
+
+
+def _run_pw(spec, atoms, workdir, emit, executable, scratch, filenames, frozen):
+    input_file, log_file, xml_file = (workdir / name for name in ("pw.in", "pw.out", "pw.schema.xml"))
+    provenance = {**_write_input(input_file, spec, atoms, filenames), **frozen}
+    emit("stage", {"name": "scf", "message": "Quantum ESPRESSO 평면파 PBE 계산 중"})
+    code, observations = _launch(executable, input_file, log_file, scratch, emit)
+    outdir = scratch / "scratch"
+    produced_xml = outdir / "quantum-lab.save" / "data-file-schema.xml"
+    if produced_xml.is_file():
+        shutil.copyfile(produced_xml, xml_file)
+    if outdir.exists():
+        shutil.rmtree(outdir)  # Every displaced SCF starts independently, with the same frozen UPFs.
 
     log = log_file.read_text(encoding="utf-8")
     done = "JOB DONE." in log

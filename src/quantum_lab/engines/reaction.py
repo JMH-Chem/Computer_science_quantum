@@ -19,6 +19,7 @@ from pyscf.hessian import thermo
 
 from .molecular import _atoms, _json_write, _mean_field, _number, make_molecule
 from .properties import STATIONARITY_THRESHOLD, _checked_hessian, analyze_properties
+from .tst import compute_tst, validate_temperatures, write_tst_csv
 
 TASKS = {"transition_state", "irc"}
 
@@ -38,6 +39,12 @@ def _validate(spec):
         raise ValueError("Reaction calculations support the PBE, PBE0 and B3LYP DFT functionals.")
     if not 3 <= len(spec.get("atoms", ())) <= 30:
         raise ValueError("Reaction calculations support 3 to 30 atoms.")
+    if spec.get("tst_temperatures_kelvin") is not None:
+        if spec["task"] != "irc":
+            raise ValueError("TST requires a bidirectional IRC.")
+        validate_temperatures(spec["tst_temperatures_kelvin"])
+        if not 1 <= spec.get("pressure_pa", 101325) <= 1e8:
+            raise ValueError("TST pressure must be between 1 and 100000000 Pa.")
 
 
 def _hessian(mf, spec, workdir, stage):
@@ -173,6 +180,8 @@ def run(spec, emit, workdir):
     emit("stage", {"name": "scf", "message": "Computing the electronic ground state at the input geometry."})
     mf = evaluate(mol)
     reaction, optimization, groups = None, [], []
+    temperatures = spec.get("tst_temperatures_kelvin")
+    endpoints = {}
     converged = False
     if not mf.converged:
         warnings.append("입력 구조의 SCF가 수렴하지 않아 반응 계산을 시작하지 않았습니다.")
@@ -213,6 +222,8 @@ def run(spec, emit, workdir):
                                 path["endpoint"] = {**checked, "energy_hartree": float(endpoint.e_tot), "atoms": _atoms(endpoint.mol)}
                                 path["converged"] = (checked["minimum"] and len(points) > 1
                                                      and float(endpoint.e_tot) < float(mf.e_tot))
+                                if path["converged"] and temperatures is not None:
+                                    endpoints[direction] = endpoint
                             else:
                                 problem = "IRC endpoint SCF did not converge."
                         if not path["converged"]:
@@ -221,6 +232,20 @@ def run(spec, emit, workdir):
                         reaction["paths"].append(path)
                     converged = all(path["converged"] for path in reaction["paths"])
                     warnings.append("IRC 끝점 수렴 과정에 국소 최적화 단계가 포함될 수 있습니다. 두 방향은 진동 모드 부호의 선택입니다.")
+
+    if temperatures is not None:
+        emit("stage", {"name": "tst", "message": "Evaluating thermal rates from the saddle and both IRC minima."})
+        if reaction is None:
+            reaction = {"kind": "irc", "first_order_saddle": False, "paths": []}
+        tst = compute_tst(mf, reaction, endpoints, temperatures, spec.get("pressure_pa", 101325))
+        reaction["tst"] = tst
+        _json_write(workdir / "tst.json", tst)
+        warnings.extend(tst["warnings"])
+        if tst["computed"]:
+            write_tst_csv(workdir / "tst-rates.csv", tst["rows"])
+        else:
+            converged = False
+            warnings.append(tst["reason"])
 
     properties = None
     if mf.converged:

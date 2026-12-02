@@ -40,8 +40,10 @@ def numeric_table(result: dict, kind: str) -> tuple[list[str], list[list]]:
                                           data.get("occupied_density_states_per_ev", []), strict=True)]
     elif kind == "frequencies":
         columns = ["mode_index", "frequency_cm1", "reduced_mass_amu", "ir_intensity_km_mol", "imaginary"]
-        rows = [[m.get("index"), m.get("frequency_cm1"), m.get("reduced_mass_amu"), m.get("ir_intensity_km_mol"), m.get("imaginary")]
-                for m in (result.get("vibrations") or {}).get("modes", [])]
+        vibrations = result.get("vibrations") or {}
+        if (vibrations.get("raman") or {}).get("requested"):
+            columns.append("raman_activity_a4_amu")
+        rows = [[mode.get("index"), *(mode.get(key) for key in columns[1:])] for mode in vibrations.get("modes", [])]
     elif kind == "charges":
         data = result.get("properties") or {}
         columns = ["atom_index", "element", "mulliken_charge_e", "lowdin_charge_e", "density_reference"]

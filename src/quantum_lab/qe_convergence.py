@@ -40,6 +40,8 @@ class CreateSeries(BaseModel):
         spec = self.base_spec
         if spec.crystal_engine != "espresso" or spec.domain != "crystal" or spec.task != "single_point":
             raise ValueError("평면파 수렴 비교에는 Quantum ESPRESSO 결정 단일점 입력이 필요합니다.")
+        if spec.qe_starting_magnetizations is not None:
+            raise ValueError("현재 수렴 비교는 비분극 단일점을 지원합니다. 자성 해는 원자당 자기모멘트와 에너지를 함께 비교하세요.")
         if self.variable == "kmesh":
             if any(not isinstance(value, tuple) for value in self.values):
                 raise ValueError("각 k점 격자에 세 축의 정수를 입력하세요.")

@@ -22,6 +22,7 @@ from scipy.constants import physical_constants
 from .correlated import METHODS as CORRELATED_METHODS
 from .correlated import run_correlation
 from .molecular_corrections import (
+    CorrectedGradientScanner,
     apply_solvation,
     dispersion_result,
     solvation_result,
@@ -201,10 +202,14 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
         emit("scf_iteration", event)
 
     solvent_name = spec.get("solvent")
-    mf = _mean_field(mol, spec, workdir, on_scf)
     if solvent_name is not None:
         emit("stage", {"name": "solvation", "message": f"Preparing the ddCOSMO reaction field for {solvent_name}."})
-        mf = apply_solvation(mf, solvent_name)
+
+    def make_reference(geometry):
+        reference = _mean_field(geometry, spec, workdir, on_scf)
+        return apply_solvation(reference, solvent_name) if solvent_name is not None else reference
+
+    mf = make_reference(mol)
     emit("stage", {"name": "scf", "message": "Solving the self-consistent electronic ground state."})
     mf.kernel()
     warnings = []
@@ -217,6 +222,8 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
 
         emit("stage", {"name": "optimization", "message": "Optimizing nuclear coordinates; steps are not time."})
         context["optimization_step"] = 1
+        corrected = bool(solvent_name or spec.get("dispersion"))
+        optimizer_method = CorrectedGradientScanner(mf, spec) if corrected else mf
 
         def on_geometry(env):
             step = int(env["self"].cycle)
@@ -227,6 +234,8 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
                 "gradient_norm": _number(np.linalg.norm(env["gradients"])),
                 "scf_converged": bool(env["g_scanner"].converged),
             }
+            if corrected:
+                item.update(optimizer_method.step_terms)
             optimization.append(item)
             emit("optimization_step", item)
             context["optimization_step"] = step + 1
@@ -235,7 +244,7 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
 
         try:
             geometry_converged, optimized_mol = geometric_solver.kernel(
-                mf, callback=on_geometry, maxsteps=int(spec.get("max_steps", 50)),
+                optimizer_method, callback=on_geometry, maxsteps=int(spec.get("max_steps", 50)),
                 assert_convergence=True,
             )
         except _OptimizationSCFFailure as exc:
@@ -247,8 +256,10 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
         # exactly the returned geometry (the optimization uses a copied scanner).
         context["optimization_step"] = len(optimization) + 1
         emit("stage", {"name": "final_scf", "message": "Recomputing the electronic state at the final geometry."})
-        mf = _mean_field(optimized_mol, spec, workdir, on_scf)
+        mf = make_reference(optimized_mol)
         mf.kernel()
+        if not mf.converged:
+            warnings.append("The final SCF at the returned geometry did not converge.")
         mol = optimized_mol
 
     arrays = {
@@ -368,16 +379,18 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
             "A solvation free energy requires additional terms and a reference state."
         )
     dispersion = None
-    if converged and spec.get("dispersion") == "d3bj":
+    if mf.converged and spec.get("dispersion") == "d3bj":
         if energy_hartree is None:
             raise ValueError("D3(BJ) requires a finite converged reference energy.")
-        emit("stage", {"name": "dispersion", "message": "Evaluating the fixed-geometry D3(BJ) correction."})
+        emit("stage", {"name": "dispersion", "message": "Evaluating D3(BJ) at the reported geometry."})
         dispersion = dispersion_result(mol, spec.get("functional", "PBE"), energy_hartree)
         energy_hartree = dispersion["total_energy_hartree"]
         warnings.append(
             "SCF iteration energies describe the self-consistent reference. "
             "The geometry-only D3(BJ) correction is included in the final total energy."
         )
+    elif task == "optimize" and spec.get("dispersion"):
+        energy_hartree = None
     for warning in warnings:
         emit("warning", {"message": warning})
     total_dm = arrays["density"].sum(axis=0) if arrays["density"].ndim == 3 else arrays["density"]
@@ -424,6 +437,13 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
             "time_dynamics": False,
         },
     }
+    if task == "optimize" and (solvent_name or spec.get("dispersion")):
+        result["provenance"]["optimization_gradient"] = {
+            "unit": "hartree/bohr", "implementation": "PySCF analytical nuclear gradient",
+            "xc_grid_response": method == "DFT", "ddcosmo_equilibrium_response": bool(solvent_name),
+            "dispersion": "s-dftd3 analytical two-body D3(BJ)" if spec.get("dispersion") else None,
+            "checkpoint_energy_scope": "Final-geometry SCF reference energy",
+        }
     _json_write(workdir / "molecular-result.json", result)
     return result
 

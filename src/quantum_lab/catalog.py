@@ -36,9 +36,14 @@ METHODS = [
     ("FCI", "Full CI", "available", "작은 유한 기저의 전체 CI. 기저 불완전성은 남으며 행렬식 수 제한 적용."),
     ("CASCI", "CASCI", "available", "고정 RHF 궤도의 활성 공간 CI. 사용자가 활성 전자·궤도 수를 선택."),
     ("CASSCF", "CASSCF", "available", "활성 공간 CI와 궤도 최적화. 활성 공간 밖의 동적 상관은 완전하지 않음."),
-    ("frequencies", "Harmonic frequencies / IR / RRHO", "available", "닫힌껍질 HF·일부 DFT Hessian, 선택적 유한차분 IR. 정지점·양의 진동 모드에서 RRHO 열화학."),
+    ("frequencies", "Harmonic frequencies / IR / Raman / RRHO", "available", "닫힌껍질 HF·일부 DFT Hessian, IR 세기와 비공명 Raman 활성도. 정지점·양의 진동 모드에서 RRHO 열화학."),
     ("eomccsd", "EOM-EE-CCSD", "available", "닫힌껍질 CCSD 기준 singlet 여기 에너지. 전이 세기·NTO는 제공하지 않음."),
     ("NEVPT2", "Strongly-contracted NEVPT2", "available", "정준 RHF 궤도의 singlet CASCI 기준 위 2차 동적 상관. 활성 공간 선택과 비용 제한 적용."),
+    ("pes_scan", "완화 퍼텐셜 에너지 스캔", "available", "거리·각도·이면각을 고정하고 나머지 구조를 최적화합니다. 표본점의 상대에너지와 장벽을 제공합니다."),
+    ("tst", "기체상 단분자 전이상태이론", "available", "검증한 일차 안장점과 양방향 IRC 최소점으로 온도별 활성화 자유에너지와 Eyring 속도를 구합니다."),
+    ("corrected_optimize", "ddCOSMO · D3(BJ) 구조 최적화", "available", "용매 편극과 선택한 분산 항을 각 단계의 에너지와 기울기에 반영합니다."),
+    ("phonons", "QE Γ점 포논", "available", "원자별 중심 유한변위의 힘에서 기준 셀의 Γ점 조화 진동수를 구합니다."),
+    ("collinear_magnetism", "QE 공선 스핀 단일점", "available", "원자별 초기 자화율과 Gaussian 스미어링을 사용해 셀의 총자화·절대자화를 구합니다."),
     ("GW_BSE", "GW / BSE", "planned", "준입자·전자–정공 응답. KS 갭과 다른 물리량."),
     ("semiempirical", "xTB / semiempirical", "planned", "빠른 구조 탐색을 위한 추가 엔진."),
     ("dynamics", "Nonadiabatic dynamics", "planned", "상태 간 결합·핵 운동·앙상블을 포함한 별도 설계 필요."),
@@ -77,7 +82,7 @@ def functional_catalog():
             preset = name in {"PBE", "PBE0", "B3LYP"}
             tasks = ["single_point"] if supported else []
             if preset and supported and not libxc.is_nlc(name):
-                tasks += ["optimize", "tda", "tddft"]
+                tasks += ["optimize", "tda", "tddft", "pes_scan", "frequencies", "transition_state", "irc"]
             description = "검증 대상 프리셋 · 조합별 기록 확인" if preset else "단일점 실행 후보 · 조합별 검증 필요"
             if component in {"exchange", "correlation"}:
                 description += " · XC의 단일 성분이며 완전한 교환·상관 조합이 아님"
