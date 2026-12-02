@@ -20,6 +20,8 @@
 
 ## 수소 분자 계산하기
 
+Windows에서는 Ubuntu에 설치하고 Windows 브라우저에서 엽니다. 서버가 열리면 아래 **첫 계산을 실행하고 결과 읽기**부터 같은 화면으로 따라갈 수 있습니다. [Windows WSL2 설치 순서](../README.md#windows-wsl2)
+
 ### Linux에서 설치하고 열기
 
 1. Linux x86-64 컴퓨터에서 [v0.5.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.5.0/quantum-lab-0.5.0-linux.zip)을 새 폴더에 풉니다. 설치 도구 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 준비하세요. 처음 설치할 때는 Python과 계산 라이브러리를 내려받을 인터넷 연결이 필요합니다. 이미 해당 파일을 캐시에 갖고 있다면 오프라인 설치도 가능합니다.

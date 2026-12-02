@@ -86,18 +86,19 @@ jobs:
         if: ${{ !inputs.probe_only }}
         shell: pwsh
         run: |
-          $setup = @'
-          set -e
-          if ! command -v curl >/dev/null || ! command -v unzip >/dev/null; then
-            apt-get update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl unzip
-          fi
-          if ! id quantumlab-validation >/dev/null 2>&1; then
-            useradd --create-home --shell /bin/bash quantumlab-validation
-          fi
-          '@
-          $setup.Replace("`r", '') | wsl.exe --distribution $env:WSL_DISTRO --user root --exec bash -s
-          if ($LASTEXITCODE -ne 0) { throw 'The disposable Ubuntu guest prerequisites could not be installed.' }
+          $guest = @('--distribution', $env:WSL_DISTRO, '--user', 'root', '--exec')
+          wsl.exe @guest bash -c 'command -v curl && command -v unzip'
+          if ($LASTEXITCODE -ne 0) {
+            wsl.exe @guest apt-get update
+            if ($LASTEXITCODE -ne 0) { throw 'Unable to refresh the Ubuntu package index.' }
+            wsl.exe @guest env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl unzip
+            if ($LASTEXITCODE -ne 0) { throw 'Unable to install prerequisites in the disposable Ubuntu guest.' }
+          }
+          wsl.exe @guest id -u quantumlab-validation
+          if ($LASTEXITCODE -ne 0) {
+            wsl.exe @guest useradd --create-home --shell /bin/bash quantumlab-validation
+            if ($LASTEXITCODE -ne 0) { throw 'Unable to create the validation user in the disposable Ubuntu guest.' }
+          }
 
       - name: Install the public release and run the Windows browser test
         if: ${{ !inputs.probe_only }}

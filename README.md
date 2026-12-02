@@ -84,9 +84,19 @@ uv run quantum-lab serve
 
 ### Windows WSL2
 
-WSL2의 Ubuntu 환경 안에 저장소와 Python·Node 도구를 설치한 뒤 위 명령을 실행하고, Windows 브라우저에서 접속합니다. 대량의 임시 파일 입출력을 줄이려면 저장소와 계산 데이터를 WSL Linux 파일시스템에 두는 편이 좋습니다.
+1. Windows PowerShell에서 `wsl -l -v`를 실행해 Ubuntu 행의 `VERSION`이 `2`인지 확인합니다. 처음 설치한다면 관리자 PowerShell에서 `wsl --install -d Ubuntu-24.04`를 실행하고 Windows의 안내에 따라 재시작한 뒤 Ubuntu 사용자 계정을 만듭니다. [Microsoft WSL 설치 안내](https://learn.microsoft.com/ko-kr/windows/wsl/install)
+2. **Ubuntu 터미널**에서 Linux용 uv를 설치하고, 아래 명령으로 배포본을 홈 폴더에 받아 실행합니다. `unzip` 명령이 없다면 Ubuntu에서 `sudo apt install unzip`으로 설치합니다. [uv 설치 안내](https://docs.astral.sh/uv/getting-started/installation/)
 
-Windows WSL2 실기기 설치·실행은 추가 검증이 필요합니다. Linux에서 통과한 검증과 WSL2 확인 항목은 [검증 기록](docs/validation.md)에 구분합니다. 네이티브 Windows 실행도 별도 지원 검증 대상입니다.
+   ```bash
+   cd ~
+   curl -fLO https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.5.0/quantum-lab-0.5.0-linux.zip
+   unzip quantum-lab-0.5.0-linux.zip -d quantum-lab-0.5.0
+   cd quantum-lab-0.5.0
+   bash install-linux.sh
+   .quantum-lab-venv/bin/quantum-lab serve
+   ```
+
+3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 첫 화면을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에 실행할 때는 Ubuntu에서 `cd ~/quantum-lab-0.5.0` 후 마지막 서버 명령만 실행하면 같은 계산 기록을 다시 열 수 있습니다. [내 컴퓨터의 Quantum Lab 열기](http://127.0.0.1:8000/)
 
 ## 첫 계산
 
@@ -162,7 +172,7 @@ uv pip install --python .venv/bin/python --no-deps quantum_lab-0.5.0-py3-none-an
 .venv/bin/quantum-lab serve
 ```
 
-wheel에는 화면 자산이 들어 있으므로 설치한 컴퓨터에서 Node.js로 다시 빌드할 필요가 없습니다. Python 의존성은 별도로 설치하며, 오프라인 설치는 해당 플랫폼의 의존성 파일이나 캐시도 필요합니다. 실제 Windows WSL2 검증 여부는 위 설치 안내와 별도로 확인하세요.
+wheel에는 화면 자산이 들어 있으므로 설치한 컴퓨터에서 Node.js로 다시 빌드할 필요가 없습니다. Python 의존성은 별도로 설치하며, 오프라인 설치는 해당 플랫폼의 의존성 파일이나 캐시도 필요합니다. [WSL2 검증 범위](docs/validation.md#wsl2-확인표)
 
 ## 내 입력으로 반복 계산하기
 

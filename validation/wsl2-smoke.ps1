@@ -24,6 +24,24 @@ $previousWslEncoding = $env:WSL_UTF8
 $server = $null
 $linuxWork = $null
 
+function Invoke-GuestScript([string[]]$Arguments, [string]$ScriptText) {
+    # Send the script as UTF-8 with LF. A Windows PowerShell pipeline appends CRLF.
+    $options = [Diagnostics.ProcessStartInfo]::new($wsl)
+    $options.UseShellExecute = $false
+    $options.RedirectStandardInput = $true
+    $options.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
+    foreach ($argument in $Arguments) { $options.ArgumentList.Add($argument) }
+    $process = [Diagnostics.Process]::Start($options)
+    try {
+        $process.StandardInput.Write($ScriptText.Replace("`r", '').TrimEnd("`n") + "`n")
+        $process.StandardInput.Close()
+        $process.WaitForExit()
+        return $process.ExitCode
+    } finally {
+        $process.Dispose()
+    }
+}
+
 Start-Transcript -Path (Join-Path $evidence 'windows-smoke.txt')
 try {
     $env:WSL_UTF8 = '1'
@@ -72,10 +90,10 @@ try {
     if ($LASTEXITCODE -ne 0 -or $linuxWork -notmatch '^/tmp/quantum-lab-wsl2\.[A-Za-z0-9]{8}$') {
         throw 'Unable to allocate an isolated directory in the guest Linux filesystem.'
     }
-    $installer = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'wsl2/install-release.sh')).Replace("`r", '')
-    $installer | & $wsl @wslArgs --exec env "UV_CACHE_DIR=$linuxWork/uv-cache" `
-        "UV_PYTHON_INSTALL_DIR=$linuxWork/uv-python" bash -s -- $linuxWork
-    if ($LASTEXITCODE -ne 0) { throw 'The checked release failed to install inside WSL2.' }
+    $installer = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'wsl2/install-release.sh')
+    $installArgs = $wslArgs + @('--exec', 'env', "UV_CACHE_DIR=$linuxWork/uv-cache",
+                                "UV_PYTHON_INSTALL_DIR=$linuxWork/uv-python", 'bash', '-s', '--', $linuxWork)
+    if ((Invoke-GuestScript $installArgs $installer) -ne 0) { throw 'The checked release failed to install inside WSL2.' }
 
     # A unique job proves Windows reaches the server using this run's guest data directory.
     $guestEnv = @('--exec', 'env', '-u', 'PYTHONPATH', '-u', 'PYTHONHOME', 'OMP_NUM_THREADS=1',
@@ -102,6 +120,7 @@ try {
     $options = [Diagnostics.ProcessStartInfo]::new($wsl)
     $options.UseShellExecute = $false
     $options.RedirectStandardInput = $true
+    $options.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
     $options.RedirectStandardOutput = $true
     $options.RedirectStandardError = $true
     $arguments = $wslArgs + $guestEnv + @('bash', '-s', '--', $linuxWork, [string]$Port)
@@ -183,7 +202,7 @@ if [[ $server_pid =~ ^[1-9][0-9]+$ ]] &&
     kill -TERM "$server_pid"
 fi
 '@
-            $stop.Replace("`r", '') | & $wsl @wslArgs --exec bash -s -- $linuxWork
+            $null = Invoke-GuestScript ($wslArgs + @('--exec', 'bash', '-s', '--', $linuxWork)) $stop
             if (-not $server.WaitForExit(10000)) { $server.Kill(); $server.WaitForExit() }
         }
         ($serverOutput.GetAwaiter().GetResult() + $serverError.GetAwaiter().GetResult()) |
