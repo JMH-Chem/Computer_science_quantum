@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from ase.geometry import get_dihedrals
 from pydantic import ValidationError
 from pyscf import gto, scf
 from rdkit import Chem
@@ -104,11 +105,18 @@ def test_seam_mismatch_and_incomplete_sweep_exclude_periodic_barriers():
     energies = [-10, -9.99, -9.98, -9.99, -9.999]
     options = PesScanOptions(coordinate="dihedral", atom_indices=[1, 2, 3, 4], targets=angles)
     points = [dict(target=a, converged=True, energy_hartree=e) for a, e in zip(angles, energies, strict=True)]
+    for point in points:
+        point["atoms"] = [{"position": p} for p in ([0, 1, 0], [0, 0, 0], [1, 0, 0], [1, -1, 0])]
     profile = _profile(options, points)
     assert not profile["closed_periodic"]
     assert profile["closure_error_kcal_mol"] == pytest.approx(0.001 * HARTREE_KCAL_MOL)
     assert not profile["barriers"]
     assert [e["point_index"] for e in profile["extrema"]] == [2]
+    points[-1]["energy_hartree"] = points[0]["energy_hartree"]
+    points[-1]["atoms"][-1]["position"] = [1, -2, 0]
+    distorted = _profile(options, points)
+    assert not distorted["closed_periodic"] and distorted["closure_error_kcal_mol"] == 0
+    assert distorted["closure_rmsd_angstrom"] > distorted["closure_rmsd_tolerance_angstrom"]
     partial = _profile(options, points[:-1])
     assert partial["sampled_span_kcal_mol"] is None and not partial["extrema"]
 
@@ -130,10 +138,49 @@ def test_butane_full_relaxed_torsion_and_sampled_barriers(tmp_path):
     for p in scan["points"]:
         error = (p["actual"] - p["target"] + 180) % 360 - 180
         assert abs(error) < 0.01 and p["converged"]
+        a, b, c, d = np.array([atom["position"] for atom in p["atoms"][:4]])
+        ase_angle = get_dihedrals([b - a], [c - b], [d - c])[0]
+        assert abs((ase_angle - p["target"] + 180) % 360 - 180) < 0.01
     assert [e["target"] for e in scan["extrema"] if e["kind"] == "minimum"] == [-180, -60, 60]
     assert [e["target"] for e in scan["extrema"] if e["kind"] == "maximum"] == [-120, 0, 120]
     assert len(scan["barriers"]) == 6 and all(b["height_kcal_mol"] > 0 for b in scan["barriers"])
     energies = [p["relative_energy_kcal_mol"] for p in scan["points"]]
     assert energies == pytest.approx(energies[::-1], abs=0.01)
     assert energies[0] < energies[4] < energies[2] < energies[6]
+    assert energies[6] == pytest.approx(5.5994, abs=0.01)
+    assert energies[4] == pytest.approx(0.9195, abs=0.01)
     assert scan["sampled_span_kcal_mol"] == pytest.approx(energies[6], abs=0.01)
+
+
+def test_xyz_exports_last_available_pes_point_or_input(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from quantum_lab.api import create_app
+    from quantum_lab.models import JobSpec
+    from quantum_lab.storage import Store
+
+    app = create_app(tmp_path)
+    store = app.state.store = Store(tmp_path)
+    client = TestClient(app)
+    request = JobSpec.model_validate(
+        spec([("H", [0, 0, 0]), ("H", [0, 0, 0.74])], "distance", [1, 2], [0.8, 1.0])
+    ).model_dump(mode="json")
+    measured = [{"symbol": "H", "position": [0, 0, 0]}, {"symbol": "H", "position": [0, 0, 0.8]}]
+    saved = {"target": 0.8, "converged": True, "atoms": measured}
+    failed = {"target": 1.0, "converged": False, "atoms": []}
+    for points, label, distance in [
+        ([saved, failed], "target=0.8 angstrom; point_converged=True", 0.8),
+        ([failed], "geometry=input", 0.74),
+    ]:
+        job_id = store.create(request)["id"]
+        store.claim()
+        store.transition(
+            job_id,
+            "unconverged",
+            result={"atoms": measured, "pes_scan": {"points": points, "unit": "angstrom"}},
+        )
+        response = client.get(f"/api/jobs/{job_id}/export", params={"format": "xyz"})
+        assert response.status_code == 200
+        lines = response.text.splitlines()
+        assert label in lines[1]
+        assert float(lines[-1].split()[-1]) == pytest.approx(distance)

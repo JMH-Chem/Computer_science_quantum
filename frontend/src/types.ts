@@ -36,9 +36,65 @@ export type Task =
   | "educational_rhf"
   | "transition_state"
   | "irc"
+  | "pes_scan"
+  | "phonons"
   | "cell_optimize"
   | "molecular_dynamics"
   | "volume";
+export type ScanCoordinate = "distance" | "angle" | "dihedral";
+export interface ScanInput {
+  coordinate: ScanCoordinate;
+  atom_indices: number[];
+  targets: number[];
+}
+export interface ScanResult {
+  coordinate: ScanCoordinate;
+  atom_indices: number[];
+  unit: "angstrom" | "degree";
+  points: {
+    target: number;
+    actual: number | null;
+    converged: boolean;
+    energy_hartree: number | null;
+    relative_energy_kcal_mol: number | null;
+    atoms?: Atom[] | null;
+    gradient_evaluations: number;
+    warning?: string | null;
+  }[];
+  sampled_span_kcal_mol: number | null;
+  closed_periodic: boolean;
+  targets: number[];
+  closure_error_kcal_mol: number | null;
+  closure_rmsd_angstrom?: number | null;
+  extrema: {
+    kind: "minimum" | "maximum";
+    point_index: number;
+    target: number;
+    relative_energy_kcal_mol: number;
+  }[];
+  barriers: {
+    minimum_index: number;
+    maximum_index: number;
+    height_kcal_mol: number;
+  }[];
+}
+export interface TstResult {
+  computed: boolean;
+  reason?: string | null;
+  warnings?: string[];
+  model: string;
+  pressure_pa: number;
+  rows: {
+    temperature_kelvin: number;
+    origin: "forward" | "backward";
+    activation_gibbs_kj_mol: number;
+    reaction_gibbs_kj_mol: number;
+    rate_s_inverse: number | null;
+    log_rate_s_inverse: number;
+    endpoint_gibbs_hartree: number;
+    ts_gibbs_hartree: number;
+  }[];
+}
 export interface VolumeRequest {
   kind: "density" | "orbital" | "nto_hole" | "nto_particle";
   index: number;
@@ -72,6 +128,13 @@ export interface Spec {
   frozen_orbitals?: number;
   active_electrons?: number;
   active_orbitals?: number;
+  pes_scan?: ScanInput | null;
+  tst_temperatures_kelvin?: number[] | null;
+  phonon_displacement_angstrom?: number | null;
+  qe_starting_magnetizations?: number[] | null;
+  raman_activities?: boolean;
+  raman_field_au?: number;
+  raman_step_bohr_sqrt_amu?: number;
   ir_intensities?: boolean;
   temperature_kelvin?: number;
   pressure_pa?: number;
@@ -101,6 +164,10 @@ export interface Iteration {
   optimization_step?: number;
 }
 export interface OptimizationStep {
+  gradient_norm?: number;
+  dispersion_energy_hartree?: number;
+  polarization_energy_hartree?: number;
+  energy_before_dispersion_hartree?: number;
   step: number;
   energy_hartree: number;
   atoms: Atom[];
@@ -144,6 +211,23 @@ export interface Result {
   eom?: EOMResult;
   properties?: MolecularProperties;
   vibrations?: VibrationalResult;
+  pes_scan?: ScanResult;
+  phonons?: {
+    q_fractional: number[];
+    displacement_angstrom: number;
+    frequencies_cm1: number[];
+    raw_frequencies_cm1: number[];
+    reference_max_force_ev_angstrom: number;
+    stationary: boolean;
+    acoustic_sum_rule: string;
+  };
+  magnetism?: {
+    total_magnetization_mu_b: number;
+    absolute_magnetization_mu_b: number;
+    magnetization_mu_b_per_atom: number;
+    starting_fractions: number[];
+    nspin: number;
+  };
   sampled_dos?: SampledDOS;
   sampled_dos_unavailable_reason?: string;
   crystal_properties?: CrystalProperties;
@@ -241,6 +325,7 @@ export interface VibrationalMode {
   reduced_mass_amu: number;
   displacements: number[][];
   ir_intensity_km_mol: number | null;
+  raman_activity_a4_amu?: number | null;
 }
 export interface VibrationalResult {
   converged: boolean;
@@ -264,6 +349,16 @@ export interface VibrationalResult {
     heat_capacity_cp_hartree_per_kelvin: number;
     rotational_symmetry_number: number;
     frequency_scaling_factor: number;
+  };
+  raman?: {
+    requested: boolean;
+    computed: boolean;
+    field_au: number;
+    normal_step_bohr_sqrt_amu: number;
+    static_polarizability_au: number[][] | null;
+    isotropic_polarizability_au: number | null;
+    field_scf_count: number;
+    error?: string | null;
   };
   ir: {
     requested: boolean;
@@ -424,6 +519,8 @@ export const taskLabels: Record<string, string> = {
   educational_rhf: "교육용 RHF",
   transition_state: "전이상태 최적화",
   irc: "고유반응좌표 · IRC",
+  pes_scan: "구속 최적화 · PES 스캔",
+  phonons: "Γ점 포논 · 결정 진동",
   cell_optimize: "결정 셀 최적화",
   molecular_dynamics: "결정 분자 동역학",
   volume: "3D 격자 생성",

@@ -21,6 +21,7 @@ from . import __version__
 from .crystal_prepare import CrystalPrepareRequest, prepare_crystal
 from .jobs import JobManager
 from .models import JobSpec, VolumeRequest
+from .pes_options import last_pes_geometry
 from .storage import TERMINAL, JobRequestConflict, Store, dumps, json_value
 from .structure_prepare import (
     StructurePreparationInput,
@@ -210,7 +211,14 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
             if format == "xyz":
                 label = ""
                 if job["spec"]["task"] == "pes_scan":
-                    label = "; geometry=last sampled point" if result.get("atoms") else "; geometry=input"
+                    point = last_pes_geometry(result)
+                    if point:
+                        atoms = point["atoms"]
+                        label = (f"; geometry=PES point; target={point['target']} {result['pes_scan']['unit']}; "
+                                 f"point_converged={point['converged']}")
+                    else:
+                        atoms = job["spec"]["atoms"]
+                        label = "; geometry=input"
                 lines = [str(len(atoms)), f"Quantum Lab {job_id}; coordinates in Angstrom; status={job['status']}{label}"]
                 lines.extend(f"{a['symbol']} " + " ".join(f"{x:.12f}" for x in a["position"]) for a in atoms)
                 content, media = "\n".join(lines) + "\n", "chemical/x-xyz"

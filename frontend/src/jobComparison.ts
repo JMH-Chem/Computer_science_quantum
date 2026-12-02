@@ -29,10 +29,14 @@ export function finalEnergy(job: Job): number | null {
 }
 
 function energyTaskProblem(job: Job): string | null {
-  return ["transition_state", "irc", "molecular_dynamics"].includes(
-    job.spec.task,
-  )
-    ? "반응 경로와 동역학은 전용 결과에서 확인"
+  return [
+    "transition_state",
+    "irc",
+    "molecular_dynamics",
+    "pes_scan",
+    "phonons",
+  ].includes(job.spec.task)
+    ? "경로·동역학·진동 표본은 전용 결과에서 확인"
     : null;
 }
 
@@ -215,7 +219,41 @@ export function espressoSettings(job: Job) {
 function espressoComparisonProblem(
   reference: Job,
   candidate: Job,
+  compareMagnetism: boolean,
 ): string | null {
+  if (
+    reference.spec.qe_starting_magnetizations ||
+    candidate.spec.qe_starting_magnetizations
+  ) {
+    for (const job of [reference, candidate]) {
+      const seeds = job.spec.qe_starting_magnetizations;
+      const mag = job.result?.magnetism;
+      if (
+        seeds
+          ? mag?.nspin !== 2 ||
+            !finite(mag.total_magnetization_mu_b) ||
+            !finite(mag.absolute_magnetization_mu_b) ||
+            JSON.stringify(mag.starting_fractions) !== JSON.stringify(seeds)
+          : !!mag
+      )
+        return "입력과 일치하는 자성 계산 기록 없음";
+    }
+    if (
+      !compareMagnetism &&
+      JSON.stringify(reference.spec.qe_starting_magnetizations ?? null) !==
+        JSON.stringify(candidate.spec.qe_starting_magnetizations ?? null)
+    )
+      return "초기 스핀 조건이 다름";
+    if (
+      compareMagnetism &&
+      (reference.spec.task !== "single_point" ||
+        candidate.spec.task !== "single_point" ||
+        JSON.stringify(reference.spec.kmesh) !==
+          JSON.stringify(candidate.spec.kmesh) ||
+        reference.spec.conv_tol !== candidate.spec.conv_tol)
+    )
+      return "자기 상태 비교에는 동일한 k점과 SCF 기준의 단일점이 필요함";
+  }
   const a = record(reference.result?.provenance);
   const b = record(candidate.result?.provenance);
   if (
@@ -276,6 +314,7 @@ export function comparisonProblem(
   reference: Job,
   candidate: Job,
   compareCorrections = false,
+  compareMagnetism = false,
 ): string | null {
   const taskProblem =
     energyTaskProblem(reference) ?? energyTaskProblem(candidate);
@@ -382,7 +421,8 @@ export function comparisonProblem(
     reference.result.engine.version !== candidate.result.engine.version
   )
     return "엔진·버전이 다르거나 기록 없음";
-  if (espresso) return espressoComparisonProblem(reference, candidate);
+  if (espresso)
+    return espressoComparisonProblem(reference, candidate, compareMagnetism);
   const provenance = (job: Job) =>
     job.result?.provenance as Record<string, unknown> | undefined;
   const keys =

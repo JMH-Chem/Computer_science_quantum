@@ -94,6 +94,9 @@ function EspressoSettings({
           onChange={(event) =>
             update({
               qe_smearing_ev: event.target.value === "fixed" ? null : 0.1,
+              ...(event.target.value === "fixed"
+                ? { qe_starting_magnetizations: null }
+                : {}),
             })
           }
         >
@@ -159,12 +162,12 @@ export default function ResearchSettings({
     ) : null;
 
   const reaction = spec.task === "transition_state" || spec.task === "irc";
-  const singlePoint = spec.task === "single_point";
+  const correctionTask = ["single_point", "optimize"].includes(spec.task);
   const allowedDft =
     spec.method === "DFT" &&
     ["PBE", "PBE0", "B3LYP"].includes(spec.functional.toUpperCase());
   const solventSupported =
-    singlePoint &&
+    correctionTask &&
     spec.restricted &&
     spec.spin === 0 &&
     spec.ecp == null &&
@@ -180,7 +183,7 @@ export default function ResearchSettings({
             : "검증된 전이 상태 구조를 입력하세요. 같은 방법과 기저에서 IRC의 순방향과 역방향을 추적합니다."}
         </p>
       )}
-      {(singlePoint || spec.solvent || spec.dispersion) && (
+      {(correctionTask || spec.solvent || spec.dispersion) && (
         <section className="method-settings" aria-label="용매와 분산 설정">
           <div className="field-row">
             <label className="field">
@@ -231,8 +234,8 @@ export default function ResearchSettings({
             </p>
           ) : (
             <p className="settings-explanation">
-              ECP 없는 닫힌껍질 단일점에 적용합니다. ddCOSMO는 HF와 지원 DFT,
-              D3(BJ)는 PBE·PBE0·B3LYP에 적용합니다.
+              ECP 없는 닫힌껍질 단일점과 구조 최적화에 적용합니다. ddCOSMO는
+              HF와 지원 DFT, D3(BJ)는 PBE·PBE0·B3LYP에 적용합니다.
             </p>
           )}
         </section>

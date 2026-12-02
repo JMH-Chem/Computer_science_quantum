@@ -135,3 +135,29 @@ def test_batch_conflict_partial_results_and_retries_preserve_original_inputs(tmp
     assert fresh["definition"]["geometry_sha256"] == batch["definition"]["geometry_sha256"]
     assert client.post(f"{endpoint}/retry", json=retry_request).json()["id"] == fresh["id"]
     assert len(store.list()) == 2 * batch["candidate_count"]
+
+
+@pytest.mark.science
+def test_corrected_ranking_checks_returned_model_and_total(tmp_path):
+    from quantum_lab.engines.molecular import run
+    from quantum_lab.models import JobSpec
+    from quantum_lab.provenance import execution_environment
+
+    request = JobSpec(
+        atoms=[{"symbol": "H", "position": [0, 0, 0]}, {"symbol": "H", "position": [0, 0, 0.74]}],
+        threads=1, method="DFT", functional="PBE", dispersion="d3bj", solvent="water",
+    ).model_dump(mode="json")
+    result = run(request, lambda *_: None, tmp_path)
+    result["run_environment"] = execution_environment()
+    job = {"status": "succeeded", "spec": request}
+    assert conformers._unranked_reason(job, request, result) is None
+    for incompatible in (
+        {**result, "solvation": None},
+        {**result, "dispersion": None},
+        {**result, "solvation": {**result["solvation"], "solvent": "methanol"}},
+        {**result, "energy_hartree": result["dispersion"]["energy_before_dispersion_hartree"]},
+        {**result, "dispersion": {**result["dispersion"], "energy_hartree": 0.}},
+    ):
+        assert "보정" in conformers._unranked_reason(job, request, incompatible)
+    different_epsilon = {**result, "solvation": {**result["solvation"], "dielectric_constant": 40}}
+    assert conformers._model_signature(different_epsilon) != conformers._model_signature(result)

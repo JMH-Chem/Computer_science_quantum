@@ -270,6 +270,8 @@ def run_frequencies(mf, spec: dict, emit, workdir: Path) -> dict:
         warnings.append("Raman 활동도는 정적 분극률 미분의 비공명 Placzek 값(Å⁴/u)입니다. 레이저 파장·온도에 따른 산란 세기는 별도입니다.")
         if not raman["computed"]:
             warnings.append("Raman 전기장 응답 계산이 완료되지 않아 활동도는 제공하지 않습니다.")
+        elif not raman["positive_mode_count"]:
+            warnings.append("양의 진동수가 없어 정적 분극률만 계산했습니다.")
     result = {
         "converged": not ir["requested"] or ir["computed"],
         "frequencies_cm1": frequencies.tolist(),

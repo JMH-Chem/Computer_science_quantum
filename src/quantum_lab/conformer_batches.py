@@ -70,6 +70,31 @@ def _repeat_request(store, payload: dict) -> dict | None:
     return existing
 
 
+def _corrections_match(expected: dict, result: dict) -> bool:
+    solvent = expected.get("solvent")
+    solvation = result.get("solvation")
+    if solvent is None:
+        if solvation is not None:
+            return False
+    elif (not isinstance(solvation, dict) or solvation.get("model") != "ddCOSMO"
+          or solvation.get("solvent") != solvent or solvation.get("equilibrium_solvation") is not True
+          or (_finite(solvation.get("dielectric_constant")) or 0) <= 1
+          or _finite(solvation.get("polarization_energy_hartree")) is None):
+        return False
+    dispersion = result.get("dispersion")
+    if expected.get("dispersion") is None:
+        return dispersion is None
+    if (not isinstance(dispersion, dict) or dispersion.get("model") != "D3(BJ)"
+            or dispersion.get("functional") != expected["functional"].upper() or dispersion.get("atm") is not False
+            or not isinstance(dispersion.get("library_version"), str) or not dispersion["library_version"]):
+        return False
+    before = _finite(dispersion.get("energy_before_dispersion_hartree"))
+    correction = _finite(dispersion.get("energy_hartree"))
+    total = _finite(result.get("energy_hartree"))
+    return (before is not None and correction is not None and total is not None
+            and _finite(dispersion.get("total_energy_hartree")) == total and abs(before + correction - total) < 1e-9)
+
+
 def _model_signature(result: dict) -> tuple | None:
     signature = _signature(result)
     environment = result.get("run_environment") or {}
@@ -79,6 +104,8 @@ def _model_signature(result: dict) -> tuple | None:
         return None
     return (
         *signature,
+        (result.get("solvation") or {}).get("dielectric_constant"),
+        (result.get("dispersion") or {}).get("library_version"),
         *(sources[source] for source in MODEL_SOURCES),
         *(packages.get(package) for package in MODEL_PACKAGES),
     )
@@ -97,6 +124,8 @@ def _unranked_reason(job: dict, expected: dict, result: dict) -> str | None:
             or result.get("task") != expected["task"] or result.get("lattice") is not None
             or not _geometry_matches(expected["atoms"], result.get("atoms") or [])):
         return "결과의 모델이나 원자 좌표가 고정된 입력과 다릅니다."
+    if not _corrections_match(expected, result):
+        return "요청한 용매·분산 조건 또는 보정된 총에너지를 결과에서 확인할 수 없습니다."
     if _model_signature(result) is None:
         return "실행 엔진과 비교에 필요한 버전 기록을 확인할 수 없습니다."
     return None
@@ -132,7 +161,7 @@ def summarize_batch(record: dict, jobs: list[dict]) -> dict:
     eligible = [row for row in rows if row["comparison_note"] is None]
     if len(signatures) > 1:
         for row in eligible:
-            row["comparison_note"] = "실행 엔진 또는 수치 라이브러리 버전이 서로 다릅니다."
+            row["comparison_note"] = "실행 엔진·라이브러리 버전 또는 용매 유전율이 서로 다릅니다."
         eligible = []
     if eligible:
         eligible.sort(key=lambda row: (row["energy_hartree"], row["ordinal"]))

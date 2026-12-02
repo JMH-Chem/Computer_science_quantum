@@ -6,12 +6,12 @@
 
 | 구성요소 | 역할 | 공식 출처·대표 라이선스 |
 | --- | --- | --- |
-| PySCF | 분자·주기계 전자구조, 적분 | [소스와 LICENSE](https://github.com/pyscf/pyscf), Apache-2.0 |
+| PySCF | 분자·주기계 전자구조, ddCOSMO 에너지·기울기, 진동·RRHO와 유한 전기장 계산 | [소스와 LICENSE](https://github.com/pyscf/pyscf), Apache-2.0 |
 | NumPy / SciPy | 수치 배열·선형대수 | [NumPy](https://github.com/numpy/numpy), [SciPy](https://github.com/scipy/scipy), BSD 계열 |
 | ASE | 구조 입력·결정·밴드 경로 | [ASE 공식 저장소](https://gitlab.com/ase/ase), LGPL 계열; 설치 버전 확인 |
-| geomeTRIC | 구조 최적화 | [공식 저장소](https://github.com/leeping/geomeTRIC), BSD-3-Clause |
+| geomeTRIC | 구조 최적화와 거리·결합각·이면각 구속 최적화 | [공식 저장소](https://github.com/leeping/geomeTRIC), BSD-3-Clause |
 | RDKit | 분자 그래프·ETKDG·힘장 초기 구조 | [RDKit 소스와 라이선스](https://github.com/rdkit/rdkit), BSD-3-Clause |
-| s-dftd3 | 분자 단일점 D3(BJ) 분산 | [s-dftd3 소스와 라이선스](https://github.com/dftd3/simple-dftd3), LGPL-3.0-or-later |
+| s-dftd3 | 분자 단일점과 구조 최적화의 D3(BJ) 에너지·해석적 기울기 | [s-dftd3 소스와 라이선스](https://github.com/dftd3/simple-dftd3), LGPL-3.0-or-later |
 | Basis Set Exchange | 기저 정의·메타데이터·참고문헌 | [공식 저장소](https://github.com/MolSSI-BSE/basis_set_exchange), BSD-3-Clause 코드; 개별 자료의 출처도 보존 |
 | FastAPI / Pydantic / Uvicorn | API·검증·서버 | [FastAPI](https://github.com/fastapi/fastapi), [Pydantic](https://github.com/pydantic/pydantic), [Uvicorn](https://github.com/encode/uvicorn), 각 저장소 LICENSE 확인 |
 | React / TypeScript / Vite | 브라우저 화면·빌드 | [React](https://github.com/facebook/react), [TypeScript](https://github.com/microsoft/TypeScript), [Vite](https://github.com/vitejs/vite), 각 저장소 LICENSE 확인 |
@@ -25,7 +25,7 @@ PySCF의 Apache 라이선스만 확인하고 Libxc, libcint, BLAS 등 실제 바
 | 프로그램 | 공개 저장소에서 확인할 조건 | 현재 처리 |
 | --- | --- | --- |
 | Psi4 | 설치한 conda 패키지 메타데이터: LGPL-3.0-only AND BSD-3-Clause AND MIT | 별도 환경의 선택적 수치 검증에 사용. 앱 wheel에는 포함하지 않음 |
-| Quantum ESPRESSO | GPL-2.0-or-later 및 하위 구성요소 | 사용자가 설치한 `pw.x`와 원소별 UPF를 선택적으로 사용. 실행 파일과 UPF는 앱 패키지에 포함하지 않음 |
+| Quantum ESPRESSO | GPL-2.0-or-later 및 하위 구성요소 | 사용자 설치 `pw.x`와 원소별 UPF로 PBE 계산·공선 자성·유한변위 포논 실행. 독립 Γ점 주파수 비교에 `ph.x`와 `dynmat.x` 사용 |
 | GPAW | GPL-3.0-or-later | 조사만 수행 |
 | CP2K | GPL 계열과 파일·의존성별 조건 | 조사만 수행 |
 | NWChem | Educational Community License 2.0 | 조사만 수행 |
@@ -37,5 +37,7 @@ PySCF의 Apache 라이선스만 확인하고 Libxc, libcint, BLAS 등 실제 바
 ## 과학 자료의 출처
 
 기저·ECP·가상퍼텐셜은 이름과 실제 수치 정의, 원문 참고문헌, 제공 엔진·데이터베이스 버전을 함께 기록한다. 계산 결과를 논문에 사용하면 사용한 프로그램뿐 아니라 방법론, 기저, 함수형, 가상퍼텐셜, 보정에 필요한 인용도 확인한다.
+
+Γ점 포논과 공선 스핀 수치 비교에는 ONCV PBE Si·Fe UPF를 사용했다. 버전과 해시가 같은 파일을 사용하면 비교 조건을 재현할 수 있다. Quantum ESPRESSO 실행 파일과 이 UPF들은 앱 패키지와 별도로 설치한다. [검증에 사용한 PBE UPF 원본](https://github.com/MaxGrossmann/mbpt_benchmark/tree/1f1af6474ecb7b8c3d3bd8318d067022bb5b3019/g0w0_benchmark/pseudo/PBE)
 
 예제 구조는 구조·단위·생성 방법을 명시한다. 다이아몬드 예제의 격자상수와 기본 셀은 [PySCF 공식 밴드 예제](https://github.com/pyscf/pyscf/blob/master/examples/pbc/09-band_ase.py)에 근거한다. 예제는 수치 재현·학습용 입력이며 실험 구조의 불확실성이나 모든 연구 조건을 대표하지 않는다.

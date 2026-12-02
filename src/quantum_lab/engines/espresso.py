@@ -238,7 +238,9 @@ def _to_result(xml_path: Path, spec: JobSpec, version: str, observations: int, p
               "warnings": ["표면·결함 입력은 지정된 3차원 주기 초격자로 계산됩니다. 진공 간격과 유한 크기를 별도로 확인하세요."],
               "units": {"energy": "hartree", "coordinates": "angstrom", "forces": "eV/angstrom",
                         "stress": "eV/angstrom^3, Voigt xx yy zz yz xz xy, positive tension"}}
-    if spec.qe_starting_magnetizations is not None:
+    if spec.qe_starting_magnetizations is not None and not scf:
+        result["warnings"].append("스핀 분극 SCF가 수렴하지 않아 최종 자기모멘트를 제공할 수 없습니다.")
+    if spec.qe_starting_magnetizations is not None and scf:
         if (not _xml_true(output, "magnetization/lsda")
                 or output.findtext("magnetization/noncolin", "").strip().lower() not in {"false", "0"}):
             raise ValueError("Quantum ESPRESSO XML에서 공선 스핀 분극 계산을 확인할 수 없습니다.")

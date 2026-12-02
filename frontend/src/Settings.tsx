@@ -11,6 +11,11 @@ import {
 import { api } from "./api";
 import CrystalBuilder from "./CrystalBuilder";
 import ResearchSettings from "./ResearchSettings";
+import ScienceSettings, {
+  initialScan,
+  resetScience,
+  validateScience,
+} from "./ScienceSettings";
 import StructureBuilder, {
   type StructureBuilderHandle,
 } from "./StructureBuilder";
@@ -87,7 +92,9 @@ export default function Settings({
     onDraftChange();
     setSpec({ ...spec, ...partial });
   };
+  const [loadedForm, setLoadedForm] = useState(0);
   const load = (s: Spec) => {
+    setLoadedForm((n) => n + 1);
     onDraftChange();
     setSpec(s);
     setCoordinates(atomText(s.atoms));
@@ -140,6 +147,7 @@ export default function Settings({
       update({
         ...resetCorrections,
         ...resetCrystalEngine,
+        ...resetScience,
         domain: value,
         task: value === "crystal" ? "bands" : "single_point",
         method: value === "crystal" ? "DFT" : "HF",
@@ -191,6 +199,7 @@ export default function Settings({
         ...parsed,
         ...resetCorrections,
         ...resetCrystalEngine,
+        ...resetScience,
         name: file.name,
         task: parsed.domain === "crystal" ? "bands" : "single_point",
         method: parsed.domain === "crystal" ? "DFT" : "HF",
@@ -251,6 +260,7 @@ export default function Settings({
           : null,
         basis: elementBasis.trim() ? JSON.parse(elementBasis) : spec.basis,
       };
+      validateScience(result);
       setSpec(result);
       continueWith(result);
     } catch (e) {
@@ -267,6 +277,19 @@ export default function Settings({
       onError(String(e));
     }
   }
+  // The text area may already contain valid new atoms that have not been submitted.
+  const draftAtoms = coordinates
+    .split("\n")
+    .filter((s) => s.trim())
+    .map((line) => {
+      const [symbol, ...values] = line.trim().split(/\s+/);
+      return { symbol, position: values.map(Number) };
+    });
+  const scienceAtoms = draftAtoms.every(
+    (a) => a.position.length === 3 && a.position.every(Number.isFinite),
+  )
+    ? draftAtoms
+    : spec.atoms;
   const molecularTasks: Task[] = [
     "single_point",
     "optimize",
@@ -282,11 +305,11 @@ export default function Settings({
   const reaction = spec.task === "transition_state" || spec.task === "irc";
   const offeredTasks: Task[] =
     spec.domain === "molecule"
-      ? expert || reaction
-        ? [...molecularTasks, "transition_state", "irc"]
+      ? expert || reaction || spec.task === "pes_scan"
+        ? [...molecularTasks, "pes_scan", "transition_state", "irc"]
         : molecularTasks
       : espresso
-        ? ["single_point", "cell_optimize", "molecular_dynamics"]
+        ? ["single_point", "cell_optimize", "molecular_dynamics", "phonons"]
         : ["single_point", "bands"];
   const activeSpace = ["CASCI", "CASSCF", "NEVPT2"].includes(spec.method);
   const closedShellTask =
@@ -298,6 +321,7 @@ export default function Settings({
       "frequencies",
       "eomccsd",
       "educational_rhf",
+      "pes_scan",
       "transition_state",
       "irc",
     ].includes(spec.task);
@@ -322,12 +346,30 @@ export default function Settings({
             : correlated && task !== "single_point"
               ? "HF"
               : spec.method;
+    if (
+      [
+        "frequencies",
+        "educational_rhf",
+        "pes_scan",
+        "transition_state",
+        "irc",
+      ].includes(task)
+    )
+      setEcp("");
     update({
+      ...resetScience,
       task,
       method,
+      ...(task === "pes_scan" &&
+      !["PBE", "PBE0", "B3LYP"].includes(spec.functional.toUpperCase())
+        ? { functional: "PBE" }
+        : {}),
+      ...(task === "pes_scan"
+        ? { pes_scan: initialScan("distance", scienceAtoms) }
+        : {}),
       frozen_orbitals: 0,
       ir_intensities: false,
-      ...(task === "single_point" ? {} : resetCorrections),
+      ...(["single_point", "optimize"].includes(task) ? {} : resetCorrections),
       ...(task === "molecular_dynamics" ? {} : resetDynamics),
       ...([
         "tda",
@@ -336,6 +378,7 @@ export default function Settings({
         "frequencies",
         "eomccsd",
         "educational_rhf",
+        "pes_scan",
         "transition_state",
         "irc",
       ].includes(task)
@@ -343,6 +386,7 @@ export default function Settings({
         : {}),
       ...(task === "frequencies" ||
       task === "educational_rhf" ||
+      task === "pes_scan" ||
       task === "transition_state" ||
       task === "irc"
         ? { ecp: null }
@@ -376,6 +420,7 @@ export default function Settings({
       : item?.status === "unsupported"
         ? "현재 미지원"
         : "실행 가능 · 해당 조합 미검증";
+  const selectedExample = examples.find((e) => e.spec.name === spec.name);
   const hydrogenExample = examples.find((example) => example.id === "h2");
   const runButton = (
     <>
@@ -497,6 +542,9 @@ export default function Settings({
             ))}
         </select>
       </label>
+      {selectedExample?.description && (
+        <p className="settings-explanation">{selectedExample?.description}</p>
+      )}
       <label className="field">
         계산 이름
         <input
@@ -553,6 +601,7 @@ export default function Settings({
               ...spec,
               ...resetCorrections,
               ...resetCrystalEngine,
+              ...resetScience,
               name: name.slice(0, 120),
               atoms,
               lattice: null,
@@ -624,6 +673,7 @@ export default function Settings({
               ...spec,
               ...resetCorrections,
               ...resetCrystalEngine,
+              ...resetScience,
               name: `${spec.name.slice(0, 105)} · 준비 구조`,
               atoms,
               lattice,
@@ -695,6 +745,7 @@ export default function Settings({
               setEcp("");
               update({
                 ...resetCrystalEngine,
+                ...resetScience,
                 crystal_engine: useEspresso ? "espresso" : undefined,
                 kmesh:
                   !useEspresso &&
@@ -891,14 +942,26 @@ export default function Settings({
       {spec.method === "DFT" && (
         <label className="field">
           교환·상관 함수형
-          <input
-            aria-label="함수형"
-            aria-describedby={!expert ? "functional-help" : undefined}
-            list="functional-list"
-            value={spec.functional}
-            disabled={spec.domain === "crystal"}
-            onChange={(e) => update({ functional: e.target.value })}
-          />
+          {spec.task === "pes_scan" ? (
+            <select
+              aria-label="함수형"
+              value={spec.functional.toUpperCase()}
+              onChange={(e) => update({ functional: e.target.value })}
+            >
+              {["PBE", "PBE0", "B3LYP"].map((f) => (
+                <option key={f}>{f}</option>
+              ))}
+            </select>
+          ) : (
+            <input
+              aria-label="함수형"
+              aria-describedby={!expert ? "functional-help" : undefined}
+              list="functional-list"
+              value={spec.functional}
+              disabled={spec.domain === "crystal"}
+              onChange={(e) => update({ functional: e.target.value })}
+            />
+          )}
           {!expert && (
             <small id="functional-help">
               DFT에서 전자 사이 상호작용의 일부를 근사하는 계산 규칙입니다. 모든
@@ -993,15 +1056,16 @@ export default function Settings({
               <small id="qe-kmesh-limit">
                 축당 1~16, 전체 격자 최대 512개. 표면 예시 4 × 4 × 1.
               </small>
-              {spec.task === "single_point" && (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => collect(onPrepareQeConvergence)}
-                >
-                  이 구조로 수렴 비교 준비
-                </button>
-              )}
+              {spec.task === "single_point" &&
+                !spec.qe_starting_magnetizations && (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => collect(onPrepareQeConvergence)}
+                  >
+                    이 구조로 수렴 비교 준비
+                  </button>
+                )}
             </div>
           ) : (
             <label className="field">
@@ -1094,6 +1158,12 @@ export default function Settings({
       {(expert || reaction || espresso || spec.solvent || spec.dispersion) && (
         <ResearchSettings spec={spec} update={update} catalog={catalog} />
       )}
+      <ScienceSettings
+        key={`${restoreRevision}-${loadedForm}-${spec.task}`}
+        spec={spec}
+        atoms={scienceAtoms}
+        update={update}
+      />
       {expert && (
         <details className="advanced" open>
           <summary>
@@ -1166,6 +1236,7 @@ export default function Settings({
                 ECP <small>선택 · 이름 또는 JSON</small>
                 <input
                   value={ecp}
+                  disabled={spec.task === "pes_scan"}
                   onChange={(e) => {
                     onDraftChange();
                     setEcp(e.target.value);
@@ -1198,6 +1269,7 @@ export default function Settings({
             </label>
           </div>
           {(spec.task === "optimize" ||
+            spec.task === "pes_scan" ||
             reaction ||
             spec.task === "cell_optimize") && (
             <label className="field">

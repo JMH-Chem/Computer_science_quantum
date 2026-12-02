@@ -104,6 +104,7 @@ const isResearchSpec = (spec: Spec) =>
   spec.crystal_engine === "espresso" ||
   spec.task === "transition_state" ||
   spec.task === "irc" ||
+  spec.task === "pes_scan" ||
   Boolean(spec.solvent || spec.dispersion);
 
 export default function App() {
@@ -427,7 +428,13 @@ export default function App() {
       forgetPendingJob();
       setJob(created);
       setSelectedId(created.id);
-      setTab(isResearchSpec(created.spec) ? "research" : "convergence");
+      setTab(
+        isResearchSpec(created.spec)
+          ? "research"
+          : created.spec.raman_activities
+            ? "vibrations"
+            : "convergence",
+      );
     } catch (e) {
       if (draftRevision.current !== revision) return;
       if (
@@ -485,7 +492,10 @@ export default function App() {
   const activeSpec = job?.spec ?? spec,
     result = job?.result;
   const espresso = activeSpec.crystal_engine === "espresso";
-  const canCompareQe = espresso && activeSpec.task === "single_point";
+  const canCompareQe =
+    espresso &&
+    activeSpec.task === "single_point" &&
+    !activeSpec.qe_starting_magnetizations;
   const running = !!job && !TERMINAL.has(job.status);
   const loadingJob = !!selectedId && !job && !error;
   const learnerStatus = submitting
@@ -522,7 +532,9 @@ export default function App() {
     lattice = geometry?.lattice ?? result?.lattice ?? activeSpec.lattice;
   const energy =
     result?.energy_hartree ??
-    (iterations.at(-1)?.data.energy_hartree as number | undefined);
+    (activeSpec.task === "pes_scan" || activeSpec.dispersion
+      ? undefined
+      : (iterations.at(-1)?.data.energy_hartree as number | undefined));
   const selectedIteration = useCallback(
     (e: JobEvent) => {
       setSelectedEvent(e.seq);
@@ -766,7 +778,11 @@ export default function App() {
                       : activeSpec.task === "molecular_dynamics"
                         ? "에너지를 마지막으로 계산한 구조"
                         : "엔진의 최종 결과"
-                    : "SCF 중간값 · 수렴 후 최종값 확정"}
+                    : activeSpec.task === "pes_scan"
+                      ? "목표값별 에너지는 연구 계산 결과에서 확인"
+                      : activeSpec.dispersion
+                        ? "분산 보정 후 총에너지"
+                        : "SCF 중간값 · 수렴 후 최종값 확정"}
                 </span>
                 {!expert && (
                   <span className="metric-detail">
@@ -921,7 +937,7 @@ export default function App() {
                     <small>구조 최적화 단계는 실제 시간과 다릅니다.</small>
                   </div>
                 )}
-                {!espresso && (
+                {!espresso && activeSpec.task !== "pes_scan" && (
                   <div className="volume-tools">
                     {result?.density_reference &&
                       CORRELATED_METHODS.includes(activeSpec.method) && (
@@ -1094,6 +1110,12 @@ export default function App() {
                   selected={selectedEvent}
                   onSelect={selectedIteration}
                 />
+                {activeSpec.dispersion && (
+                  <p className="science-note">
+                    SCF 반복 에너지는 D3(BJ) 성분을 제외합니다. 구조 최적화
+                    단계와 최종 총에너지에는 분산 보정이 포함됩니다.
+                  </p>
+                )}
                 {CORRELATED_METHODS.includes(activeSpec.method) && (
                   <p className="science-note">
                     이 그래프는 RHF 기준 상태의 SCF입니다. 상관 풀이기의

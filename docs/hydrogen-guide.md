@@ -6,7 +6,7 @@
 
 ## 오프라인에서 열기
 
-[오프라인 체험 내려받기](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.5.0/hydrogen-guide.zip)를 눌러 압축을 풀고 `guide.html`을 브라우저로 엽니다. 그림·스타일·계산값을 파일 하나에 담았습니다.
+[오프라인 체험 내려받기](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.7.0/hydrogen-guide.zip)를 눌러 압축을 풀고 `guide.html`을 브라우저로 엽니다. 그림·스타일·계산값을 파일 하나에 담았습니다.
 
 소스에서 체험 파일만 다시 만들려면 다음 명령을 사용합니다.
 

@@ -99,7 +99,9 @@ def run_gamma(spec, atoms, emit, workdir: Path, scratch: Path, calculate):
         hessian[:, column] = -(forces[1] - forces[0]).ravel() / (2 * displacement)
     phonons = {
         "q_fractional": [0, 0, 0], "displacement_angstrom": displacement, "displaced_calculations": completed,
-        "masses_amu": masses.tolist(), "reference_max_force_ev_angstrom": max_force,
+        "masses_amu": masses.tolist(), "mass_source": "ASE atomic_masses (IUPAC standard atomic weights; "
+                                                     "representative isotope where a standard weight is unavailable)",
+        "reference_max_force_ev_angstrom": max_force,
         "stationary_force_threshold_ev_angstrom": _STATIONARY_FORCE_EV_ANGSTROM,
         "stationary": max_force <= _STATIONARY_FORCE_EV_ANGSTROM,
         "acoustic_sum_rule": "Orthogonal projection of the symmetrized Cartesian force constants onto the space "

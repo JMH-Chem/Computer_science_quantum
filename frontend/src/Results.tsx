@@ -537,6 +537,7 @@ export function Compare({
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [compatibleOnly, setCompatibleOnly] = useState(true);
   const [compareCorrections, setCompareCorrections] = useState(false);
+  const [compareMagnetism, setCompareMagnetism] = useState(false);
   const [gapReferenceId, setGapReferenceId] = useState<string | null>(null);
   const [gapCompatibleOnly, setGapCompatibleOnly] = useState(false);
   const crystalJobs = jobs.filter(
@@ -570,11 +571,22 @@ export function Compare({
     showCorrectionColumn &&
     reference &&
     isMolecularCorrectionComparison(reference);
+  const showMagnetism =
+    !gapMode &&
+    !!reference &&
+    usesEspresso(reference) &&
+    reference.spec.task === "single_point" &&
+    candidates.some((job) => job.spec.qe_starting_magnetizations);
   const correctionMode = Boolean(showCorrectionControl && compareCorrections);
   const compare = (left: Job, right: Job) =>
     gapMode
       ? crystalGapComparisonProblem(left, right)
-      : comparisonProblem(left, right, correctionMode);
+      : comparisonProblem(
+          left,
+          right,
+          correctionMode,
+          showMagnetism && compareMagnetism,
+        );
   const referenceGaps = gapMode && reference ? crystalGaps(reference) : null;
   const gapChange = (value: number | null, base: number | null | undefined) =>
     value === null || base == null ? null : value - base;
@@ -590,9 +602,11 @@ export function Compare({
           ? "기준"
           : gapMode
             ? "비교 조건 일치"
-            : correctionMode
-              ? "용매·분산 이외 비교 조건 일치"
-              : "구조·전자 모델·버전 일치");
+            : showMagnetism && compareMagnetism
+              ? "자기 상태 비교"
+              : correctionMode
+                ? "용매·분산 이외 비교 조건 일치"
+                : "구조·전자 모델·버전 일치");
       const gaps = gapMode ? crystalGaps(job) : null;
       const base = problem ? null : referenceGaps;
       return {
@@ -667,6 +681,7 @@ export function Compare({
                   else {
                     setReferenceId(event.target.value);
                     setCompareCorrections(false);
+                    setCompareMagnetism(false);
                   }
                 }}
               >
@@ -692,6 +707,16 @@ export function Compare({
               />
               비교 가능한 계산만 보기
             </label>
+            {showMagnetism && (
+              <label className="check-field">
+                <input
+                  type="checkbox"
+                  checked={compareMagnetism}
+                  onChange={(e) => setCompareMagnetism(e.target.checked)}
+                />
+                자기 상태 비교
+              </label>
+            )}
             {showCorrectionControl && (
               <label className="check-field">
                 <input
@@ -725,6 +750,7 @@ export function Compare({
                 <tr>
                   <th>계산</th>
                   {!gapMode && <th>방법 · 함수형</th>}
+                  {showMagnetism && <th>스핀 초기값 · 셀 모멘트 / μB</th>}
                   {showCorrectionColumn && <th>용매·분산</th>}
                   <th>기저</th>
                   {!gapMode && (
@@ -780,6 +806,15 @@ export function Compare({
                           {job.spec.method === "DFT"
                             ? ` / ${job.spec.functional}`
                             : ""}
+                        </td>
+                      )}
+                      {showMagnetism && (
+                        <td>
+                          {pw
+                            ? job.spec.qe_starting_magnetizations
+                              ? `nspin=2 [${job.spec.qe_starting_magnetizations.join(", ")}] · ${fixed(job.result?.magnetism?.total_magnetization_mu_b ?? null, 4)}`
+                              : "nspin=1 · 비분극"
+                            : "—"}
                         </td>
                       )}
                       {showCorrectionColumn && (

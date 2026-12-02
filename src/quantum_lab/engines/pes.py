@@ -12,6 +12,7 @@ from geometric.errors import Error as GeometryError
 from pyscf import dft, lib
 from pyscf.geomopt import geometric_solver
 from scipy.constants import Avogadro, calorie_th, physical_constants
+from scipy.spatial.transform import Rotation
 
 from ..pes_options import PesScanOptions
 from ..storage import atomic_json
@@ -19,11 +20,15 @@ from .molecular import _atoms, _mean_field, make_molecule
 
 HARTREE_KCAL_MOL = physical_constants["Hartree energy"][0] * Avogadro / (calorie_th * 1000)
 CLOSURE_TOLERANCE_EH = 1e-5
+CLOSURE_RMSD_ANGSTROM = 0.01
 
 
 def _coordinate(xyz, kind, indices):
     """Independently measure the realized coordinate in Å or signed degrees."""
-    a, b, *rest = xyz[np.asarray(indices) - 1]
+    coords = xyz[np.asarray(indices) - 1]
+    if not np.all(np.isfinite(coords)):
+        return None
+    a, b, *rest = coords
     ba = a - b
     if kind == "distance":
         return float(np.linalg.norm(ba))
@@ -53,6 +58,7 @@ def _profile(options, points):
         )
     complete = len(energies) == len(options.targets)
     closure = None
+    endpoint_rmsd = None
     if (
         complete
         and options.coordinate == "dihedral"
@@ -60,7 +66,14 @@ def _profile(options, points):
         and math.isclose(abs(options.targets[-1] - options.targets[0]), 360, abs_tol=1e-8, rel_tol=0)
     ):
         closure = abs(energies[-1] - energies[0])
-    periodic = closure is not None and closure <= CLOSURE_TOLERANCE_EH
+        # Preserve atom identities and handedness when confirming return to the same geometry.
+        endpoints = [np.array([atom["position"] for atom in points[i]["atoms"]]) for i in (0, -1)]
+        start, end = [xyz - xyz.mean(axis=0) for xyz in endpoints]
+        rotation, _ = Rotation.align_vectors(start, end)
+        endpoint_rmsd = float(np.sqrt(np.mean(np.sum((rotation.apply(end) - start) ** 2, axis=1))))
+    periodic = (
+        closure is not None and closure <= CLOSURE_TOLERANCE_EH and endpoint_rmsd <= CLOSURE_RMSD_ANGSTROM
+    )
     extrema, barriers = [], []
     if complete:
         values = energies[:-1] if periodic else energies
@@ -103,6 +116,8 @@ def _profile(options, points):
         "closed_periodic": periodic,
         "closure_error_kcal_mol": None if closure is None else closure * HARTREE_KCAL_MOL,
         "closure_tolerance_hartree": CLOSURE_TOLERANCE_EH,
+        "closure_rmsd_angstrom": endpoint_rmsd,
+        "closure_rmsd_tolerance_angstrom": CLOSURE_RMSD_ANGSTROM,
         "extrema": extrema,
         "barriers": barriers,
         "interpretation": "각 목표값에서 나머지 자유도를 이완한 국소 구조의 전자 에너지입니다. 극값과 장벽은 계산한 지점들에서 추정한 값입니다.",
@@ -215,7 +230,14 @@ def run(spec, emit, workdir):
         points.append(point)
         profile = _profile(options, points)
         atomic_json(directory / "pes-scan.json", profile)
-        emit("pes_point", {"point": index + 1, **{k: v for k, v in point.items() if k != "atoms"}})
+        # The zero of relative energy can move at a later point. Emit absolute energies in live history.
+        emit(
+            "pes_point",
+            {
+                "point": index + 1,
+                **{k: v for k, v in point.items() if k not in {"atoms", "relative_energy_kcal_mol"}},
+            },
+        )
         if not point["converged"]:
             break
     with (directory / "pes-scan.csv").open("w", encoding="utf-8", newline="") as handle:
@@ -247,8 +269,10 @@ def run(spec, emit, workdir):
     warnings = [p["warning"] for p in points if p["warning"]]
     if profile["closure_error_kcal_mol"] is not None and not profile["closed_periodic"]:
         warnings.append(
-            "같은 이면각에 해당하는 양 끝점의 에너지가 일치하지 않습니다. 두 끝점에서 얻은 구조를 비교하세요."
+            "같은 이면각에 해당하는 양 끝점에서 에너지 차이 또는 구조 RMSD가 허용오차를 넘었습니다. 끝점의 구조를 비교하세요."
         )
+    for warning in warnings:
+        emit("warning", {"message": warning})
     return {
         "domain": "molecule",
         "task": "pes_scan",

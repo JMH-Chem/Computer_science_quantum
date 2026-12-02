@@ -276,6 +276,7 @@ try {
             "- Windows loopback: $base returned version $($health.version) and matched the unique H₂ job created in the guest.",
             '- Browser checks passed for H₂, diamond bands/DOS, water basis comparison, cancellation, SDF result export, molecular geometry measurement, and connection and job recovery.',
             "- H₂ survived a closed tab while $($metrics.hydrogen_reconnect.detached_status) and yielded $($metrics.hydrogen_reconnect.energy_hartree) Eh.",
+            "- NH₃ inversion at 298.15 K produced $($metrics.ammonia_rates_s_inverse -join ' and ') s⁻¹ from the two verified IRC endpoints. The rates CSV was downloaded.",
             "- CUBE grid was $($metrics.hydrogen_reconnect.cube_grid -join ' × '). Queued and running jobs ended as $($metrics.cancelled.queued) and $($metrics.cancelled.running).",
             '- After the app server restarted, the completed H₂ result and JSON/CSV exports were preserved. The previously running diamond job was interrupted.'
         ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY

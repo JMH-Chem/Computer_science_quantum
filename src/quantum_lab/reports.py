@@ -12,6 +12,7 @@ import zipfile
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
+from .pes_options import last_pes_geometry
 from .storage import TERMINAL, dumps, now
 
 router = APIRouter(prefix="/jobs", tags=["reports"])
@@ -41,9 +42,44 @@ def numeric_table(result: dict, kind: str) -> tuple[list[str], list[list]]:
     elif kind == "frequencies":
         columns = ["mode_index", "frequency_cm1", "reduced_mass_amu", "ir_intensity_km_mol", "imaginary"]
         vibrations = result.get("vibrations") or {}
-        if (vibrations.get("raman") or {}).get("requested"):
-            columns.append("raman_activity_a4_amu")
         rows = [[mode.get("index"), *(mode.get(key) for key in columns[1:])] for mode in vibrations.get("modes", [])]
+        raman = vibrations.get("raman") or {}
+        if raman.get("requested"):
+            columns.append("raman_activity_a4_amu")
+            for row, mode in zip(rows, vibrations.get("modes", []), strict=True):
+                row.append(mode.get("raman_activity_a4_amu") if raman.get("computed") else None)
+    elif kind == "polarizability":
+        response = (result.get("vibrations") or {}).get("raman") or {}
+        tensor = response.get("static_polarizability_au")
+        columns = ["dipole_axis", "field_x_alpha_au", "field_y_alpha_au", "field_z_alpha_au"]
+        rows = [[axis, *row] for axis, row in zip("xyz", tensor, strict=True)] if tensor else []
+    elif kind == "pes_scan":
+        scan = result.get("pes_scan") or {}
+        columns = ["point_number", "coordinate", "atom_indices_one_based", "unit", "target", "actual",
+                   "converged", "energy_hartree", "relative_energy_kcal_mol", "gradient_evaluations", "warning"]
+        atoms = " ".join(map(str, scan.get("atom_indices", [])))
+        rows = [[i, scan.get("coordinate"), atoms, scan.get("unit"), point.get("target"), point.get("actual"),
+                 point.get("converged"), point.get("energy_hartree") if point.get("converged") else None,
+                 point.get("relative_energy_kcal_mol") if point.get("converged") else None,
+                 point.get("gradient_evaluations"), point.get("warning")]
+                for i, point in enumerate(scan.get("points", []), 1)]
+    elif kind == "tst":
+        data = (result.get("reaction") or {}).get("tst") or {}
+        columns = ["temperature_kelvin", "origin", "activation_gibbs_kj_mol", "reaction_gibbs_kj_mol",
+                   "rate_s_inverse", "log_rate_s_inverse", "endpoint_gibbs_hartree", "ts_gibbs_hartree"]
+        rows = [[row.get(key) for key in columns] for row in data.get("rows", [])] if data.get("computed") else []
+    elif kind == "phonons":
+        data = {} if result.get("converged") is False else (result.get("phonons") or {})
+        columns = ["spectrum", "frequency_rank", "signed_frequency_cm-1"]
+        rows = [[name, rank, frequency] for name, key in (
+            ("raw_symmetrized", "raw_frequencies_cm1"), ("acoustic_sum_rule", "frequencies_cm1")
+        ) for rank, frequency in enumerate(data.get(key, []), 1)]
+    elif kind == "magnetism":
+        data = result.get("magnetism") or {}
+        columns = ["nspin", "total_magnetization_mu_b", "absolute_magnetization_mu_b", "magnetization_mu_b_per_atom"]
+        rows = [[data.get(key) for key in columns]] if (
+            result.get("scf_converged") and any(data.get(key) is not None for key in columns[1:])
+        ) else []
     elif kind == "charges":
         data = result.get("properties") or {}
         columns = ["atom_index", "element", "mulliken_charge_e", "lowdin_charge_e", "density_reference"]
@@ -52,13 +88,18 @@ def numeric_table(result: dict, kind: str) -> tuple[list[str], list[list]]:
                                                        data.get("lowdin_charges", []), strict=True))] if data else []
     elif kind == "optimization":
         columns = ["step", "energy_hartree", "scf_converged"]
-        rows = [[step.get(key) for key in columns] for step in result.get("optimization", [])]
+        steps = result.get("optimization", [])
+        for key in ("polarization_energy_hartree", "energy_before_dispersion_hartree", "dispersion_energy_hartree"):
+            if any(key in step for step in steps):
+                columns.append(key)
+        rows = [[step.get(key) for key in columns] for step in steps]
     elif kind == "correlation":
         data = result.get("correlation") or {}
         columns = ["method", "reference_energy_hartree", "total_energy_hartree", "correlation_energy_hartree", "converged"]
         rows = [[data.get(key) for key in columns]] if data else []
     else:
-        raise ValueError("지원 데이터: excitations, eom, bands, dos, frequencies, charges, optimization, correlation")
+        raise ValueError("지원 데이터: excitations, eom, bands, dos, frequencies, polarizability, "
+                         "charges, optimization, correlation, pes_scan, tst, phonons, magnetism")
     if not rows:
         raise ValueError("이 작업에는 요청한 계산 데이터가 없습니다.")
     return columns, rows
@@ -224,6 +265,64 @@ def _reaction_sections(reaction, optimization, task) -> list[str]:
     return sections
 
 
+def _response_sections(result) -> list[str]:
+    sections = []
+    scan = result.get("pes_scan") or {}
+    if scan:
+        sections += _details("제약 최적화와 퍼텐셜 에너지 스캔", scan, [
+            ("내부 좌표", "coordinate"), ("원자 번호 (1부터)", "atom_indices"), ("좌표 단위", "unit"),
+            ("요청한 목표값", "targets"), ("표본 에너지 범위 / kcal·mol⁻¹", "sampled_span_kcal_mol"),
+        ])
+        sections.append("<p>상대 에너지의 기준은 수렴한 표본 중 가장 낮은 에너지입니다. 각 지점의 구조는 job.json의 result.pes_scan.points에 보존됩니다.</p>")
+        if scan.get("closure_error_kcal_mol") is not None:
+            sections += _details("이면각 한 회전의 양 끝점 비교", scan, [
+                ("에너지와 구조의 주기 연결", "closed_periodic"), ("에너지 차이 / kcal·mol⁻¹", "closure_error_kcal_mol"),
+                ("원자 정렬 RMSD / Å", "closure_rmsd_angstrom"), ("허용 RMSD / Å", "closure_rmsd_tolerance_angstrom"),
+            ])
+        if scan.get("barriers"):
+            sections += ["<h3>인접 표본 극값에서 추정한 전자 에너지 장벽</h3>",
+                         _table(["극소 지점 번호", "극대 지점 번호", "장벽 / kcal·mol⁻¹"], [
+                             [b["minimum_index"] + 1, b["maximum_index"] + 1, b["height_kcal_mol"]]
+                             for b in scan["barriers"]
+                         ])]
+    tst = (result.get("reaction") or {}).get("tst") or {}
+    if tst:
+        sections += _details("기체상 단분자 전이상태이론 (TST)", tst, [
+            ("속도 계산 완료", "computed"), ("온도 / K", "temperatures_kelvin"), ("압력 / Pa", "pressure_pa"),
+            ("투과 계수 κ", "transmission_coefficient"), ("추가 경로 축퇴도", "additional_path_degeneracy"),
+            ("제외한 반응좌표 진동수 / cm⁻¹", "excluded_imaginary_frequency_cm1"),
+        ])
+        sections.append("<p>origin은 출발한 IRC 끝점입니다. 각 방향의 ΔG‡는 전이상태와 해당 끝점의 RRHO 자유에너지 차이입니다. 로그 속도는 ln(k / s⁻¹)입니다.</p>")
+        if tst.get("reason"):
+            sections.append(f'<p class="warning">{_escape(tst["reason"])}</p>')
+    raman = (result.get("vibrations") or {}).get("raman") or {}
+    if raman.get("requested"):
+        sections += _details("비공명 라만 활동도와 정적 분극률", raman, [
+            ("활동도 계산 완료", "computed"), ("유한 전기장 / a.u.", "field_au"),
+            ("모드 변위 / bohr·√u", "normal_step_bohr_sqrt_amu"), ("전기장 SCF 횟수", "field_scf_count"),
+            ("등방성 정적 분극률 / a.u.", "isotropic_polarizability_au"),
+        ])
+        sections.append("<p>진동 표의 라만 활동도 단위는 Å⁴/u입니다. 레이저 파장과 온도에 따라 실험 산란 세기가 달라집니다.</p>")
+        if raman.get("error"):
+            sections.append(f'<p class="warning">{_escape(raman["error"])}</p>')
+    phonons = result.get("phonons") or {}
+    if phonons:
+        sections += _details("Γ점 조화 포논", phonons, [
+            ("분수 역격자 좌표 q", "q_fractional"), ("중앙차분 변위 / Å", "displacement_angstrom"),
+            ("계산한 변위 수", "displaced_calculations"), ("기준 구조 정지점", "stationary"),
+            ("기준 구조 최대 힘 / eV·Å⁻¹", "reference_max_force_ev_angstrom"),
+            ("음향 합 규칙 최대 보정 / eV·Å⁻²", "max_asr_correction_ev_angstrom2"),
+        ])
+        sections.append("<p>음수는 허수 진동수입니다. 원래 스펙트럼과 음향 합 규칙을 적용한 스펙트럼을 각각 진동수 순으로 정렬했습니다. 안정성 판정 범위는 Γ점입니다.</p>")
+    magnetism = result.get("magnetism") or {}
+    if magnetism:
+        sections += _details("공선 스핀 분극", magnetism, [
+            ("스핀 채널 수", "nspin"), ("입력 원자 순서의 초기 자화 분율", "starting_fractions"),
+        ])
+        sections.append("<p>총 자기 모멘트는 셀의 부호 있는 스핀 밀도 적분입니다. 원자당 평균은 셀의 총 모멘트를 원자 수로 나눈 값입니다.</p>")
+    return sections
+
+
 def report_html(job: dict, events: list[dict]) -> str:
     result, spec = job.get("result") or {}, job["spec"]
     task = spec["task"]
@@ -234,6 +333,8 @@ def report_html(job: dict, events: list[dict]) -> str:
         "molecular_dynamics": ("마지막 SCF 평가 프레임 에너지 / Eh", "마지막 SCF 평가 프레임 구조"),
         "transition_state": ("전이상태 후보 에너지 / Eh", "전이상태 후보 구조"),
         "irc": ("IRC 시작 구조 에너지 / Eh", "IRC 시작 구조"),
+        "pes_scan": ("단일 목표의 제약 최적화 에너지 / Eh", "마지막으로 좌표가 보관된 스캔 지점 구조"),
+        "phonons": ("기준 셀 전자 에너지 / Eh", "포논 기준 셀 구조"),
     }.get(task, ("전체 에너지 / Eh", "최종 보관 구조"))
     title = _escape(job["name"])
     sections = [f"<h1>{title}</h1>", f"<p>계산 {_escape(job['id'])} · 생성 {_escape(job['created_at'])} · 상태 <strong>{_escape(job['status'])}</strong></p>"]
@@ -255,9 +356,13 @@ def report_html(job: dict, events: list[dict]) -> str:
         sections += ["<h2>SCF 수렴 이력</h2>", _scf_plot(events),
                      "<p>반복 번호는 시간이 아닙니다. SCF 수렴과 기저·격자·k점 수렴은 별도로 판단합니다.</p>"]
     sections += _molecular_correction_sections(result)
+    sections += _response_sections(result)
     for kind, label in [("correlation", "전자 상관"), ("charges", "원자 전하 · 정의와 기저에 의존"),
                         ("excitations", "수직 여기 상태"), ("eom", "EOM-EE-CCSD singlet 여기 에너지 · 전이 세기 미계산"),
                         ("frequencies", "조화 진동수 · 음수는 허수 모드"),
+                        ("polarizability", "직교 좌표계의 정적 분극률 텐서 / a.u."),
+                        ("pes_scan", "스캔 지점별 목표와 계산값"), ("tst", "온도와 출발 끝점별 속도상수"),
+                        ("phonons", "Γ점 진동수 / cm⁻¹"), ("magnetism", "셀 자기 모멘트 / μB"),
                         ("optimization", "구조 최적화 단계 · 실제 시간 궤적 아님")]:
         if kind == "optimization" and (task == "transition_state" or espresso):
             continue
@@ -270,7 +375,13 @@ def report_html(job: dict, events: list[dict]) -> str:
         sections += ["<h2>격자 최적화 단계</h2><p>단계별 구조와 격자 벡터는 job.json에 보존됩니다.</p>",
                      _table(["단계", "전체 에너지 / Eh"], [[frame.get("step"), frame.get("energy_hartree")]
                                                             for frame in result["optimization"]])]
-    if result.get("atoms"):
+    if task == "pes_scan" and result.get("pes_scan"):
+        sections += _geometry("입력 구조", spec)
+        retained = last_pes_geometry(result)
+        if retained:
+            sections += _geometry(geometry_label, retained)
+            sections.append(f"<p>목표값 {_escape(retained.get('target'))} · 수렴 {_escape(retained.get('converged'))}</p>")
+    elif result.get("atoms"):
         sections += _geometry(geometry_label, result)
     else:
         sections += _geometry("입력 구조", spec)
@@ -282,7 +393,7 @@ def report_html(job: dict, events: list[dict]) -> str:
         if result.get(name):
             value = result[name]
             if name == "vibrations":
-                value = {k: v for k, v in value.items() if k not in {"modes", "frequencies_cm1"}}
+                value = {k: v for k, v in value.items() if k not in {"modes", "frequencies_cm1", "raman"}}
             if name == "provenance" and espresso:
                 value = {k: v for k, v in value.items() if k != "pseudopotentials"}
             sections += [f"<h2>{name}</h2>", f"<pre>{_escape(json.dumps(value, ensure_ascii=False, indent=2))}</pre>"]
@@ -340,10 +451,41 @@ def _bundle_readme(job) -> str:
             "", "전이상태 진단", "기본 결과에는 최적화에서 평가한 후보 구조를 보존합니다.",
             "일차 안장점 판정과 투영 조화 진동수는 job.json의 result.reaction에서 확인하세요.",
         ]
+    if spec["task"] == "pes_scan":
+        lines += [
+            "", "제약 최적화와 PES 스캔",
+            "input.json은 시작 구조를 보존합니다. 평가한 지점의 목표·실제 좌표값·구조·수렴 여부는 result.pes_scan.points에 있습니다.",
+            "기본 내보내기 구조는 좌표가 남은 마지막 지점이며, 기록된 지점 좌표가 없으면 시작 구조입니다.",
+            "artifacts/pes-scan.csv의 상대 에너지는 수렴한 지점 중 가장 낮은 에너지를 기준으로 합니다.",
+        ]
+    if spec.get("tst_temperatures_kelvin"):
+        lines += [
+            "", "단분자 TST 속도",
+            "artifacts/tst.json에 수렴 판정과 온도·압력·모형 조건이 담깁니다. 속도 계산을 완료하면 artifacts/tst-rates.csv도 저장됩니다.",
+            "origin은 IRC의 출발 끝점, rate_s_inverse는 s⁻¹ 단위 속도상수, log_rate_s_inverse는 자연로그입니다.",
+        ]
+    if spec.get("raman_activities"):
+        lines += [
+            "", "라만 활동도와 정적 분극률",
+            "artifacts/vibrations.csv에 진동수(cm⁻¹)와 라만 활동도(Å⁴/u)를 기록하며, 미계산 활동도는 빈 칸입니다.",
+            "artifacts/raman-response.json에 전기장, 모드 변위, 정적 분극률과 미분 텐서가 담깁니다.",
+        ]
+    if spec["task"] == "phonons":
+        lines += [
+            "", "Γ점 포논", "기본 구조와 에너지는 변위 전 기준 셀에 해당합니다.",
+            "성공 시 artifacts/phonons.csv에 보정 전후 부호 있는 진동수(cm⁻¹), artifacts/phonon-forces.json에 기준 힘과 변위별 힘을 기록합니다.",
+        ]
+    if spec.get("qe_starting_magnetizations") is not None:
+        lines += [
+            "", "공선 스핀 분극", "입력 원자 순서의 초기 자화 분율은 input.json의 qe_starting_magnetizations입니다.",
+            "수렴한 셀의 총·절대 자기 모멘트(μB)는 job.json의 result.magnetism에서 확인하세요.",
+        ]
     if spec.get("solvent") or spec.get("dispersion"):
         lines += [
             "", "용매와 분산 항", "보관된 ddCOSMO 편극 항과 D3(BJ) 보정은 job.json의 result.solvation과 result.dispersion에서 확인하세요.",
         ]
+        if spec["task"] == "optimize":
+            lines.append("result.optimization에는 각 최적화 단계의 구조·에너지와 요청한 용매 편극 또는 분산 보정 항을 기록합니다.")
     return "\n".join(lines) + "\n"
 
 

@@ -181,6 +181,30 @@ async function cancelQueuedAndRunning(page, moleculeSpec) {
   };
 }
 
+async function checkAmmoniaRates(request) {
+  const examples = await json(request.get("/api/examples"));
+  const { spec } = examples.find(({ id }) => id === "ammonia_tst");
+  const job = await json(request.post("/api/jobs", {
+    data: { ...spec, tst_temperatures_kelvin: [298.15], threads: 1 },
+  }));
+  const endpoint = `/api/jobs/${job.id}`;
+  await expect.poll(async () => {
+    const { status } = await json(request.get(endpoint));
+    return ["queued", "running"].includes(status) ? null : status;
+  }, { timeout: 120_000 }).toBe("succeeded");
+  const { result } = await json(request.get(endpoint));
+  const rates = result.reaction.tst.rows;
+  assert.deepEqual(rates.map(row => row.origin).sort(), ["backward", "forward"]);
+  for (const row of rates) {
+    assert.equal(row.temperature_kelvin, 298.15);
+    assert.ok(Math.abs(row.activation_gibbs_kj_mol - 41.78) < 0.05);
+    assert.ok(Math.abs(row.rate_s_inverse - 297000) < 5000);
+  }
+  const csv = await request.get(`${endpoint}/artifacts/tst-rates.csv`);
+  assert.ok(csv.ok() && (await csv.text()).includes("activation_gibbs_kj_mol"));
+  return rates.map(row => row.rate_s_inverse);
+}
+
 async function main() {
   const browser = await chromium.launch({
     executablePath,
@@ -195,12 +219,14 @@ async function main() {
     assert.equal(health.version, browserRequire("./package.json").version);
     const { page, spec, metrics } = await reconnectAndDownloadCube(context);
     const cancelled = await cancelQueuedAndRunning(page, spec);
+    const rates = await checkAmmoniaRates(context.request);
     console.log(
       JSON.stringify({
         server_version: health.version,
         browser_host_platform: process.platform,
         browser_version: browser.version(),
         hydrogen_reconnect: metrics,
+        ammonia_rates_s_inverse: rates,
         cancelled,
       }),
     );

@@ -1,4 +1,5 @@
 """Check research export semantics with retained-result fixtures."""
+import csv
 import io
 import json
 import zipfile
@@ -136,3 +137,81 @@ def test_unavailable_result_keeps_input_geometry_labeled_as_input(exports):
     response = client.get(f"/api/jobs/{job_id}/report")
     assert response.status_code == 200
     assert "입력 구조 / Å" in response.text and "전이상태 후보 구조 / Å" not in response.text
+
+
+def test_partial_scan_distinguishes_input_and_observed_points(exports):
+    client, store = exports
+    relaxed = [{"symbol": atom["symbol"], "position": [coord * 1.1 for coord in atom["position"]]} for atom in MOLECULE]
+    options = {"coordinate": "distance", "atom_indices": [1, 2], "targets": [1., 1.1, 1.2]}
+    spec = {"task": "pes_scan", "atoms": MOLECULE, "pes_scan": options}
+    result = {"converged": False, "atoms": relaxed, "pes_scan": {**options, "unit": "angstrom", "points": [
+        {"target": 1., "actual": 1.000001, "energy_hartree": -75.1, "relative_energy_kcal_mol": 0.,
+         "converged": True, "atoms": relaxed},
+        {"target": 1.1, "converged": False, "atoms": [], "warning": "SCF failure"},
+    ]}}
+    job_id = save(store, spec, result, "failed")
+    report = client.get(f"/api/jobs/{job_id}/report").text
+    assert "입력 구조 / Å" in report and "마지막으로 좌표가 보관된 스캔 지점 구조 / Å" in report
+    assert "목표값 1.0 · 수렴 True" in report
+    rows = list(csv.DictReader(io.StringIO(client.get(f"/api/jobs/{job_id}/data?kind=pes_scan").text)))
+    assert len(rows) == 2 and rows[0]["atom_indices_one_based"] == "1 2"
+    assert rows[1]["converged"] == "False" and rows[1]["energy_hartree"] == rows[1]["relative_energy_kcal_mol"] == ""
+    with zipfile.ZipFile(io.BytesIO(client.get(f"/api/jobs/{job_id}/bundle").content)) as archive:
+        assert "result.pes_scan.points" in archive.read("README.txt").decode()
+
+
+def test_tst_rates_preserve_logarithms_when_k_underflows(exports):
+    client, store = exports
+    tst = {"computed": True, "temperatures_kelvin": [1], "pressure_pa": 101325, "rows": [
+        {"origin": "forward", "temperature_kelvin": 1, "rate_s_inverse": None,
+         "log_rate_s_inverse": -1750.3, "activation_gibbs_kj_mol": 16.1}]}
+    spec = {"task": "irc", "atoms": MOLECULE, "tst_temperatures_kelvin": [1]}
+    job_id = save(store, spec, {"converged": True, "atoms": MOLECULE, "reaction": {"tst": tst}})
+    report = client.get(f"/api/jobs/{job_id}/report").text
+    assert "기체상 단분자 전이상태이론" in report and "-1750.3" in report
+    rows = list(csv.DictReader(io.StringIO(client.get(f"/api/jobs/{job_id}/data?kind=tst").text)))
+    assert rows[0]["rate_s_inverse"] == "" and rows[0]["log_rate_s_inverse"] == "-1750.3"
+    tst.update(computed=False, reason="IRC 끝점 미수렴", rows=[])
+    failed_id = save(store, spec, {"reaction": {"tst": tst}}, "failed")
+    assert client.get(f"/api/jobs/{failed_id}/data?kind=tst").status_code == 422
+    assert "IRC 끝점 미수렴" in client.get(f"/api/jobs/{failed_id}/report").text
+
+
+def test_partial_raman_keeps_converged_polarizability_only(exports):
+    client, store = exports
+    spec = {"task": "frequencies", "raman_activities": True, "atoms": MOLECULE}
+    vibrations = {"modes": [{"index": 0, "frequency_cm1": 654.2, "raman_activity_a4_amu": None}],
+                  "raman": {"requested": True, "computed": False, "error": "Electric-field SCF failed.",
+                            "static_polarizability_au": [[1., 0., 0.], [0., 2., 0.], [0., 0., 3.]],
+                            "isotropic_polarizability_au": 2.}}
+    job_id = save(store, spec, {"vibrations": vibrations}, "failed")
+    report = client.get(f"/api/jobs/{job_id}/report").text
+    assert "비공명 라만 활동도" in report and "Electric-field SCF failed." in report
+    rows = list(csv.DictReader(io.StringIO(client.get(f"/api/jobs/{job_id}/data?kind=polarizability").text)))
+    assert len(rows) == 3 and rows[1]["dipole_axis"] == "y" and rows[1]["field_y_alpha_au"] == "2.0"
+    rows = list(csv.DictReader(io.StringIO(client.get(f"/api/jobs/{job_id}/data?kind=frequencies").text)))
+    assert rows[0]["raman_activity_a4_amu"] == ""
+
+
+def test_periodic_reports_preserve_signed_modes_and_spin_observations(exports):
+    client, store = exports
+    spec = {"domain": "crystal", "method": "DFT", "crystal_engine": "espresso",
+            "atoms": [{"symbol": "Si", "position": [0, 0, 0]}], "lattice": [[5, 0, 0], [0, 5, 0], [0, 0, 5]]}
+    p = {"q_fractional": [0, 0, 0], "raw_frequencies_cm1": [-6.2, 0.1, 1.],
+         "frequencies_cm1": [0., 0., 0.], "stationary": True, "displacement_angstrom": .01}
+    job_id = save(store, {**spec, "task": "phonons"}, {"converged": True, "phonons": p})
+    report = client.get(f"/api/jobs/{job_id}/report").text
+    assert "Γ점 조화 포논" in report and "음향 합 규칙" in report
+    rows = list(csv.DictReader(io.StringIO(client.get(f"/api/jobs/{job_id}/data?kind=phonons").text)))
+    assert len(rows) == 6 and rows[0]["signed_frequency_cm-1"] == "-6.2"
+    assert rows[0]["spectrum"] == "raw_symmetrized" and rows[3]["spectrum"] == "acoustic_sum_rule"
+    mag_spec = {**spec, "qe_starting_magnetizations": [0.4], "qe_smearing_ev": .1}
+    m = {"nspin": 2, "starting_fractions": [0.4], "total_magnetization_mu_b": 0.,
+         "absolute_magnetization_mu_b": .7, "magnetization_mu_b_per_atom": 0.}
+    m_id = save(store, mag_spec, {"converged": True, "scf_converged": True, "magnetism": m})
+    rows = list(csv.DictReader(io.StringIO(client.get(f"/api/jobs/{m_id}/data?kind=magnetism").text)))
+    assert rows[0]["absolute_magnetization_mu_b"] == "0.7" and rows[0]["total_magnetization_mu_b"] == "0.0"
+    report = client.get(f"/api/jobs/{m_id}/report").text
+    assert "초기 자화 분율" in report and "셀 자기 모멘트 / μB" in report
+    failed_id = save(store, mag_spec, {"converged": False, "scf_converged": False}, "failed")
+    assert client.get(f"/api/jobs/{failed_id}/data?kind=magnetism").status_code == 422

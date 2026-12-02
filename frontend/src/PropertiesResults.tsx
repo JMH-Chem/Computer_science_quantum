@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowDownToLine, Pause, Play } from "lucide-react";
 import type { Data } from "plotly.js";
 import Chart from "./Chart";
+import { RamanResults } from "./ScienceResults";
 import Viewer from "./Viewer";
 import { Empty } from "./Results";
 import type { Atom, CorrelationIteration, JobEvent, Result } from "./types";
@@ -461,6 +462,7 @@ export function VibrationalResults({
                   <th>진동수 / cm⁻¹</th>
                   <th>환산 질량 / amu</th>
                   <th>IR / km mol⁻¹</th>
+                  {vibrations.raman?.requested && <th>라만 활성도 / Å⁴·u⁻¹</th>}
                 </tr>
               </thead>
               <tbody>
@@ -489,6 +491,9 @@ export function VibrationalResults({
                         ? number(item.ir_intensity_km_mol, 5)
                         : "미계산"}
                     </td>
+                    {vibrations.raman?.requested && (
+                      <td>{number(item.raman_activity_a4_amu, 5)}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -496,6 +501,7 @@ export function VibrationalResults({
           </div>
         </div>
       )}
+      <RamanResults vibrations={vibrations} jobId={jobId} />
       {vibrations.ir.computed ? (
         <div>
           <div className="section-header">

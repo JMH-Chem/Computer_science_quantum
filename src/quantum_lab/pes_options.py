@@ -1,4 +1,4 @@
-"""Validated coordinates for a one-dimensional relaxed molecular scan."""
+"""Input coordinates and retained-point access for relaxed molecular scans."""
 
 from typing import Literal
 
@@ -32,3 +32,9 @@ class PesScanOptions(BaseModel):
         if steps and not (all(s > 0 for s in steps) or all(s < 0 for s in steps)):
             raise ValueError("스캔 목표값을 겹치지 않게 오름차순 또는 내림차순으로 지정하세요.")
         return self
+
+
+def last_pes_geometry(result: dict) -> dict | None:
+    """A failed point can stop before it yields Cartesian coordinates."""
+    points = (result.get("pes_scan") or {}).get("points", [])
+    return next((point for point in reversed(points) if point.get("atoms")), None)

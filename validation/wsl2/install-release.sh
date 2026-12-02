@@ -17,9 +17,9 @@ if [[ $(uname -sm) != "Linux x86_64" ]]; then
     exit 2
 fi
 
-version=${2:-0.6.0}
+version=${2:-0.7.0}
 if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    printf '%s\n' 'Expected a stable Quantum Lab version (for example, 0.6.0).' >&2
+    printf '%s\n' 'Expected a stable Quantum Lab version (for example, 0.7.0).' >&2
     exit 2
 fi
 asset="quantum-lab-$version-linux.zip"

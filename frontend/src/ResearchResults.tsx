@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Data } from "plotly.js";
 import Chart from "./Chart";
+import { PeriodicResults, ScanResults, TstResults } from "./ScienceResults";
 import Viewer from "./Viewer";
 import {
   isStoredStructure,
@@ -8,7 +9,7 @@ import {
   storedStructureXyz,
   type StoredStructure,
 } from "./researchFollowup";
-import type { Atom, Result, Spec } from "./types";
+import type { Atom, Result, Spec, TstResult } from "./types";
 import "./properties.css";
 
 type SaddleAnalysis = {
@@ -55,6 +56,7 @@ type ResearchResult = Result & {
         kind: "transition_state" | "irc";
         optimizer_converged?: boolean;
         paths?: ReactionPath[];
+        tst?: TstResult;
       })
     | null;
   forces_ev_angstrom?: number[][];
@@ -370,6 +372,7 @@ function ReactionResults({
             이 구조로 IRC 준비
           </button>
         )}
+      {reaction.tst && <TstResults tst={reaction.tst} jobId={jobId} />}
       {reaction.paths?.length ? (
         <IrcPaths
           paths={reaction.paths}
@@ -605,11 +608,16 @@ export default function ResearchResults({
     espresso ||
     spec?.task === "transition_state" ||
     spec?.task === "irc" ||
+    spec?.task === "pes_scan" ||
     spec?.solvent ||
     spec?.dispersion;
   const available =
     result &&
-    (espresso || result.reaction || result.solvation || result.dispersion);
+    (espresso ||
+      result.pes_scan ||
+      result.reaction ||
+      result.solvation ||
+      result.dispersion);
   if (!available) {
     if (!expected) return null;
     return (
@@ -635,6 +643,67 @@ export default function ResearchResults({
         <p className="science-note warning">
           {error ?? "미수렴 계산에서 보관된 중간 결과입니다."}
         </p>
+      )}
+      {result.pes_scan && (
+        <ScanResults scan={result.pes_scan} jobId={jobId}>
+          <StructureChoices
+            choices={result.pes_scan.points.flatMap((point, index) =>
+              point.converged && isStoredStructure(point)
+                ? [
+                    {
+                      title: `PES ${point.target}${result.pes_scan!.unit === "degree" ? "°" : " Å"}`,
+                      filename: `pes-point-${index + 1}.xyz`,
+                      geometry: point,
+                      energy: point.energy_hartree,
+                    },
+                  ]
+                : [],
+            )}
+            onPrepareSinglePoint={onPrepareSinglePoint}
+          />
+        </ScanResults>
+      )}
+      {(solvation || dispersion) && spec?.task === "optimize" && (
+        <section className="advanced-results">
+          <h2>보정 에너지로 구조 최적화</h2>
+          <p>
+            각 단계에서 선택한 보정이 에너지와 기울기에 반영됩니다. 분극 성분은
+            자체 일관 용매 에너지에 이미 포함되어 있습니다.
+          </p>
+          {!!result.optimization?.length && (
+            <details className="scientific-details">
+              <summary>단계별 에너지와 기울기</summary>
+              <div className="table-wrap">
+                <table aria-label="보정 최적화 단계">
+                  <thead>
+                    <tr>
+                      <th>단계</th>
+                      <th>총에너지 / Eh</th>
+                      {solvation && <th>용매 분극 성분 / Eh</th>}
+                      {dispersion && <th>D3(BJ) / Eh</th>}
+                      <th>기울기 노름 / Eh·bohr⁻¹</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.optimization.map((step, i) => (
+                      <tr key={i}>
+                        <th>{step.step}</th>
+                        <td>{number(step.energy_hartree, 9)}</td>
+                        {solvation && (
+                          <td>{number(step.polarization_energy_hartree, 9)}</td>
+                        )}
+                        {dispersion && (
+                          <td>{number(step.dispersion_energy_hartree, 9)}</td>
+                        )}
+                        <td>{number(step.gradient_norm, 7)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+        </section>
       )}
       {solvation && (
         <section className="advanced-results" data-testid="solvation-results">
@@ -697,6 +766,7 @@ export default function ResearchResults({
           onPrepareSinglePoint={onPrepareSinglePoint}
         />
       )}
+      {espresso && <PeriodicResults result={result} jobId={jobId} />}
       {espresso && (
         <EspressoResults
           result={result}

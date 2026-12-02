@@ -48,6 +48,12 @@ def test_collinear_kinds_preserve_opposite_seeds_and_element_order(tmp_path):
     assert [a["symbol"] for a in result["atoms"]] == atoms.get_chemical_symbols()
     assert result["magnetism"]["magnetization_mu_b_per_atom"] == pytest.approx(-0.3)
     assert result["magnetism"]["absolute_magnetization_mu_b"] == pytest.approx(3.6)
+    convergence = root.find("convergence_info/scf_conv/convergence_achieved")
+    convergence.text = "false"
+    ET.ElementTree(document).write(xml_path)
+    unconverged = espresso._to_result(xml_path, spec, "test", 2, provenance)
+    assert not unconverged["converged"] and "magnetism" not in unconverged
+    convergence.text = "true"
     root.find("magnetization/lsda").text = "false"
     ET.ElementTree(document).write(xml_path)
     with pytest.raises(ValueError, match="공선"):

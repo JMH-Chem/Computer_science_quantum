@@ -42,16 +42,20 @@ def test_co2_activities_match_psi4_cphf_and_ir_selection_rules(tmp_path):
     assert rows[2][columns.index("raman_activity_a4_amu")] == symmetric["raman_activity_a4_amu"]
     records = json.loads((tmp_path / "raman-response.json").read_text())
     assert len(records["geometries"]) == 9
+    fields = records["geometries"][0]["fields"]
+    axial = (fields[5]["dipole_au"][2] - fields[4]["dipole_au"][2]) / (fields[5]["field_au"] - fields[4]["field_au"])
+    assert axial == pytest.approx(response["static_polarizability_au"][2][2])
 
 
 @pytest.mark.science
-def test_rks_tilted_h2_tensor_field_and_displacement_convergence(tmp_path):
+@pytest.mark.parametrize("functional", ["PBE", "PBE0", "B3LYP"])
+def test_rks_tilted_h2_tensor_field_and_displacement_convergence(tmp_path, functional):
     lib.num_threads(1)
     # Unit axis at 45 degrees in the x-z plane. In a minimal H-only basis
     # the perpendicular dipole integrals vanish, so tensor cross terms equal xx.
     mol = gto.M(atom="H 0 0 0; H 1 0 1", unit="Bohr", basis="sto-3g", verbose=0)
     mf = dft.RKS(mol)
-    mf.xc = "PBE"
+    mf.xc = functional
     mf.grids.level = 1
     mf.kernel()
     assert mf.converged
@@ -97,4 +101,17 @@ def test_failed_raman_displacement_preserves_frequency_and_static_tensor(tmp_pat
     assert result["modes"][0]["raman_activity_a4_amu"] is None
     records = json.loads((tmp_path / "raman-response.json").read_text())
     assert records["geometries"][-1]["mode_index"] == 0
+    assert records["geometries"][-1]["fields"][0]["scf_converged"] is False
     assert records["raman_activities_angstrom4_per_amu"] == [None]
+
+
+@pytest.mark.science
+def test_imaginary_stretch_has_no_raman_activity(tmp_path):
+    lib.num_threads(1)
+    mol = gto.M(atom="H 0 0 0; H 0 0 2.5", unit="Angstrom", basis="sto-3g", verbose=0)
+    reference = scf.RHF(mol).run()
+    result = properties.run_frequencies(reference, {"raman_activities": True}, lambda *_: None, tmp_path)
+    response = result["raman"]
+    assert response["computed"] and response["field_scf_count"] == 6
+    assert response["static_polarizability_au"] is not None
+    assert result["modes"][0]["frequency_cm1"] < 0 and result["modes"][0]["raman_activity_a4_amu"] is None

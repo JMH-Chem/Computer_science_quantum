@@ -131,6 +131,12 @@ export function singlePointFromStructure(
     lattice:
       spec.domain === "crystal" ? (geometry.lattice ?? spec.lattice) : null,
     task: "single_point",
+    pes_scan: undefined,
+    tst_temperatures_kelvin: undefined,
+    phonon_displacement_angstrom: undefined,
+    raman_activities: false,
+    raman_field_au: undefined,
+    raman_step_bohr_sqrt_amu: undefined,
     parent_job_id: null,
     volume: null,
     ir_intensities: false,
