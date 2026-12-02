@@ -2,6 +2,11 @@ name: Windows WSL2 release validation
 
 on:
   workflow_dispatch:
+    inputs:
+      probe_only:
+        description: Check only the WSL2 guest boot without running Quantum Lab
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,6 +18,7 @@ jobs:
     timeout-minutes: 30
     env:
       WSL_DISTRO: Ubuntu-24.04
+      WSL_UTF8: '1'
 
     steps:
       - uses: actions/checkout@v4
@@ -58,9 +64,45 @@ jobs:
             wsl.exe --distribution $env:WSL_DISTRO --user root --exec cat /etc/os-release
             wsl.exe --distribution $env:WSL_DISTRO --user root --exec free -h
             if ($LASTEXITCODE -ne 0) { throw 'The WSL2 guest could not report its memory.' }
+            $windows = Get-CimInstance Win32_OperatingSystem
+            $memory = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+            @(
+              '## WSL2 guest boot',
+              '',
+              "- GitHub-hosted Windows VM: $($windows.Caption), build $($windows.BuildNumber), $memory bytes RAM.",
+              "- Ubuntu distribution: $env:WSL_DISTRO, registered as WSL version 2.",
+              "- Running Linux kernel: $kernel."
+            ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
           } finally {
             Stop-Transcript
           }
+
+      - uses: actions/setup-node@v4
+        if: ${{ !inputs.probe_only }}
+        with:
+          node-version: '24'
+
+      - name: Prepare the disposable Ubuntu guest
+        if: ${{ !inputs.probe_only }}
+        shell: pwsh
+        run: |
+          $setup = @'
+          set -e
+          if ! command -v curl >/dev/null || ! command -v unzip >/dev/null; then
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl unzip
+          fi
+          if ! id quantumlab-validation >/dev/null 2>&1; then
+            useradd --create-home --shell /bin/bash quantumlab-validation
+          fi
+          '@
+          $setup.Replace("`r", '') | wsl.exe --distribution $env:WSL_DISTRO --user root --exec bash -s
+          if ($LASTEXITCODE -ne 0) { throw 'The disposable Ubuntu guest prerequisites could not be installed.' }
+
+      - name: Install the public release and run the Windows browser test
+        if: ${{ !inputs.probe_only }}
+        shell: pwsh
+        run: ./validation/wsl2-smoke.ps1 -Distribution $env:WSL_DISTRO -WslUser quantumlab-validation -OutputDirectory $env:WSL_EVIDENCE
 
       - uses: actions/upload-artifact@v4
         if: always()
