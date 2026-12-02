@@ -338,7 +338,7 @@ Windows 10·11 실물 PC에서의 첫 설치, Windows를 재부팅한 뒤의 동
 ./validation/wsl2-smoke.ps1 -Distribution Ubuntu-24.04
 ```
 
-검사기는 Ubuntu 일반 사용자로 임시 폴더에 공식 v0.5.0 ZIP을 내려받아 SHA-256을 확인하고 설치한다. Windows에서 전용 데이터 폴더의 H₂ 작업 ID를 조회한 뒤 브라우저 검사를 시작한다. 기본 검사 포트인 8126을 사용 중이면 `-Port 8127`처럼 빈 포트를 지정한다. 진단 파일 위치는 실행이 끝날 때 PowerShell에 표시된다. [검증 스크립트](../validation/wsl2-smoke.ps1) · [GitHub Actions에서 다시 실행](https://github.com/JMH-Chem/Computer_science_quantum/actions/workflows/wsl2-validation.yml)
+검사기는 체크아웃한 버전에 해당하는 공식 ZIP을 Ubuntu 일반 사용자의 임시 폴더에 내려받는다. GitHub 릴리스에 표시된 SHA-256, 배포 체크섬, 받은 파일의 해시를 대조한 뒤 설치한다. Windows에서 전용 데이터 폴더의 H₂ 작업 ID를 조회한 뒤 브라우저 검사를 시작한다. 기본 검사 포트인 8126을 사용 중이면 `-Port 8127`처럼 빈 포트를 지정한다. 진단 파일 위치는 실행이 끝날 때 PowerShell에 표시된다. [검증 스크립트](../validation/wsl2-smoke.ps1) · [GitHub Actions에서 다시 실행](https://github.com/JMH-Chem/Computer_science_quantum/actions/workflows/wsl2-validation.yml)
 
 ### 실물 16GB Windows PC에서 확인할 항목
 

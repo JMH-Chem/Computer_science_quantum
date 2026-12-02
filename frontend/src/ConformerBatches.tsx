@@ -474,6 +474,13 @@ export default function ConformerBatches({
             >
               에너지 CSV
             </a>
+            <a
+              className="secondary-button"
+              href={`/api/conformer-batches/${current.id}/export?format=sdf`}
+              download
+            >
+              SDF 저장
+            </a>
             {current.active ? (
               <button
                 className="secondary-button"

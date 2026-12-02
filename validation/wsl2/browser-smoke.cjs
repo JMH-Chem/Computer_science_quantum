@@ -192,7 +192,7 @@ async function main() {
       viewport: { width: 1440, height: 1100 },
     });
     const health = await json(context.request.get("/api/health"));
-    assert.equal(health.version, "0.5.0");
+    assert.equal(health.version, browserRequire("./package.json").version);
     const { page, spec, metrics } = await reconnectAndDownloadCube(context);
     const cancelled = await cancelQueuedAndRunning(page, spec);
     console.log(

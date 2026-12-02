@@ -44,6 +44,7 @@ export default function Settings({
   catalog,
   expert,
   firstHydrogenRun,
+  retrySubmission,
   learnerStatus,
   onShowResult,
   onDraftChange,
@@ -60,6 +61,7 @@ export default function Settings({
   catalog: Catalog;
   expert: boolean;
   firstHydrogenRun: boolean;
+  retrySubmission: boolean;
   learnerStatus: string;
   onShowResult?: () => void;
   onDraftChange: () => void;
@@ -376,22 +378,38 @@ export default function Settings({
         : "실행 가능 · 해당 조합 미검증";
   const hydrogenExample = examples.find((example) => example.id === "h2");
   const runButton = (
-    <button
-      type="button"
-      className="run-button"
-      onClick={() => {
-        if (!busy) collect();
-      }}
-      disabled={expert && busy}
-      aria-disabled={!expert && busy ? true : undefined}
-    >
-      <Play size={16} fill="currentColor" />
-      {!expert && firstHydrogenRun
-        ? "H₂ 첫 계산 시작"
-        : expert && busy
-          ? "작업을 등록하는 중…"
-          : "계산 시작"}
-    </button>
+    <>
+      {retrySubmission && (
+        <p role="status" id="pending-job-help">
+          접수 결과를 확인하지 못했습니다. 다시 보내면 이미 접수된 계산을 열고,
+          접수 전이었다면 계산을 시작합니다.
+        </p>
+      )}
+      <button
+        type="button"
+        className="run-button"
+        onClick={() => {
+          if (!busy) collect();
+        }}
+        disabled={expert && busy}
+        aria-disabled={!expert && busy ? true : undefined}
+        aria-describedby={retrySubmission ? "pending-job-help" : undefined}
+      >
+        <Play size={16} fill="currentColor" />
+        {retrySubmission
+          ? "같은 계산 요청 다시 보내기"
+          : !expert && firstHydrogenRun
+            ? "H₂ 첫 계산 시작"
+            : expert && busy
+              ? "작업을 등록하는 중…"
+              : "계산 시작"}
+      </button>
+      {retrySubmission && (
+        <button type="button" className="text-button" onClick={onDraftChange}>
+          같은 조건으로 별도 계산 준비
+        </button>
+      )}
+    </>
   );
   return (
     <aside className="settings-panel">

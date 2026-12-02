@@ -47,7 +47,8 @@ import {
   MolecularPropertyResults,
   VibrationalResults,
 } from "./PropertiesResults";
-import { api, ApiError } from "./api";
+import { api, ApiError, apiErrorText } from "./api";
+import { readJobSubmission, writeJobSubmission } from "./jobSubmission";
 import type {
   Catalog,
   Example,
@@ -137,19 +138,23 @@ export default function App() {
     moveViewFocus.current = destination;
     setView(next);
   }
-  const [spec, setSpec] = useState<Spec>(defaultSpec),
+  const [pendingJob, setPendingJob] = useState(readJobSubmission);
+  const submissionInFlight = useRef(false);
+  const [spec, setSpec] = useState<Spec>(pendingJob?.spec ?? defaultSpec),
     [examples, setExamples] = useState<Example[]>([]),
     [catalog, setCatalog] = useState<Catalog>(emptyCatalog),
     [jobs, setJobs] = useState<Job[]>([]);
   const [restoreRevision, setRestoreRevision] = useState(0);
   const [job, setJob] = useState<Job | null>(null),
     [selectedId, setSelectedId] = useState<string | null>(() =>
-      localStorage.getItem("quantum-lab.job"),
+      pendingJob ? null : localStorage.getItem("quantum-lab.job"),
     );
   const [events, setEvents] = useState<JobEvent[]>([]),
     [tab, setTab] = useState<Tab>("convergence"),
     [expert, setExpert] = useState(false),
     [error, setError] = useState(""),
+    [connectionError, setConnectionError] = useState(""),
+    [jobReadError, setJobReadError] = useState(""),
     [online, setOnline] = useState(false),
     [submitting, setSubmitting] = useState(false),
     [historyOpen, setHistoryOpen] = useState(false);
@@ -197,28 +202,42 @@ export default function App() {
   }, []);
   useEffect(() => {
     let alive = true;
-    Promise.all([
-      api<Example[]>("/examples"),
-      api<Catalog>("/catalog"),
-      api<unknown>("/health"),
-    ])
-      .then(([e, c]) => {
-        if (alive) {
+    let loadedCatalog = false;
+    let checking = false;
+    async function refreshConnection() {
+      if (checking) return;
+      checking = true;
+      void refreshJobs();
+      try {
+        if (!loadedCatalog) {
+          const [e, c] = await Promise.all([
+            api<Example[]>("/examples"),
+            api<Catalog>("/catalog"),
+            api("/health"),
+          ]);
+          if (!alive) return;
           setExamples(e);
           setCatalog(c);
-          setOnline(true);
+          loadedCatalog = true;
+        } else {
+          await api("/health");
+          if (!alive) return;
         }
-      })
-      .catch((e) => {
-        if (alive) setError(`계산 서버에 연결할 수 없습니다. ${String(e)}`);
-      });
-    void refreshJobs();
-    const interval = setInterval(() => {
-      void refreshJobs();
-      void api("/health")
-        .then(() => setOnline(true))
-        .catch(() => setOnline(false));
-    }, 4000);
+        setOnline(true);
+        setConnectionError("");
+      } catch (reason) {
+        if (!alive) return;
+        loadedCatalog = false;
+        setOnline(false);
+        setConnectionError(
+          `계산 서버 연결을 다시 확인하고 있습니다. ${apiErrorText(reason)}`,
+        );
+      } finally {
+        checking = false;
+      }
+    }
+    void refreshConnection();
+    const interval = setInterval(refreshConnection, 4000);
     return () => {
       alive = false;
       clearInterval(interval);
@@ -233,6 +252,7 @@ export default function App() {
     setVolumeJob(null);
     setVolumeBusy(false);
     setVolumeRequest({ kind: "density", index: 0, spin: 0, grid: 40 });
+    setJobReadError("");
     if (!selectedId) {
       setJob(null);
       localStorage.removeItem("quantum-lab.job");
@@ -241,72 +261,24 @@ export default function App() {
     localStorage.setItem("quantum-lab.job", selectedId);
     let alive = true;
     let source: EventSource | null = null;
-    let initial = true;
-    const update = () =>
-      api<Job>(`/jobs/${selectedId}`)
-        .then((j) => {
-          if (alive && initial) {
-            initial = false;
-            setSpec({ ...j.spec });
-            setRestoreRevision((n) => n + 1);
-          }
-          if (alive)
-            setJob((previous) =>
-              previous?.id === j.id &&
-              previous.updated_at === j.updated_at &&
-              previous.status === j.status &&
-              JSON.stringify(previous.result) === JSON.stringify(j.result)
-                ? previous
-                : j,
-            );
-          return j;
-        })
-        .catch((e) => {
-          if (!alive) return;
-          if (e instanceof ApiError && e.status === 404) {
-            setSelectedId(null);
-            setError(
-              "이 저장소에서 이전 작업을 찾을 수 없습니다. 계산 기록을 열거나 새 계산을 시작하세요.",
-            );
-          } else setError(String(e));
-        });
-    const append = (event: JobEvent) => {
-      if (!alive) return;
-      setEvents((old) =>
-        old.some((e) => e.seq === event.seq)
-          ? old
-          : [...old, event].sort((a, b) => a.seq - b.seq),
-      );
-      if (event.type === "status") {
-        void update();
-        void refreshJobs();
-      }
-    };
-    void api<JobEvent[]>(`/jobs/${selectedId}/history`)
-      .then((history) => {
-        if (alive)
-          setEvents((old) =>
-            Array.from(
-              new Map([...history, ...old].map((e) => [e.seq, e])).values(),
-            ).sort((a, b) => a.seq - b.seq),
-          );
-      })
-      .catch((e) => {
-        if (alive && !(e instanceof ApiError && e.status === 404))
-          setError(String(e));
-      });
-    void update().then((j) => {
-      if (!alive || !j || TERMINAL.has(j.status)) return;
-      source = new EventSource(`/api/jobs/${selectedId}/events`);
-      const receive = (e: MessageEvent) => {
+    let initialized = false;
+    let refreshing = false;
+    function watchEvents(jobId: string) {
+      source = new EventSource(`/api/jobs/${jobId}/events`);
+      const receive = (message: MessageEvent) => {
+        if (!alive) return;
         try {
-          const event = JSON.parse(e.data) as JobEvent;
-          append(event);
-          if (
-            event.type === "status" &&
-            TERMINAL.has(String(event.data.status))
-          )
-            source?.close();
+          const event: JobEvent = JSON.parse(message.data);
+          setEvents((old) =>
+            old.some((e) => e.seq === event.seq)
+              ? old
+              : [...old, event].sort((a, b) => a.seq - b.seq),
+          );
+          if (event.type === "status") {
+            if (TERMINAL.has(String(event.data.status))) source?.close();
+            void update();
+            void refreshJobs();
+          }
         } catch {
           /* SSE heartbeat */
         }
@@ -321,10 +293,49 @@ export default function App() {
         "stage",
         "warning",
       ].forEach((t) => source?.addEventListener(t, receive as EventListener));
-    });
-    const poll = setInterval(() => {
-      void update();
-    }, 2500);
+    }
+    async function update() {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const j = await api<Job>(`/jobs/${selectedId}`);
+        if (!alive) return;
+        if (!initialized) {
+          const history = await api<JobEvent[]>(`/jobs/${selectedId}/history`);
+          if (!alive) return;
+          setEvents(history);
+          setSpec({ ...j.spec });
+          setRestoreRevision((n) => n + 1);
+          initialized = true;
+          if (!TERMINAL.has(j.status)) watchEvents(j.id);
+        }
+        setJob((previous) =>
+          previous?.id === j.id &&
+          previous.updated_at === j.updated_at &&
+          previous.status === j.status &&
+          JSON.stringify(previous.result) === JSON.stringify(j.result)
+            ? previous
+            : j,
+        );
+        setJobReadError("");
+      } catch (reason) {
+        if (!alive) return;
+        if (reason instanceof ApiError && reason.status === 404) {
+          setSelectedId(null);
+          setError(
+            "이 저장소에서 이전 작업을 찾을 수 없습니다. 계산 기록을 열거나 새 계산을 시작하세요.",
+          );
+        } else {
+          setJobReadError(
+            `계산 기록을 다시 불러오고 있습니다. ${apiErrorText(reason)}`,
+          );
+        }
+      } finally {
+        refreshing = false;
+      }
+    }
+    void update();
+    const poll = setInterval(update, 2500);
     return () => {
       alive = false;
       source?.close();
@@ -371,8 +382,13 @@ export default function App() {
     };
   }, [volumeJob?.id, selectedId]);
   const draftRevision = useRef(0);
+  function forgetPendingJob() {
+    writeJobSubmission(null);
+    setPendingJob(null);
+  }
   function detachSelectedJob() {
     draftRevision.current++;
+    if (pendingJob) forgetPendingJob();
     setSelectedId(null);
     setJob(null);
     setQeSeriesDraft(null);
@@ -381,6 +397,7 @@ export default function App() {
   }
   function openSavedJob(id: string) {
     draftRevision.current++;
+    if (pendingJob) forgetPendingJob();
     if (id !== selectedId) setJob(null);
     setSelectedId(id);
     setTab("convergence");
@@ -388,23 +405,41 @@ export default function App() {
     openView("workbench", "result");
   }
   async function run(s: Spec) {
+    if (submissionInFlight.current) return;
+    const request = pendingJob ?? { key: crypto.randomUUID(), spec: s };
     const revision = draftRevision.current;
+    submissionInFlight.current = true;
+    writeJobSubmission(request);
+    setPendingJob(request);
     setSubmitting(true);
     setError("");
     try {
       const created = await api<Job>("/jobs", {
         method: "POST",
-        body: JSON.stringify(s),
+        headers: { "Idempotency-Key": request.key },
+        body: JSON.stringify(request.spec),
       });
+      if (!created?.id || !created.spec)
+        throw new Error("서버에서 계산 번호를 받지 못했습니다.");
       void refreshJobs();
       if (draftRevision.current !== revision) return;
+      localStorage.setItem("quantum-lab.job", created.id);
+      forgetPendingJob();
       setJob(created);
       setSelectedId(created.id);
       setTab(isResearchSpec(created.spec) ? "research" : "convergence");
     } catch (e) {
-      if (draftRevision.current === revision)
-        setError(e instanceof Error ? e.message : String(e));
+      if (draftRevision.current !== revision) return;
+      if (
+        e instanceof ApiError &&
+        e.status >= 400 &&
+        e.status < 500 &&
+        e.status !== 408
+      )
+        forgetPendingJob();
+      setError(apiErrorText(e));
     } finally {
+      submissionInFlight.current = false;
       setSubmitting(false);
     }
   }
@@ -575,14 +610,18 @@ export default function App() {
         </button>
         <span>로컬 작업 공간</span>
       </nav>
-      {error && (
+      {(error || connectionError || jobReadError) && (
         <div className="error-banner" role="alert">
           <CircleHelp size={18} />
-          <span>{error}</span>
+          <span>{error || connectionError || jobReadError}</span>
           <button
             className="icon-button"
             aria-label="알림 닫기"
-            onClick={() => setError("")}
+            onClick={() => {
+              if (error) setError("");
+              else if (connectionError) setConnectionError("");
+              else setJobReadError("");
+            }}
           >
             <X size={17} />
           </button>
@@ -621,6 +660,7 @@ export default function App() {
               pristineDraft && spec === defaultSpec && !selectedId
             }
             learnerStatus={learnerStatus}
+            retrySubmission={!!pendingJob && !submitting}
             onShowResult={
               job && TERMINAL.has(job.status)
                 ? () => {
@@ -1412,6 +1452,7 @@ export default function App() {
                 key={j.id}
                 onClick={() => {
                   draftRevision.current++;
+                  if (pendingJob) forgetPendingJob();
                   setSelectedId(j.id);
                   setJob(j);
                   closeHistory();

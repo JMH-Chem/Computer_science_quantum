@@ -166,6 +166,35 @@ def _graph_data(molecule) -> tuple[dict, bool]:
     return {"atoms": atoms, "bonds": bonds}, editable
 
 
+def generated_sdf_records(preparation: dict, preview: dict, specs: list[dict]) -> list[list[str]]:
+    """Use the original input's atom order and bonds with the stored job coordinates."""
+    from rdkit import Chem
+
+    _, molecule = _input_molecule(StructurePrepareInput.model_validate(preparation))
+    graph, _ = _graph_data(molecule)
+    if graph != preview["graph"] or Chem.MolToSmiles(molecule, isomericSmiles=True) != preview["smiles"]:
+        raise ValueError("저장된 분자의 원자 순서와 결합을 확인할 수 없습니다.")
+    molecule = Chem.AddHs(molecule)
+    symbols = [atom.GetSymbol() for atom in molecule.GetAtoms()]
+    conf_id = molecule.AddConformer(Chem.Conformer(len(symbols)))
+    conformer = molecule.GetConformer(conf_id)
+    conformer.Set3D(True)
+    params = Chem.MolWriterParams()
+    params.forceV3000 = True
+    params.precision = 15
+    records = []
+    for spec in specs:
+        atoms = spec["atoms"]
+        if [atom["symbol"] for atom in atoms] != symbols:
+            raise ValueError("SDF의 원자 순서가 저장된 계산 입력과 다릅니다.")
+        for index, atom in enumerate(atoms):
+            conformer.SetAtomPosition(index, atom["position"])
+        title = "".join(char if char.isprintable() else " " for char in spec["name"])
+        molecule.SetProp("_Name", title)
+        records.append(Chem.MolToMolBlock(molecule, params, conf_id).rstrip("\n").split("\n"))
+    return records
+
+
 def _fingerprinted(preview: dict) -> dict:
     serialized = json.dumps(preview, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return {**preview, "fingerprint": hashlib.sha256(serialized.encode()).hexdigest()}

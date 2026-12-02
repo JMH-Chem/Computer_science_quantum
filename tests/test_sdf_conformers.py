@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import io
+import json
 import time
 from copy import deepcopy
 from uuid import uuid4
@@ -39,6 +40,14 @@ def hydrogen_record(name, distance, *, start=(0, 0, 0), is_3d=True):
 
 def sdf_input(content):
     return {"format": "sdf", "filename": "hydrogen-scan.sdf", "content": content}
+
+
+def exported_molecules(client, endpoint):
+    response = client.get(f"{endpoint}/export?format=sdf")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "chemical/x-mdl-sdfile"
+    assert response.headers["content-disposition"].endswith('.sdf"')
+    return list(Chem.ForwardSDMolSupplier(io.BytesIO(response.content), removeHs=False, strictParsing=True))
 
 
 def batch_input(preparation, preview):
@@ -164,6 +173,20 @@ def test_sdf_preserves_input_names_and_geometries_through_real_quantum_ranking(t
         assert [int(row["rank"]) for row in rows] == [2, 1]
         assert [float(row["energy_hartree"]) for row in rows] == [long["energy_hartree"], short["energy_hartree"]]
         assert all(row["force_field_energy_kcal_mol"] == "" for row in rows)
+        molecules = exported_molecules(client, endpoint)
+        for mol, row, atoms in zip(molecules, batch["rows"], expected_atoms, strict=True):
+            assert mol.GetProp("_Name") == row["candidate_name"]
+            assert mol.GetProp("QUANTUM_LAB_BATCH_ID") == batch_id
+            assert json.loads(mol.GetProp("QUANTUM_LAB_MODEL_JSON")) == {
+                "method": "HF", "basis": "sto-3g", "restricted": True, "charge": 0, "spin": 0,
+            }
+            assert mol.GetProp("QUANTUM_LAB_JOB_ID") == row["job_id"]
+            assert mol.GetProp("QUANTUM_LAB_STATUS") == "succeeded"
+            assert int(mol.GetProp("QUANTUM_LAB_ORDINAL")) == row["ordinal"]
+            assert int(mol.GetProp("QUANTUM_LAB_RANK")) == row["rank"]
+            assert float(mol.GetProp("QUANTUM_LAB_ENERGY_HARTREE")) == row["energy_hartree"]
+            assert float(mol.GetProp("QUANTUM_LAB_RELATIVE_ENERGY_KCAL_MOL")) == row["relative_energy_kcal_mol"]
+            assert mol.GetConformer().GetPositions().tolist() == [atom["position"] for atom in atoms]
         assert client.post("/api/conformer-batches", json=request).json()["id"] == batch_id
 
     with TestClient(create_app(tmp_path)) as client:
@@ -179,7 +202,8 @@ def test_sdf_accepts_reordered_atoms_and_preserves_each_order_and_untitled_name(
             sdf_record(first_title, ["O", "H", "H"], [oxygen, hydrogen_a, hydrogen_b], smiles="O([H])[H]")
             + sdf_record(
                 "", ["H", "O", "H"], [hydrogen_b, oxygen, hydrogen_a], smiles="[H:12][O:99][H:11]",
-            ),
+                force_v3000=True,
+            ).replace("$$$$", ">  <QUANTUM_LAB_RANK>\noriginal value\nsecond line\n\n$$$$"),
         ),
         "filename": "water.sd",
     }
@@ -211,6 +235,20 @@ def test_sdf_accepts_reordered_atoms_and_preserves_each_order_and_untitled_name(
     named, untitled = (job["spec"]["name"] for job in batch["jobs"])
     assert len(named) <= 120 and named.startswith("물 구조") and named.endswith(" · 후보 1")
     assert untitled == request["name"] + " · 후보 2"
+    first = app.state.store.claim()
+    app.state.store.transition(first["id"], "unconverged", result={"energy_hartree": -5.0})
+    molecules = exported_molecules(client, f"/api/conformer-batches/{batch['id']}")
+    for mol, atoms, status in zip(molecules, coordinates, ["unconverged", "queued"], strict=True):
+        assert [atom.GetSymbol() for atom in mol.GetAtoms()] == [atom["symbol"] for atom in atoms]
+        assert mol.GetConformer().GetPositions().tolist() == [atom["position"] for atom in atoms]
+        assert mol.GetProp("QUANTUM_LAB_2_STATUS") == status
+        assert mol.HasProp("QUANTUM_LAB_2_COMPARISON_NOTE")
+        for key in ("RANK", "ENERGY_HARTREE", "RELATIVE_ENERGY_KCAL_MOL"):
+            assert not mol.HasProp("QUANTUM_LAB_2_" + key)
+    assert not molecules[0].HasProp("QUANTUM_LAB_RANK")
+    assert molecules[1].GetProp("QUANTUM_LAB_RANK") == "original value\nsecond line"
+    assert molecules[1].GetProp("_Name") == ""
+    assert [atom.GetAtomMapNum() for atom in molecules[1].GetAtoms()] == [12, 99, 11]
 
 
 def test_sdf_single_record_and_twelve_record_limit(tmp_path):
@@ -287,7 +325,7 @@ def test_sdf_payload_over_two_mib_is_rejected(tmp_path):
 
 
 def test_stored_v1_rdkit_batch_without_sdf_metadata_remains_readable(tmp_path):
-    preparation = StructurePrepareInput(format="smiles", content="CCCC", conformers=8)
+    preparation = StructurePrepareInput(format="smiles", content="C[C@H](O)CCC", conformers=8)
     preview = prepare_structure(preparation)
     classic_keys = (
         "name", "smiles", "charge", "spin", "rdkit_version", "force_field", "seed",
@@ -337,3 +375,10 @@ def test_stored_v1_rdkit_batch_without_sdf_metadata_remains_readable(tmp_path):
     assert [row["geometry_sha256"] for row in rows] == definition["geometry_sha256"]
     assert all(row["source"] == "rdkit" and row["candidate_name"] == "" for row in rows)
     assert all(row["rank"] == "" and row["force_field_energy_kcal_mol"] for row in rows)
+    for mol, spec in zip(exported_molecules(client, endpoint), specs, strict=True):
+        assert Chem.MolToSmiles(Chem.RemoveHs(mol), isomericSmiles=True) == classic_preview["smiles"]
+        assert [atom.GetSymbol() for atom in mol.GetAtoms()] == [atom["symbol"] for atom in spec["atoms"]]
+        assert mol.GetProp("_Name") == spec["name"]
+        assert mol.GetProp("QUANTUM_LAB_STATUS") == "queued"
+        for position, atom in zip(mol.GetConformer().GetPositions(), spec["atoms"], strict=True):
+            assert position == pytest.approx(atom["position"], abs=1e-12, rel=0)

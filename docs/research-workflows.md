@@ -30,6 +30,8 @@
 
 CSV의 `ordinal`과 `candidate_name`으로 원래 레코드를 찾고, `rank`와 `relative_energy_kcal_mol`로 계산 결과를 비교한다. JSON에는 파일명과 입력 텍스트, 원본 파일의 SHA-256, 후보별 좌표와 계산 조건이 들어 있다. [뷰테인 예제로 따라 하기](usage.md#내-sdf-파일로-비교하기)
 
+**SDF 저장**은 각 후보에 작업 ID, 상태와 계산 조건(`QUANTUM_LAB_MODEL_JSON`)을 붙인다. 비교할 수 있는 후보에는 `QUANTUM_LAB_ENERGY_HARTREE`, `QUANTUM_LAB_RELATIVE_ENERGY_KCAL_MOL`, `QUANTUM_LAB_RANK`가 들어간다. 진행 중이거나 비교에서 제외된 후보는 파일에 남고 순위와 에너지 속성은 생략된다. 가져온 SDF는 원래의 레코드 순서와 사용자 속성을 유지한다. 같은 이름의 속성이 이미 있으면 새 결과에는 `QUANTUM_LAB_2_`처럼 번호를 붙인 접두사를 사용한다.
+
 ## 용매와 분산
 
 전문가 보기의 분자 단일점에서 **암시적 용매**를 선택한다. 지원 모델은 PySCF의

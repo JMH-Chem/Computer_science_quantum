@@ -1,6 +1,6 @@
 # 현재 완성 범위와 다음 검증
 
-현재 버전은 **v0.5.0**이다. 같은 분자의 여러 3D 구조를 SDF에서 가져와 원래 좌표와 이름으로 에너지를 비교하고 CSV로 저장할 수 있다. 설치 ZIP에는 이 흐름을 따라 해 볼 뷰테인 예제가 들어 있다. [화면별 사용법](usage.md) · [공식 릴리스](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.5.0)
+현재 버전은 **v0.6.0**이다. 분자 구조에서 결합 길이와 각도를 측정하고, 뷰테인 같은 분자의 여러 후보를 계산한 뒤 구조와 에너지 순위를 하나의 SDF로 저장할 수 있다. 계산을 제출한 직후 연결이 끊기면 같은 요청을 재시도해 먼저 접수된 작업을 다시 열 수 있다. [화면별 사용법](usage.md) · [공식 릴리스](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.6.0)
 
 ## 처음 계획 대비
 

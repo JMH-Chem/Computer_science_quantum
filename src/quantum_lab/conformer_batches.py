@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 from typing import Literal
 from uuid import UUID
 
@@ -16,8 +17,14 @@ from scipy.constants import Avogadro, calorie_th, physical_constants
 from .experiment_science import _finite, _geometry_matches, _signature
 from .experiments import export_json_bundle
 from .models import JobSpec
+from .sdf_conformers import sdf_records
 from .storage import ExperimentConflict, dumps
-from .structure_prepare import StructurePreparationInput, StructurePreparationUnavailable, prepare_structure
+from .structure_prepare import (
+    StructurePreparationInput,
+    StructurePreparationUnavailable,
+    generated_sdf_records,
+    prepare_structure,
+)
 
 TEMPLATE_ID = "conformer_batch_v1"
 HARTREE_KCAL_MOL = physical_constants["Hartree energy"][0] * Avogadro / (calorie_th * 1000)
@@ -255,12 +262,61 @@ def _spreadsheet_text(value):
     return value
 
 
+def _annotated_sdf(detail: dict) -> str:
+    definition = detail["definition"]
+    if detail["source"] == "sdf":
+        source = definition["preparation"]["content"]
+        if hashlib.sha256(source.encode("utf-8")).hexdigest() != definition["preview"]["source_sha256"]:
+            raise ValueError("저장된 SDF 원본이 계산에 사용한 파일과 다릅니다.")
+        records = sdf_records(source)
+    else:
+        records = generated_sdf_records(definition["preparation"], definition["preview"], definition["expected_specs"])
+
+    # An imported file can already contain annotations, including from a previous export.
+    # Use one namespace for the whole batch so each property has the same meaning on every row.
+    fields = ("ordinal", "job_id", "status", "rank", "energy_hartree", "relative_energy_kcal_mol", "comparison_note")
+    existing = {match[1] for record in records for line in record
+                if (match := re.match(r"^>[^<>]*<([^<>]+)>", line))}
+    keys = {name.upper() for name in ("batch_id", "model_json", *fields)}
+    prefix, version = "QUANTUM_LAB_", 1
+    while any(prefix + key in existing for key in keys):
+        version += 1
+        prefix = f"QUANTUM_LAB_{version}_"
+
+    spec = definition["expected_specs"][0]
+    model = {key: spec[key] for key in ("method", "basis", "ecp", "solvent", "dispersion", "charge", "spin", "restricted")
+             if spec.get(key) is not None}
+    if spec["method"] == "DFT":
+        model.update(functional=spec["functional"], grid_level=spec["grid_level"])
+    model_json = dumps(model)
+    output = []
+    for record, row in zip(records, detail["rows"], strict=True):
+        output.extend(record)
+        if record[-1].strip() and any(line.startswith(">") for line in record):
+            output.append("")
+        values = {"batch_id": detail["id"], "model_json": model_json, **{key: row[key] for key in fields}}
+        if row["rank"] is None:
+            # A failed or incompatible job can retain a provisional SCF energy.
+            values["energy_hartree"] = None
+        for name, value in values.items():
+            if value is not None:
+                output.extend((f">  <{prefix}{name.upper()}>", str(value), ""))
+        output.append("$$$$")
+    return "\n".join(output) + "\n"
+
+
 @router.get("/{batch_id}/export")
-def export_batch(batch_id: str, request: Request, format: Literal["json", "csv"] = "json"):
+def export_batch(batch_id: str, request: Request, format: Literal["json", "csv", "sdf"] = "json"):
     detail = _detail(request, batch_id)
     if format == "json":
         content = json.dumps(export_json_bundle(request.app.state.store, detail), ensure_ascii=False, allow_nan=False)
         media = "application/json"
+    elif format == "sdf":
+        try:
+            content = _annotated_sdf(detail)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        media = "chemical/x-mdl-sdfile"
     else:
         fields = [
             "ordinal", "job_id", "status", "geometry_sha256", "rank", "force_field_energy_kcal_mol",

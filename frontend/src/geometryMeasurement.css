@@ -1,0 +1,38 @@
+.viewer-controls .measure-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  font-size: 12px;
+}
+.viewer-controls .measure-toggle[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.geometry-measurement {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--panel, white);
+  font-size: 12px;
+}
+.geometry-measurement p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+.geometry-measurement-inputs,
+.geometry-measurement-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.geometry-measurement-inputs select {
+  width: auto;
+  max-width: 100%;
+}
+.geometry-measurement-result:not(:empty) {
+  margin-top: 8px;
+}
+.geometry-measurement-result strong {
+  font-variant-numeric: tabular-nums;
+}

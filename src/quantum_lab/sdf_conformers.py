@@ -31,7 +31,7 @@ class SDFPrepareInput(BaseModel):
         return name
 
 
-def _record_lines(text: str) -> list[list[str]]:
+def sdf_records(text: str) -> list[list[str]]:
     entries, lines = [], []
     for raw in text.removeprefix("\ufeff").split("\n"):
         line = raw.removesuffix("\r")
@@ -134,7 +134,7 @@ def prepare_sdf(body: SDFPrepareInput, max_atoms: int) -> dict:
 
     candidates = []
     identity = None
-    for ordinal, lines in enumerate(_record_lines(body.content), start=1):
+    for ordinal, lines in enumerate(sdf_records(body.content), start=1):
         try:
             candidate, species = _read_candidate(lines, max_atoms)
             if identity is not None and species != identity:

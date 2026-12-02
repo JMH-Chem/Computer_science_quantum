@@ -31,21 +31,22 @@ function exampleAtoms(text: string) {
     });
 }
 
-test("uploads named SDF butane coordinates, ranks real calculations, exports CSV, and reopens a saved job", async ({
-  page,
-}, testInfo) => {
+async function startButaneBatch(
+  page: Page,
+  file: string | { name: string; mimeType: string; buffer: Buffer },
+  candidateNames: string[],
+) {
   await page.goto("/");
   await openExpertWorkbench(page);
   await page.getByLabel("예제 선택", { exact: true }).selectOption("h2");
   await page
     .getByLabel("구조 또는 계산 입력 파일", { exact: true })
-    .setInputFiles(exampleFile);
+    .setInputFiles(file);
   await expect(page.getByLabel("구조 입력 방식")).toHaveValue("sdf");
   const candidates = page.getByLabel("구조 후보");
-  await expect(candidates.locator("option")).toHaveText([
-    "1 · Butane anti",
-    "2 · Butane gauche",
-  ]);
+  await expect(candidates.locator("option")).toHaveText(
+    candidateNames.map((name, i) => `${i + 1} · ${name}`),
+  );
 
   const submission = page.waitForResponse(
     (response) =>
@@ -63,6 +64,16 @@ test("uploads named SDF butane coordinates, ranks real calculations, exports CSV
 
   const ranking = page.getByRole("region", { name: "컨포머 에너지 비교" });
   await expect(ranking.getByText(/2\/2개 비교 가능/)).toBeVisible();
+  return { created, ranking };
+}
+
+test("uploads named SDF butane coordinates, ranks real calculations, exports CSV, and reopens a saved job", async ({
+  page,
+}, testInfo) => {
+  const { created, ranking } = await startButaneBatch(page, exampleFile, [
+    "Butane anti",
+    "Butane gauche",
+  ]);
   await expect(
     ranking.getByText("butane-conformers.sdf", { exact: true }),
   ).toBeVisible();
@@ -136,4 +147,64 @@ test("uploads named SDF butane coordinates, ranks real calculations, exports CSV
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("quantum-lab.job")))
     .toBe(first.job_id);
+});
+
+test("downloads ranked SDF with original structures and energy metadata in source order", async ({
+  page,
+}, testInfo) => {
+  const input = (await readFile(exampleFile, "utf8")).replaceAll("\r\n", "\n");
+  const sourceOrder = input.split("$$$$\n").filter(Boolean).reverse();
+  const { created, ranking } = await startButaneBatch(
+    page,
+    {
+      name: "gauche-first.sdf",
+      mimeType: "chemical/x-mdl-sdfile",
+      buffer: Buffer.from(sourceOrder.map((r) => r + "$$$$\n").join("")),
+    },
+    ["Butane gauche", "Butane anti"],
+  );
+
+  const batch = await page.request.get(`/api/conformer-batches/${created.id}`);
+  expect(batch.ok()).toBe(true);
+  const { rows } = await batch.json();
+  const link = ranking.getByRole("link", { name: "SDF 저장", exact: true });
+  await expect(link).toHaveAttribute(
+    "href",
+    `/api/conformer-batches/${created.id}/export?format=sdf`,
+  );
+  await expect(link).toBeVisible();
+  await ranking.screenshot({ path: testInfo.outputPath("sdf-ranking.png") });
+  const downloading = page.waitForEvent("download");
+  await link.click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/\.sdf$/i);
+  const exported = (
+    await readFile((await download.path())!, "utf8")
+  ).replaceAll("\r\n", "\n");
+  const records = exported.split(/^\$\$\$\$\n?/m);
+  expect(records.pop()).toBe("");
+  expect(records).toHaveLength(2);
+  for (const [index, record] of records.entries()) {
+    expect(record.split("M  END\n")[0]).toBe(
+      sourceOrder[index].split("M  END\n")[0],
+    );
+    const fields = new Map(
+      [...record.matchAll(/^>[^\n<]*<([^>]+)>[^\n]*\n([^\n]*)/gm)].map(
+        (match) => [match[1], match[2]],
+      ),
+    );
+    expect(fields.get("Preparation")).toContain("RDKit ETKDGv3");
+    const row = rows.find((r: { ordinal: number }) => r.ordinal === index + 1);
+    expect(row.rank).toBe(2 - index);
+    expect(fields.get("QUANTUM_LAB_JOB_ID")).toBe(row.job_id);
+    expect(fields.get("QUANTUM_LAB_STATUS")).toBe("succeeded");
+    expect(fields.get("QUANTUM_LAB_RANK")).toBe(String(row.rank));
+    expect(Number(fields.get("QUANTUM_LAB_ENERGY_HARTREE"))).toBeCloseTo(
+      row.energy_hartree,
+      8,
+    );
+    expect(
+      Number(fields.get("QUANTUM_LAB_RELATIVE_ENERGY_KCAL_MOL")),
+    ).toBeCloseTo(row.relative_energy_kcal_mol, 6);
+  }
 });

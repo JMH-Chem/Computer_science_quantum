@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { Expand, RotateCcw } from "lucide-react";
+import { Expand, RotateCcw, Ruler } from "lucide-react";
 import { xyzText } from "./types";
 import type { Atom } from "./types";
+import GeometryMeasurement from "./GeometryMeasurement";
+import type {
+  MeasurementScene,
+  MeasurementViewer,
+  PickableModel,
+} from "./GeometryMeasurement";
 
-interface ViewerInstance {
-  addModel: (text: string, format: string) => unknown;
+interface ViewerInstance extends MeasurementViewer {
+  addModel: (text: string, format: string) => PickableModel;
   addModelsAsFrames: (text: string, format: string) => unknown;
   animate: (options: unknown) => void;
   stopAnimate: () => void;
   setStyle: (sel: unknown, style: unknown) => void;
   addLine: (line: unknown) => void;
-  addLabel: (text: string, style: unknown) => void;
   addVolumetricData: (data: string, format: string, spec: unknown) => void;
   zoomTo: () => void;
   zoom: (factor: number) => void;
   rotate: (angle: number, axis: string) => void;
-  render: () => void;
   resize: () => void;
   clear: () => void;
   getView: () => number[];
@@ -52,6 +56,10 @@ export default function Viewer({
     [repeat, setRepeat] = useState(1),
     [reset, setReset] = useState(0),
     [ready, setReady] = useState(false);
+  const [measureOpen, setMeasureOpen] = useState(false);
+  const [measurementScene, setMeasurementScene] =
+    useState<MeasurementScene | null>(null);
+  const canMeasure = !lattice && !animateMode && atoms.length >= 2;
   const geometryKey = JSON.stringify({ atoms, lattice, repeat, reset });
   const modeKey = JSON.stringify(modeDisplacements ?? null);
   useEffect(() => {
@@ -128,6 +136,7 @@ export default function Viewer({
                 });
       }
       const displacement = JSON.parse(modeKey) as number[][] | null;
+      let pickableModel: PickableModel | null = null;
       if (
         animateMode &&
         displacement &&
@@ -151,7 +160,7 @@ export default function Viewer({
           );
         });
         viewer.addModelsAsFrames(frames.join(""), "xyz");
-      } else viewer.addModel(xyzText(points), "xyz");
+      } else pickableModel = viewer.addModel(xyzText(points), "xyz");
       viewer.setStyle(
         {},
         {
@@ -235,8 +244,12 @@ export default function Viewer({
       if (animateMode && displacement && !lattice)
         viewer.animate({ loop: "forward", interval: 40 });
       lastGeometry.current = geometryKey;
+      setMeasurementScene(
+        pickableModel && !lattice ? { viewer, model: pickableModel } : null,
+      );
       setError("");
     } catch (e) {
+      setMeasurementScene(null);
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [
@@ -250,56 +263,75 @@ export default function Viewer({
     modeAmplitude,
   ]);
   return (
-    <div className="viewer-shell">
-      <div
-        ref={host}
-        className="molecule-viewer"
-        aria-label="분자 및 결정 3D 구조"
-      />
-      <div className="viewer-axis">
-        <span className="axis-z">z</span>
-        <span className="axis-y">y</span>
-        <span className="axis-x">x</span>
-        <i />
-      </div>
-      <div className="viewer-controls">
-        {lattice && (
-          <select
-            aria-label="단위격자 반복"
-            value={repeat}
-            onChange={(e) => setRepeat(Number(e.target.value))}
-          >
-            <option value={1}>1 × 1 × 1</option>
-            <option value={2}>2 × 2 × 2</option>
-            <option value={3}>3 × 3 × 3</option>
-          </select>
-        )}
-        <button
-          className="icon-button"
-          title="시점 초기화"
-          aria-label="시점 초기화"
-          onClick={() => setReset((n) => n + 1)}
-        >
-          <RotateCcw size={16} />
-        </button>
-        <button
-          className="icon-button"
-          title="구조 확대"
-          aria-label="구조 확대"
-          onClick={() => {
-            view.current?.zoomTo();
-            view.current?.render();
-          }}
-        >
-          <Expand size={16} />
-        </button>
-      </div>
-      <div className="viewer-caption">드래그하여 회전 · 스크롤하여 확대</div>
-      {error && (
-        <div className="viewer-error" role="alert">
-          {error}
+    <>
+      <div className="viewer-shell">
+        <div
+          ref={host}
+          className="molecule-viewer"
+          aria-label="분자 및 결정 3D 구조"
+        />
+        <div className="viewer-axis">
+          <span className="axis-z">z</span>
+          <span className="axis-y">y</span>
+          <span className="axis-x">x</span>
+          <i />
         </div>
+        <div className="viewer-controls">
+          {canMeasure && (
+            <button
+              type="button"
+              className="icon-button measure-toggle"
+              aria-expanded={measureOpen}
+              onClick={() => setMeasureOpen(!measureOpen)}
+            >
+              <Ruler size={15} aria-hidden /> 측정
+            </button>
+          )}
+          {lattice && (
+            <select
+              aria-label="단위격자 반복"
+              value={repeat}
+              onChange={(e) => setRepeat(Number(e.target.value))}
+            >
+              <option value={1}>1 × 1 × 1</option>
+              <option value={2}>2 × 2 × 2</option>
+              <option value={3}>3 × 3 × 3</option>
+            </select>
+          )}
+          <button
+            className="icon-button"
+            title="시점 초기화"
+            aria-label="시점 초기화"
+            onClick={() => setReset((n) => n + 1)}
+          >
+            <RotateCcw size={16} />
+          </button>
+          <button
+            className="icon-button"
+            title="구조 확대"
+            aria-label="구조 확대"
+            onClick={() => {
+              view.current?.zoomTo();
+              view.current?.render();
+            }}
+          >
+            <Expand size={16} />
+          </button>
+        </div>
+        <div className="viewer-caption">드래그하여 회전 · 스크롤하여 확대</div>
+        {error && (
+          <div className="viewer-error" role="alert">
+            {error}
+          </div>
+        )}
+      </div>
+      {canMeasure && measureOpen && (
+        <GeometryMeasurement
+          key={atoms.map((atom) => atom.symbol).join(",")}
+          atoms={atoms}
+          scene={measurementScene}
+        />
       )}
-    </div>
+    </>
   );
 }

@@ -11,6 +11,8 @@ $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'Run this script from PowerShell 7 on the Windows host.' }
 
 $repo = Split-Path $PSScriptRoot -Parent
+$releaseVersion = (Get-Content -Raw -LiteralPath (Join-Path $repo 'frontend/package.json') | ConvertFrom-Json).version
+if ($releaseVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable release version in frontend/package.json.' }
 $output = (New-Item -Path $OutputDirectory -ItemType Directory -Force).FullName
 $evidence = (New-Item -Path (Join-Path $output ('quantum-lab-wsl2-' + [guid]::NewGuid().ToString('N'))) -ItemType Directory).FullName
 $hostWork = (New-Item -Path (Join-Path ([IO.Path]::GetTempPath()) ('quantum-lab-browser-' + [guid]::NewGuid().ToString('N'))) -ItemType Directory).FullName
@@ -78,8 +80,8 @@ function Confirm-TestServer($Launch) {
             Start-Sleep -Milliseconds 500
         }
     }
-    if ($health.status -ne 'ok' -or $health.version -ne '0.5.0') {
-        throw "Windows could not contact Quantum Lab 0.5.0 through localhost. $lastError"
+    if ($health.status -ne 'ok' -or $health.version -ne $releaseVersion) {
+        throw "Windows could not contact Quantum Lab $releaseVersion through localhost. $lastError"
     }
     $guestJob = Invoke-RestMethod "$base/api/jobs/$($checkJob.job_id)" -TimeoutSec 4
     if ($guestJob.id -ne $checkJob.job_id -or $guestJob.spec.name -ne $spec.name -or
@@ -155,13 +157,22 @@ try {
     & $node --version
     if ($LASTEXITCODE -ne 0) { throw 'Unable to run Windows Node.js.' }
 
+    $release = Invoke-RestMethod "https://api.github.com/repos/JMH-Chem/Computer_science_quantum/releases/tags/v$releaseVersion" -TimeoutSec 30
+    $assetName = "quantum-lab-$releaseVersion-linux.zip"
+    $assets = @($release.assets | Where-Object { $_.name -ceq $assetName -and $_.state -eq 'uploaded' })
+    if ($release.tag_name -cne "v$releaseVersion" -or $release.draft -or $assets.Count -ne 1 -or
+        $assets[0].digest -cnotmatch '^sha256:[a-f0-9]{64}$') {
+        throw "The public v$releaseVersion release does not provide a SHA-256 digest for $assetName."
+    }
+    $digest = $assets[0].digest.Substring(7)
+    Write-Host "Public release: $assetName, SHA-256 $digest"
     $linuxWork = (& $wsl @wslArgs --exec mktemp -d /tmp/quantum-lab-wsl2.XXXXXXXX | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $linuxWork -notmatch '^/tmp/quantum-lab-wsl2\.[A-Za-z0-9]{8}$') {
         throw 'Unable to allocate an isolated directory in the guest Linux filesystem.'
     }
     $installer = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'wsl2/install-release.sh')
     $installArgs = $wslArgs + @('--exec', 'env', "UV_CACHE_DIR=$linuxWork/uv-cache",
-                                "UV_PYTHON_INSTALL_DIR=$linuxWork/uv-python", 'bash', '-s', '--', $linuxWork)
+                                "UV_PYTHON_INSTALL_DIR=$linuxWork/uv-python", 'bash', '-s', '--', $linuxWork, $releaseVersion, $digest)
     if ((Invoke-GuestScript $installArgs $installer) -ne 0) { throw 'The checked release failed to install inside WSL2.' }
 
     # A unique job proves Windows reaches the server using this run's guest data directory.
@@ -200,9 +211,10 @@ try {
     $env:npm_config_cache = Join-Path $hostWork 'npm-cache'
     & $npm --prefix $frontend ci --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) { throw 'Unable to install the locked Windows browser test dependencies.' }
-    $tests = 'actual H2 calculation|actual diamond bands|actual diamond DOS|real three-basis water run|group cancellation|uploads named SDF'
+    $tests = 'actual H2 calculation|actual diamond bands|actual diamond DOS|real three-basis water run|group cancellation|uploads named SDF|downloads ranked SDF|measures molecular geometry|job recovery:'
     & $npm --prefix $frontend run test:e2e -- e2e/workflows.spec.ts e2e/experiments.spec.ts e2e/advanced.spec.ts `
-        e2e/sdf-conformer-batch.spec.ts --grep $tests --output (Join-Path $evidence 'browser-artifacts')
+        e2e/sdf-conformer-batch.spec.ts e2e/geometry-measurement.spec.ts e2e/job-recovery.spec.ts `
+        --grep $tests --output (Join-Path $evidence 'browser-artifacts')
     if ($LASTEXITCODE -ne 0) { throw 'The Windows browser checks failed.' }
     $browserSmoke = Join-Path $PSScriptRoot 'wsl2/browser-smoke.cjs'
     $browserReport = Join-Path $evidence 'windows-browser-smoke.json'
@@ -257,12 +269,12 @@ try {
     $restartReport | ConvertTo-Json | Set-Content (Join-Path $evidence 'windows-server-restart.json')
     if ($env:GITHUB_STEP_SUMMARY) {
         @(
-            '## Quantum Lab 0.5.0 on WSL2',
+            "## Quantum Lab $releaseVersion on WSL2",
             '',
             "- Windows browser: $($browser.Name) $($metrics.browser_version), host platform $($metrics.browser_host_platform)",
             "- App ran inside Ubuntu as non-root UID $uid.",
             "- Windows loopback: $base returned version $($health.version) and matched the unique H₂ job created in the guest.",
-            '- Browser checks passed for H₂, diamond bands/DOS, water basis comparison, cancellation, and SDF ranking.',
+            '- Browser checks passed for H₂, diamond bands/DOS, water basis comparison, cancellation, SDF result export, molecular geometry measurement, and connection and job recovery.',
             "- H₂ survived a closed tab while $($metrics.hydrogen_reconnect.detached_status) and yielded $($metrics.hydrogen_reconnect.energy_hartree) Eh.",
             "- CUBE grid was $($metrics.hydrogen_reconnect.cube_grid -join ' × '). Queued and running jobs ended as $($metrics.cancelled.queued) and $($metrics.cancelled.running).",
             '- After the app server restarted, the completed H₂ result and JSON/CSV exports were preserved. The previously running diamond job was interrupted.'

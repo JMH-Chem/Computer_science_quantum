@@ -2,7 +2,7 @@
 
 분자와 작은 결정의 양자화학 계산을 실행하고, 수렴 과정과 전자구조를 브라우저에서 탐색하는 로컬 연구·학습 프로그램입니다. Python/PySCF 계산부와 React 화면을 사용합니다. 외부 AI 서비스나 GPU가 필요하지 않습니다.
 
-**[화면으로 따라 하는 사용법](docs/usage.md)** · [설치 없이 수소 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/) · [Linux 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.5.0/quantum-lab-0.5.0-linux.zip)
+**[화면으로 따라 하는 사용법](docs/usage.md)** · [설치 없이 수소 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/) · [Linux 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.6.0/quantum-lab-0.6.0-linux.zip)
 
 처음이라면 체험에서 두 수소 원자 사이의 거리를 바꿔 보세요. 원자 그림과 에너지 그래프가 함께 바뀝니다. 내 컴퓨터에서 같은 값을 직접 계산하려면 사용법의 **수소 분자 계산하기**부터 따라가세요.
 
@@ -20,19 +20,19 @@
 
 **SCF 반복은 실제 시간이 아닙니다.** 화면은 계산 중 에너지 상승과 진동도 그대로 보여줍니다. TDDFT의 여기 에너지·전이 세기와 교육용 S1→S0 모식도는 실제 들뜬 상태 이완 궤적이나 수명 계산과 구분합니다.
 
-## 기능과 지원 범위 — v0.5.0
+## 기능과 지원 범위 — v0.6.0
 
 | 대상 | 현재 계산과 탐색 |
 | --- | --- |
 | 분자 | RHF/UHF, RKS/UKS, 구조 최적화, 닫힌껍질 singlet TDA·TDDFT, SCF 이력, 밀도·오비탈, 여기 에너지·흡수 스펙트럼·NTO |
 | 전자 상관 | 닫힌껍질 RHF 기준 MP2·CCSD·CCSD(T)·CISD·FCI·CASCI·CASSCF·CASCI 기준 NEVPT2, 동결 궤도·활성 공간 설정 |
 | 추가 응답·진동 | HF-TDA(CIS)·TDHF, singlet EOM-EE-CCSD 여기 에너지, 조화 진동·선택적 IR·정상 모드 시각화·조건부 RRHO 열화학 |
-| 분자 물성 | Mulliken·Löwdin 전하, 쌍극자, 스핀 진단, 실제 최종 구조로 새 계산 |
+| 분자 물성·구조 | Mulliken·Löwdin 전하, 쌍극자, 스핀 진단, 3D에서 원자 간 거리·결합각·이면각 측정, 실제 최종 구조로 새 계산 |
 | 주기계 | 작은 중성 3차원 비금속 결정의 PBE, GTH 기저·가상퍼텐셜, k점, 가전자 밀도·밴드·DOS·표본 직접/간접 갭 |
 | 자체 교육 계산기 | PySCF 원자 궤도 적분과 NumPy로 직접 구현한 RHF 반복, 행렬·수렴 과정 비교 |
 | 학습 실험 | 기저·DFT 격자·함수형·H₂ 결합 거리·결정 k점·FFT 격자·상관 방법의 7종 비교, 예측·그래프·해석·이력 |
 | 공통 | XYZ/CIF 입력, 학습·전문가 보기, 조건 비교, 실행·취소·재접속, HTML 보고서·CSV·재현용 ZIP·명령행 실행 |
-| 구조 준비 | 내장 분자 이름·SMILES·원자/결합 편집, RDKit 3D 후보 생성, SDF에 저장한 컨포머 가져오기·에너지 순위, 결정 표면·초격자·공공 구조 생성 |
+| 구조 준비 | 내장 분자 이름·SMILES·원자/결합 편집, RDKit 3D 후보 생성, SDF 컨포머 가져오기·계산 결과를 붙인 SDF 저장, 결정 표면·초격자·공공 구조 생성 |
 | 연구 작업 | 분자 단일점 ddCOSMO·D3(BJ), 전이상태 최적화·양방향 IRC, 사용자 설정 Quantum ESPRESSO의 결정 단일점·셀 최적화·고정 셀 MD |
 
 첫 예제는 H₂, H₂O, 포름알데히드, 다이아몬드입니다. 기본 기저·격자·k점은 작은 예제를 빠르게 탐색하기 위한 값입니다. 연구에 사용할 때는 기저, 수치 격자, k점과 수렴 허용오차를 별도로 검증해야 합니다.
@@ -47,7 +47,7 @@ v0.3.1에서는 낮은 여기 상태가 누락될 수 있는 응답 계산을 �
 
 ## 설치와 실행
 
-Linux x86-64에서는 [v0.5.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.5.0/quantum-lab-0.5.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 해당 폴더에서 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
+Linux x86-64에서는 [v0.6.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.6.0/quantum-lab-0.6.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 해당 폴더에서 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
 
 ```bash
 bash install-linux.sh
@@ -89,14 +89,14 @@ uv run quantum-lab serve
 
    ```bash
    cd ~
-   curl -fLO https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.5.0/quantum-lab-0.5.0-linux.zip
-   unzip quantum-lab-0.5.0-linux.zip -d quantum-lab-0.5.0
-   cd quantum-lab-0.5.0
+   curl -fLO https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.6.0/quantum-lab-0.6.0-linux.zip
+   unzip quantum-lab-0.6.0-linux.zip -d quantum-lab-0.6.0
+   cd quantum-lab-0.6.0
    bash install-linux.sh
    .quantum-lab-venv/bin/quantum-lab serve
    ```
 
-3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 첫 화면을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에 실행할 때는 Ubuntu에서 `cd ~/quantum-lab-0.5.0` 후 마지막 서버 명령만 실행하면 같은 계산 기록을 다시 열 수 있습니다. [내 컴퓨터의 Quantum Lab 열기](http://127.0.0.1:8000/)
+3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 첫 화면을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에 실행할 때는 Ubuntu에서 `cd ~/quantum-lab-0.6.0` 후 마지막 서버 명령만 실행하면 같은 계산 기록을 다시 열 수 있습니다. [내 컴퓨터의 Quantum Lab 열기](http://127.0.0.1:8000/)
 
 GitHub의 16 GiB급 Windows Server 2025 가상 머신에서 v0.5.0을 설치하고 Windows용 Chrome으로 H₂·물·다이아몬드 계산, SDF 비교, 파일 내보내기와 서버 재시작 후 기록 복원을 확인했습니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [WSL2 검증 기록](docs/validation.md#wsl2-확인표)
 
@@ -170,7 +170,7 @@ uv run python scripts/package_release.py
 ```bash
 uv venv --python 3.12 .venv
 uv pip sync --python .venv/bin/python --require-hashes requirements.lock.txt
-uv pip install --python .venv/bin/python --no-deps quantum_lab-0.5.0-py3-none-any.whl
+uv pip install --python .venv/bin/python --no-deps quantum_lab-0.6.0-py3-none-any.whl
 .venv/bin/quantum-lab serve
 ```
 
@@ -178,7 +178,8 @@ wheel에는 화면 자산이 들어 있으므로 설치한 컴퓨터에서 Node.
 
 ## 내 입력으로 반복 계산하기
 
-- **분자 컨포머**는 전문가 보기의 **분자 구조 만들기**에서 생성하거나 SDF 파일로 가져옵니다. 외부 도구에서 정한 후보 이름과 원자 좌표를 유지한 채 같은 조건의 단일점 계산을 실행하고, 상대 에너지 순위를 CSV로 저장할 수 있습니다. [예제 SDF로 따라 하기](docs/usage.md#내-sdf-파일로-비교하기)
+- **분자 구조 측정**은 3D 창에서 원자를 순서대로 선택해 거리(Å), 결합각(°), 이면각(°)을 읽습니다. [물 분자의 결합각 재기](docs/usage.md#물-분자의-결합각-재기)
+- **분자 컨포머**는 전문가 보기의 **분자 구조 만들기**에서 생성하거나 SDF 파일로 가져옵니다. 같은 조건으로 계산한 뒤 구조에 에너지와 순위를 붙여 SDF로 저장하거나, 순위표를 CSV로 내보낼 수 있습니다. [예제 SDF로 따라 하기](docs/usage.md#내-sdf-파일로-비교하기)
 - **평면파 수렴 비교**는 전문가 보기에서 Quantum ESPRESSO 고정 셀 단일점의 세 축 k점 또는 컷오프를 설정해 시작합니다. 변수 하나만 바꾼 계산들의 원자당 에너지 차이를 확인하고 CSV로 저장합니다.
 - **계산 입력 복원**은 설정의 **XYZ / CIF / JSON**에서 결과 JSON 또는 재현 ZIP 안의 `input.json`을 선택합니다. 입력과 조건을 확인한 뒤 새 계산을 실행합니다. 명령행에서도 `quantum-lab run 파일명.json`으로 재실행할 수 있습니다.
 

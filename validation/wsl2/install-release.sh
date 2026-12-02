@@ -2,8 +2,8 @@
 # Install the public Linux distribution in an isolated WSL/Linux directory.
 set -euo pipefail
 
-if [[ $# -ne 1 || $1 != /* ]]; then
-    printf '%s\n' 'Usage: bash install-release.sh /absolute/linux/work-directory' >&2
+if [[ $# -lt 1 || $# -gt 3 || $1 != /* ]]; then
+    printf '%s\n' 'Usage: bash install-release.sh /absolute/linux/work-directory [version [published-sha256]]' >&2
     exit 2
 fi
 
@@ -17,9 +17,13 @@ if [[ $(uname -sm) != "Linux x86_64" ]]; then
     exit 2
 fi
 
-asset="quantum-lab-0.5.0-linux.zip"
-asset_sha256="e475f2472647008681d658ef32b7951a076a2c4078dfbc8506ccf261695d84e3"
-release_url="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.5.0"
+version=${2:-0.6.0}
+if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    printf '%s\n' 'Expected a stable Quantum Lab version (for example, 0.6.0).' >&2
+    exit 2
+fi
+asset="quantum-lab-$version-linux.zip"
+release_url="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v$version"
 mkdir -p -- "$workspace"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$workspace/uv-cache}"
 export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$workspace/uv-python}"
@@ -41,6 +45,13 @@ if ! command -v uv >/dev/null; then
 fi
 
 curl --fail --silent --show-error --location --retry 2 \
+    "$release_url/SHA256SUMS" --output "$workspace/release-checksums.txt"
+asset_sha256=$(awk -v asset="$asset" '$2 == asset && NF == 2 {print $1}' "$workspace/release-checksums.txt")
+if [[ ! $asset_sha256 =~ ^[a-f0-9]{64}$ || ( $# == 3 && $asset_sha256 != "$3" ) ]]; then
+    printf '%s\n' "Missing or inconsistent release digest for $asset." >&2
+    exit 1
+fi
+curl --fail --silent --show-error --location --retry 2 \
     "$release_url/$asset" --output "$workspace/$asset"
 check_sha256 "$asset_sha256" "$asset"
 mkdir -- "$workspace/release"
@@ -49,10 +60,11 @@ bash "$workspace/release/install-linux.sh"
 
 installed="$workspace/release/.quantum-lab-venv/bin"
 "$installed/python" -I -c '
+import sys
 from importlib.metadata import version
 from quantum_lab import __version__
 
-if version("quantum-lab") != "0.5.0" or __version__ != "0.5.0":
-    raise SystemExit("Expected the installed Quantum Lab v0.5.0 release")
-'
+if version("quantum-lab") != sys.argv[1] or __version__ != sys.argv[1]:
+    raise SystemExit(f"Expected the installed Quantum Lab v{sys.argv[1]} release")
+' "$version"
 env -u PYTHONPATH -u PYTHONHOME "$installed/quantum-lab" doctor --json | tee "$workspace/doctor.json"
