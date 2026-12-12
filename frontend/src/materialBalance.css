@@ -1,0 +1,45 @@
+.material-balance {
+  border-block: 1px solid var(--border);
+  padding-block: 12px;
+  margin-block: 14px;
+  line-height: 1.55;
+}
+.material-balance summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.material-balance fieldset,
+.material-balance-answer {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 10px;
+}
+.material-balance p {
+  margin: 0;
+}
+.material-balance-jobs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+.material-balance .field,
+.material-balance select {
+  min-width: 0;
+  width: 100%;
+}
+.material-balance .secondary-button {
+  justify-self: start;
+}
+.material-balance [role="alert"] {
+  color: var(--danger, #a52f22);
+  margin-top: 10px;
+}
+.material-balance-answer code {
+  overflow-wrap: anywhere;
+}
+.material-balance-answer strong {
+  font-size: 1.15rem;
+}

@@ -31,6 +31,7 @@ from .periodic_analysis import (
     retained_orbital_mask,
     sampled_band_edges,
     sampled_dos,
+    sampled_pdos,
 )
 
 HARTREE_TO_EV = 27.211386245988
@@ -71,6 +72,8 @@ def _validate(spec: dict) -> None:
         raise ValueError("PBE와 함께 검증한 가상퍼텐셜은 GTH-PBE입니다.")
     if spec.get("task", "single_point") not in {"single_point", "bands"}:
         raise ValueError("주기계는 고정 구조 단일점 계산과 밴드 구조를 지원합니다.")
+    if spec.get("optical_dielectric") and spec.get("task") != "bands":
+        raise ValueError("광학 유전 응답은 밴드 계산에서 선택하세요.")
     lattice = np.asarray(spec.get("lattice"), dtype=float)
     if lattice.shape != (3, 3) or not np.isfinite(lattice).all() or abs(np.linalg.det(lattice)) < 1e-6:
         raise ValueError("부피가 0이 아닌 3차원 격자 벡터가 필요합니다.")
@@ -249,6 +252,14 @@ def run(spec: dict, emit: Callable[[str, dict], None], workdir: Path) -> dict:
             raise ValueError("DOS의 보존 상태 수 또는 가전자 수 적분이 계산된 상태와 일치하지 않습니다.")
         dos["nominal_states"] = 2 * cell.nao_nr()
         result["sampled_dos"] = dos
+        try:
+            result["sampled_pdos"] = sampled_pdos(
+                dos, mf.mo_energy, mf.mo_occ, mf.mo_coeff, mf.get_ovlp(), cell.ao_labels(fmt=False), scf_valid,
+            )
+        except (ValueError, np.linalg.LinAlgError) as error:
+            message = f"PDOS를 제공할 수 없어 전체 DOS를 유지합니다. {error}"
+            warnings.append(message)
+            emit("warning", {"message": message})
     result["sampled_band_edges"] = sampled_band_edges(
         mf.mo_energy, cell.get_scaled_kpts(kpts), nocc,
     )
@@ -309,6 +320,19 @@ def run(spec: dict, emit: Callable[[str, dict], None], workdir: Path) -> dict:
             path_energies=band_energy, path_points=path.kpts,
         )
     result["analysis_artifacts"] = []
+    if spec.get("optical_dielectric"):
+        from .optical_dielectric import optical_dielectric
+
+        try:
+            optical = optical_dielectric(mf, kpts, nocc, scf_valid, workdir, emit)
+        except (ValueError, np.linalg.LinAlgError) as error:
+            message = f"광학 유전 응답 계산을 중단하고 밴드 결과를 유지합니다. {error}"
+            warnings.append(message)
+            emit("warning", {"message": message})
+        else:
+            result["optical_dielectric"] = optical
+            result["analysis_artifacts"].append("optical-dielectric.csv")
+            warnings.extend(optical["limitations"])
     if "sampled_dos" in result:
         with (workdir / "sampled-dos.csv").open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream)
@@ -318,6 +342,16 @@ def run(spec: dict, emit: Callable[[str, dict], None], workdir: Path) -> dict:
             writer.writerows(zip(dos["energy_ev"], dos["density_states_per_ev"],
                                 dos["occupied_density_states_per_ev"], strict=True))
         result["analysis_artifacts"].append("sampled-dos.csv")
+    if "sampled_pdos" in result:
+        channels = result["sampled_pdos"]["channels"]
+        with (workdir / "sampled-pdos.csv").open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["energy_ev_relative_to_scf_vbm", *(
+                f"{c['atom_index'] + 1}_{c['symbol']}_{c['angular_momentum']}_states_per_ev_per_cell"
+                for c in channels
+            )])
+            writer.writerows(zip(dos["energy_ev"], *(c["density_states_per_ev"] for c in channels), strict=True))
+        result["analysis_artifacts"].append("sampled-pdos.csv")
     (workdir / "band-edges.json").write_text(
         json.dumps(result["sampled_band_edges"], ensure_ascii=False, indent=2), encoding="utf-8",
     )

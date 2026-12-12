@@ -11,7 +11,11 @@ import numpy as np
 from ase.data import atomic_numbers
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .analysis_options import AnalysisOptions
+from .emission_options import EmissionOptions
 from .pes_options import PesScanOptions
+from .population_options import PopulationOptions
+from .qe_relativistic import QeRelativisticOptions
 
 QE_KMESH_AXIS_LIMIT = 16
 QE_KMESH_MAX_POINTS = 512
@@ -65,7 +69,7 @@ class JobSpec(BaseModel):
     domain: Literal["molecule", "crystal"] = "molecule"
     task: Literal[
         "single_point", "optimize", "tda", "tddft", "tdhf", "eomccsd", "frequencies", "bands",
-        "educational_rhf", "transition_state", "irc", "cell_optimize", "molecular_dynamics", "volume", "pes_scan", "phonons",
+        "educational_rhf", "transition_state", "irc", "cell_optimize", "molecular_dynamics", "volume", "pes_scan", "phonons", "analysis", "emission", "population",
     ] = "single_point"
     atoms: list[Atom] = Field(min_length=1, max_length=200)
     lattice: tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]] | None = None
@@ -106,6 +110,17 @@ class JobSpec(BaseModel):
     qe_md_steps: int | None = Field(default=None, ge=1, le=50, exclude_if=lambda value: value is None)
     qe_md_timestep_fs: float | None = Field(default=None, ge=0.1, le=2, exclude_if=lambda value: value is None)
 
+    analysis: AnalysisOptions | None = Field(default=None, exclude_if=lambda value: value is None)
+    emission: EmissionOptions | None = Field(default=None, exclude_if=lambda value: value is None)
+    population: PopulationOptions | None = Field(default=None, exclude_if=lambda value: value is None)
+    tst_wigner: bool = Field(default=False, exclude_if=lambda v: not v)
+    qrrho_cutoff_cm1: float | None = Field(default=None, ge=1, le=500, exclude_if=lambda v: v is None)
+    isotope_mass_numbers: list[Annotated[int, Field(strict=True, ge=0, le=300)]] | None = Field(
+        default=None, min_length=2, max_length=30, exclude_if=lambda v: v is None,
+    )
+    qe_relativistic: QeRelativisticOptions | None = Field(default=None, exclude_if=lambda value: value is None)
+    optical_dielectric: bool = Field(default=False, exclude_if=lambda value: not value)
+    phonon_supercell: int | None = Field(default=None, ge=2, le=4, strict=True, exclude_if=lambda v: v is None)
     pes_scan: PesScanOptions | None = Field(default=None, exclude_if=lambda value: value is None)
     tst_temperatures_kelvin: list[Annotated[float, Field(ge=1, le=5000)]] | None = Field(
         default=None, min_length=1, max_length=12, exclude_if=lambda value: value is None,
@@ -120,6 +135,31 @@ class JobSpec(BaseModel):
 
     @model_validator(mode="after")
     def scientific_options(self):
+        for name in ("analysis", "emission", "population"):
+            options = getattr(self, name)
+            if (self.task == name) != (options is not None):
+                raise ValueError(f"작업과 세부 옵션이 일치해야 합니다 ({name}).")
+            if options is not None:
+                options.validate_spec(self)
+        if self.tst_wigner and not self.tst_temperatures_kelvin:
+            raise ValueError("Wigner 보정은 TST 온도를 지정한 경우에만 가능합니다.")
+        if self.qrrho_cutoff_cm1 is not None and self.task != "frequencies" and not self.tst_temperatures_kelvin:
+            raise ValueError("준조화 보정은 진동 또는 온도별 TST 계산에만 지정하세요.")
+        masses = self.isotope_mass_numbers
+        if masses is not None and (self.task != "frequencies" or len(masses) != len(self.atoms) or not any(masses)):
+            raise ValueError("진동 작업에서 원자별 질량수를 지정하세요. 0은 평균 질량입니다.")
+        if self.qe_relativistic:
+            self.qe_relativistic.validate_spec(self)
+        if self.optical_dielectric and (self.task != "bands" or self.crystal_engine == "espresso"):
+            raise ValueError("광학 유전함수는 PySCF 결정 밴드 작업에서 선택하세요.")
+        if self.phonon_supercell:
+            n = self.phonon_supercell
+            if self.task != "phonons" or len(self.atoms) * n**3 > 96 or any(k % n for k in self.kmesh):
+                raise ValueError("포논 초격자는 최대 96원자이며 각 k점 격자는 초격자 배수로 지정하세요.")
+        if self.task in {"frequencies", "irc", "transition_state"} and not self.restricted and (
+            not self.spin or self.raman_activities or sum(atomic_numbers[a.symbol] for a in self.atoms) - self.charge <= self.spin
+        ):
+            raise ValueError("열린껍질 진동·반응은 양의 스핀과 α·β 점유가 필요하며 Raman은 지원하지 않습니다.")
         if (self.task == "pes_scan") != (self.pes_scan is not None):
             raise ValueError("완화 PES 스캔 작업에 좌표 종류, 원자 번호와 목표값을 지정하세요.")
         if self.pes_scan:
@@ -207,10 +247,10 @@ class JobSpec(BaseModel):
             raise ValueError("D3(BJ)는 PBE, PBE0 또는 B3LYP에서 선택하세요.")
         if self.task in {"transition_state", "irc"} and (
             self.domain != "molecule" or self.method not in {"HF", "DFT"} or self.ecp
-            or not self.restricted or self.spin or not 3 <= len(self.atoms) <= 30
+            or not 3 <= len(self.atoms) <= 30
             or (self.method == "DFT" and self.functional.upper() not in {"PBE", "PBE0", "B3LYP"})
         ):
-            raise ValueError("전이상태와 IRC는 ECP 없는 닫힌껍질 3~30원자 분자의 HF 또는 PBE/PBE0/B3LYP를 지원합니다.")
+            raise ValueError("전이상태와 IRC는 ECP 없는 3~30원자 분자의 HF 또는 PBE/PBE0/B3LYP를 지원합니다.")
         elements = {a.symbol for a in self.atoms}
         if isinstance(self.basis, dict) and elements - self.basis.keys():
             raise ValueError("모든 원소에 대해 기저를 지정하세요.")
@@ -257,7 +297,7 @@ class JobSpec(BaseModel):
                 if espresso:
                     raise ValueError("Quantum ESPRESSO는 중성 결정을 지원합니다. 공선 스핀은 원자별 초기 자화율로 지정하세요.")
                 raise ValueError("첫 버전의 주기계는 중성 닫힌껍질만 지원합니다.")
-            if not espresso and self.task not in {"single_point", "bands", "volume"}:
+            if not espresso and self.task not in {"single_point", "bands", "volume", "analysis"}:
                 raise ValueError("주기계는 고정 구조 DFT와 밴드 계산을 지원합니다.")
             if espresso and (self.method != "DFT" or self.functional.upper() != "PBE" or self.ecp):
                 raise ValueError("Quantum ESPRESSO 경로는 PBE와 설정된 UPF 가상퍼텐셜을 사용합니다.")
@@ -282,7 +322,7 @@ class JobSpec(BaseModel):
                 raise ValueError("분자 계산에는 k점 격자를 적용하지 않습니다.")
         correlated = self.method not in {"HF", "DFT"}
         if correlated:
-            if self.domain != "molecule" or self.task not in {"single_point", "eomccsd", "volume"} or self.spin or not self.restricted:
+            if self.domain != "molecule" or self.task not in {"single_point", "eomccsd", "volume", "analysis"} or self.spin or not self.restricted:
                 raise ValueError("상관 방법은 닫힌껍질 분자의 RHF 기준 단일점 계산을 지원합니다.")
             if self.frozen_orbitals and self.method not in {"MP2", "CCSD", "CCSD(T)", "CISD"}:
                 raise ValueError("동결 궤도 수는 MP2, CCSD, CCSD(T), CISD에서 지정합니다. CAS는 비활성 핵심 궤도를 자동 산정합니다.")
@@ -307,8 +347,8 @@ class JobSpec(BaseModel):
             if self.method == "DFT" and self.functional.upper() not in {"PBE", "PBE0", "B3LYP"}:
                 raise ValueError("여기 상태 검증 경로는 PBE, PBE0, B3LYP입니다.")
         if self.task == "frequencies":
-            if self.domain != "molecule" or self.method not in {"HF", "DFT"} or not self.restricted or self.spin or self.ecp:
-                raise ValueError("조화 진동은 ECP 없는 닫힌껍질 RHF/RKS 분자를 지원합니다.")
+            if self.domain != "molecule" or self.method not in {"HF", "DFT"} or self.ecp:
+                raise ValueError("조화 진동은 ECP 없는 HF/KS 분자를 지원합니다.")
             if self.method == "DFT" and self.functional.upper() not in {"PBE", "PBE0", "B3LYP"}:
                 raise ValueError("진동수의 DFT 경로는 PBE, PBE0, B3LYP입니다.")
             if len(self.atoms) < 2 or len(self.atoms) > 30:

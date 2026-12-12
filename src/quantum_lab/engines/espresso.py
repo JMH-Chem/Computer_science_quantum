@@ -18,10 +18,12 @@ from typing import Callable
 
 import numpy as np
 from ase import Atoms
+from ase.data import atomic_numbers
 from ase.io.espresso import write_espresso_in
 from ase.units import create_units
 
 from ..models import QE_DEFAULT_ECUTRHO_RY, QE_DEFAULT_ECUTWFC_RY, JobSpec
+from . import qe_relativistic
 from .periodic_analysis import crystal_properties
 
 EXECUTABLE_ENV = "QUANTUM_LAB_QE_EXECUTABLE"
@@ -58,6 +60,36 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def _upf_identity(path: Path, symbol: str) -> dict:
+    # UPF 1 is a labelled text format. Even UPF 2 can contain unescaped text
+    # outside PP_HEADER, so read the header independently of the payload.
+    text = path.read_text(encoding="utf-8", errors="replace")
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    opening = re.search(r"<PP_HEADER\b[^>]*>", text)
+    if not opening:
+        raise ValueError(f"{path.name}에서 UPF PP_HEADER를 찾을 수 없습니다.")
+    try:
+        tag = opening.group()
+        if re.fullmatch(r"<PP_HEADER\s*>", tag):
+            header = text[opening.end():].split("</PP_HEADER>", 1)[0]
+            element = re.search(r"^\s*([a-zA-Z]{1,2})\s+Element\b", header, re.I | re.M)
+            valence = re.search(rf"^\s*({_QE_NUMBER})\s+Z\s*valence\b", header, re.I | re.M)
+            if not element or not valence:
+                raise ValueError
+            actual, electrons = element[1], _number(valence[1])
+        else:
+            node = ET.fromstring(tag if tag.endswith("/>") else tag + "</PP_HEADER>")
+            actual = node.attrib["element"].strip()
+            electrons = _number(node.attrib["z_valence"])
+    except (ET.ParseError, KeyError, ValueError) as exc:
+        raise ValueError(f"{path.name}의 UPF 원소와 가전자 수를 확인할 수 없습니다.") from exc
+    if actual.capitalize() != symbol:
+        raise ValueError(f"{path.name}의 UPF 원소는 {actual}입니다. {symbol}의 파일을 지정하세요.")
+    if not 0 < electrons <= atomic_numbers[symbol]:
+        raise ValueError(f"{path.name}의 UPF 가전자 수가 유효하지 않습니다.")
+    return {"element": symbol, "z_valence": electrons}
+
+
 def _prepare_pseudos(symbols: list[str], source: Path, target: Path) -> tuple[dict, dict]:
     filenames, provenance = {}, {}
     target.mkdir()
@@ -69,7 +101,7 @@ def _prepare_pseudos(symbols: list[str], source: Path, target: Path) -> tuple[di
         # Freeze the actual input used by pw.x without placing the UPF in the exported job artifacts.
         copy = Path(shutil.copyfile(source_file, target / filename))
         filenames[symbol] = filename
-        provenance[symbol] = {"file": filename, "sha256": _sha256(copy)}
+        provenance[symbol] = {"file": filename, "sha256": _sha256(copy), **_upf_identity(copy, symbol)}
     return filenames, provenance
 
 
@@ -107,6 +139,10 @@ def _write_input(path: Path, spec: JobSpec, atoms: Atoms, pseudos: dict) -> dict
     if seeds is not None:
         provenance.update(nspin=2, starting_magnetization_fractions=list(seeds))
     cards = None
+    if options := spec.qe_relativistic:
+        symbols = atoms.get_chemical_symbols()
+        cards = qe_relativistic.configure(options, symbols, _site_labels(symbols, seeds), system)
+        provenance["qe_relativistic"] = options.model_dump(exclude_none=True)
     if task == "cell_optimize":
         # Use explicitly recorded zero pressure and BFGS stopping criteria in QE's Ry/Bohr units.
         control.update(nstep=spec.max_steps, etot_conv_thr=1e-4, forc_conv_thr=1e-3)
@@ -238,6 +274,10 @@ def _to_result(xml_path: Path, spec: JobSpec, version: str, observations: int, p
               "warnings": ["표면·결함 입력은 지정된 3차원 주기 초격자로 계산됩니다. 진공 간격과 유한 크기를 별도로 확인하세요."],
               "units": {"energy": "hartree", "coordinates": "angstrom", "forces": "eV/angstrom",
                         "stress": "eV/angstrom^3, Voigt xx yy zz yz xz xy, positive tension"}}
+    if spec.qe_relativistic:
+        result["qe_relativistic"] = qe_relativistic.read_result(
+            spec.qe_relativistic, symbols, labels, version, output
+        )
     if spec.qe_starting_magnetizations is not None and not scf:
         result["warnings"].append("스핀 분극 SCF가 수렴하지 않아 최종 자기모멘트를 제공할 수 없습니다.")
     if spec.qe_starting_magnetizations is not None and scf:
@@ -259,6 +299,10 @@ def _to_result(xml_path: Path, spec: JobSpec, version: str, observations: int, p
     electrons = output.findtext("band_structure/nelec")
     if electrons is not None:
         result["electron_count"] = _number(electrons)
+    if scf and (pseudos := provenance.get("pseudopotentials")):
+        expected = sum(pseudos[symbol]["z_valence"] for symbol in symbols)
+        if electrons is None or not math.isclose(result["electron_count"], expected, abs_tol=1e-6, rel_tol=0):
+            raise ValueError("Quantum ESPRESSO XML의 전자 수와 중성 셀 UPF의 가전자 수 합이 일치하지 않습니다.")
     if spec.task == "cell_optimize":
         ionic = _xml_true(output, "convergence_info/opt_conv/convergence_achieved")
         result.update(converged=all_scf and ionic, cell_optimization_converged=ionic, optimization=step_frames)
@@ -314,6 +358,10 @@ def run(spec: dict, emit: Callable[[str, dict], None], workdir: Path) -> dict:
     with _clean_scratch_on_term(), tempfile.TemporaryDirectory(prefix="pwscf-", dir=workdir) as temporary:
         scratch = Path(temporary)
         filenames, pseudos = _prepare_pseudos(atoms.get_chemical_symbols(), pseudo_dir, scratch / "pseudos")
+        if spec.qe_relativistic:
+            qe_relativistic.validate_pseudos(
+                spec.qe_relativistic, {symbol: scratch / "pseudos" / name for symbol, name in filenames.items()}
+            )
         frozen = {"executable_sha256": _sha256(executable), "pseudopotentials": pseudos}
 
         def calculate(job, structure, output_dir, report):

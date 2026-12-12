@@ -47,3 +47,40 @@ def test_tst_pressure_cancellation_and_extreme_rate():
         assert left["endpoint_gibbs_hartree"] != right["endpoint_gibbs_hartree"]
     f, b = first["rows"][2:]
     assert f["activation_gibbs_kj_mol"] - b["activation_gibbs_kj_mol"] == pytest.approx(f["reaction_gibbs_kj_mol"])
+
+
+def test_wigner_keeps_classical_rate_and_flags_low_temperature():
+    from scipy.constants import c, h, k
+
+    water = gto.M(atom="O 0 0 0; H 0.77 0 0.64; H -0.77 0 0.64", verbose=0)
+    saddle = SimpleNamespace(mol=water, e_tot=-75)
+    minima = {name: SimpleNamespace(mol=water, e_tot=-75.01) for name in ("forward", "backward")}
+    reaction = {"first_order_saddle": True, "frequencies_cm1": [-1000, 70, 3000],
+                "paths": [{"direction": name, "converged": True,
+                           "endpoint": {"minimum": True, "frequencies_cm1": [30, 1000, 3000]}}
+                          for name in minima]}
+    temperatures = [1, 300, 600]
+    base = compute_tst(saddle, reaction, minima, temperatures, 101325)
+    corrected = compute_tst(saddle, reaction, minima, temperatures, 101325, wigner=True)
+    assert base["computed"] and corrected["computed"] and not base["wigner"]
+    assert "wigner_rate_s_inverse" not in base["rows"][0]
+    assert corrected["wigner_crossover_kelvin"] == pytest.approx(h * c * 100 * 1000 / (2 * np.pi * k))
+    assert any("전환 온도" in w for w in corrected["warnings"])
+    for plain, row in zip(base["rows"], corrected["rows"], strict=True):
+        assert row["rate_s_inverse"] == plain["rate_s_inverse"]
+        factor = 1 + (h * c * 100 * 1000 / (k * row["temperature_kelvin"]))**2 / 24
+        assert row["wigner_factor"] == pytest.approx(factor)
+        assert row["wigner_log_rate_s_inverse"] - row["log_rate_s_inverse"] == pytest.approx(np.log(factor))
+        if row["temperature_kelvin"] == 1:
+            assert row["wigner_below_crossover"] and row["wigner_rate_s_inverse"] is None
+        else:
+            assert not row["wigner_below_crossover"]
+            assert row["wigner_rate_s_inverse"] == pytest.approx(row["rate_s_inverse"] * factor)
+
+    quasi = compute_tst(saddle, reaction, minima, temperatures, 101325, qrrho_cutoff_cm1=100)
+    assert quasi["computed"] and quasi["saddle"]["rrho_gibbs_hartree"] == base["saddle"]["gibbs_hartree"]
+    assert quasi["endpoints"]["forward"]["rrho_gibbs_hartree"] == base["endpoints"]["forward"]["gibbs_hartree"]
+    assert quasi["rows"][-1]["rate_s_inverse"] != pytest.approx(base["rows"][-1]["rate_s_inverse"])
+    reaction["paths"][0]["points"] = [{"spin_contaminated": True}]
+    rejected = compute_tst(saddle, reaction, minima, temperatures, 101325, wigner=True)
+    assert not rejected["computed"] and "스핀" in rejected["reason"] and rejected["rows"] == []

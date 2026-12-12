@@ -71,8 +71,9 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
         # it as null, and exception contexts as text, rather than turning a 422 into 500.
         errors = exc.errors()
         # Even when validation fails, SDF submissions can carry a large source file.
-        if request.url.path in {"/api/structures/prepare", "/api/conformer-batches"} and isinstance(exc.body, dict):
-            preparation = exc.body.get("preparation", exc.body)
+        if isinstance(exc.body, dict):
+            body = exc.body.get("population") or exc.body
+            preparation = body.get("preparation", body) if isinstance(body, dict) else None
             if isinstance(preparation, dict) and preparation.get("format") == "sdf":
                 errors = [{key: value for key, value in error.items() if key != "input"} for error in errors]
         detail = json_value(jsonable_encoder(errors, custom_encoder={Exception: str}))
@@ -177,14 +178,14 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
         parent = app.state.store.get(job_id)
         if parent["status"] != "succeeded" or parent["spec"]["task"] == "volume":
             raise HTTPException(409, "A converged calculation is required for a volume.")
-        if parent["spec"].get("crystal_engine") == "espresso" or parent["spec"]["task"] == "pes_scan":
+        if parent["spec"].get("crystal_engine") == "espresso" or parent["spec"]["task"] in {"pes_scan", "analysis", "population", "emission"}:
             raise HTTPException(422, "이 작업에서는 전자밀도·오비탈 격자 생성을 지원하지 않습니다.")
         payload = request.model_dump(mode="json")
         if parent["spec"]["domain"] == "crystal" and payload["kind"] != "density":
             raise HTTPException(422, "Periodic volumes currently support electron density only.")
         spec = {**parent["spec"], "task": "volume", "parent_job_id": job_id, "volume": payload,
                 "name": f"{parent['name'][:95]} · {payload['kind']}"}
-        for option in ("tst_temperatures_kelvin", "raman_activities", "raman_field_au", "raman_step_bohr_sqrt_amu"):
+        for option in ("optical_dielectric", "tst_wigner", "qrrho_cutoff_cm1", "isotope_mass_numbers", "tst_temperatures_kelvin", "raman_activities", "raman_field_au", "raman_step_bohr_sqrt_amu"):
             spec.pop(option, None)
         validated = JobSpec.model_validate(spec)
         return app.state.manager.submit_volume(validated.model_dump(mode="json"))
@@ -262,13 +263,17 @@ def create_app(data_dir: str | Path | None = None, *, worker_module="quantum_lab
     from .catalog import router as catalog_router
     from .conformer_batches import router as conformer_batches_router
     from .experiments import router as experiments_router
+    from .material_balance import router as material_balance_router
     from .qe_convergence import router as qe_convergence_router
+    from .reaction_balance import router as reaction_balance_router
     from .reports import router as reports_router
     from .structures import router as structures_router
     app.include_router(catalog_router, prefix="/api")
+    app.include_router(reaction_balance_router, prefix="/api")
     app.include_router(qe_convergence_router, prefix="/api")
     app.include_router(conformer_batches_router, prefix="/api")
     app.include_router(experiments_router, prefix="/api")
+    app.include_router(material_balance_router, prefix="/api")
     app.include_router(reports_router, prefix="/api")
     app.include_router(structures_router, prefix="/api")
 

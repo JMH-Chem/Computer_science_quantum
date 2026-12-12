@@ -6,18 +6,13 @@ import math
 
 import numpy as np
 from ase.data import covalent_radii
-from pyscf import lib, symm
 from pyscf.data import nist
-from pyscf.hessian import thermo
 from scipy.sparse.csgraph import connected_components
 
-# Optimized, symmetry-unconstrained stationary coordinates have finite precision.
-# Record the point-group detection tolerance and each resulting external symmetry number.
-SYMMETRY_TOLERANCE_BOHR = 1e-3
+from .properties import SPIN_WARNING
+from .thermochemistry import SYMMETRY_TOLERANCE_BOHR, thermal_state
+
 HARTREE_TO_KJ_MOL = nist.HARTREE2J * nist.AVOGADRO / 1000
-WAVENUMBER_PER_FREQUENCY_AU = math.sqrt(nist.HARTREE2J / (nist.ATOMIC_MASS * nist.BOHR_SI**2)) / (
-    2 * math.pi * nist.LIGHT_SPEED_SI * 100
-)
 
 
 def validate_temperatures(temperatures):
@@ -36,23 +31,21 @@ def _single_molecule(mol):
     return connected_components(bonded, directed=False, return_labels=False) == 1
 
 
-def _rrho_state(mf, frequencies_cm1, temperatures, pressure):
+def _rrho_state(mf, frequencies_cm1, temperatures, pressure, qrrho_cutoff_cm1):
     frequencies = np.asarray(frequencies_cm1, dtype=float)
-    vibrations = frequencies[frequencies > 0] / WAVENUMBER_PER_FREQUENCY_AU
-    gibbs = []
-    with lib.temporary_env(symm.geom, TOLERANCE=SYMMETRY_TOLERANCE_BOHR):
-        point_group = symm.detect_symm(mf.mol._atom)[0]
-        for temperature in temperatures:
-            values = thermo.thermo(mf, vibrations, temperature=temperature, pressure=pressure)
-            gibbs.append(float(values["G_tot"][0]))
-    if not np.isfinite(gibbs).all():
-        raise ValueError("유한한 RRHO 자유에너지를 얻지 못했습니다.")
-    return {"electronic_energy_hartree": float(mf.e_tot), "point_group": point_group,
-            "rotational_symmetry_number": int(values["sym_number"][0]),
-            "positive_mode_count": len(vibrations), "gibbs_hartree": gibbs}
+    vibrations = frequencies[frequencies > 0]
+    states = [thermal_state(mf.mol, float(mf.e_tot), vibrations, t, pressure, qrrho_cutoff_cm1)
+              for t in temperatures]
+    result = {"electronic_energy_hartree": float(mf.e_tot), "point_group": states[0]["point_group"],
+              "rotational_symmetry_number": states[0]["rotational_symmetry_number"],
+              "positive_mode_count": len(vibrations),
+              "gibbs_hartree": [s["gibbs_energy_hartree"] for s in states]}
+    if qrrho_cutoff_cm1 is not None:
+        result["rrho_gibbs_hartree"] = [s["rrho_gibbs_energy_hartree"] for s in states]
+    return result
 
 
-def compute_tst(saddle, reaction, endpoints, temperatures, pressure):
+def compute_tst(saddle, reaction, endpoints, temperatures, pressure, qrrho_cutoff_cm1=None, *, wigner=False):
     """Use the SCF models actually evaluated by this IRC and their matched Hessians."""
     validate_temperatures(temperatures)
     result = {"model": "gas-phase unimolecular canonical TST / RRHO", "computed": False, "rows": [],
@@ -60,11 +53,21 @@ def compute_tst(saddle, reaction, endpoints, temperatures, pressure):
               "transmission_coefficient": 1.0, "additional_path_degeneracy": 1, "rate_logarithm": "natural",
               "symmetry_tolerance_bohr": SYMMETRY_TOLERANCE_BOHR,
               "connectivity_test": "each minimum is one component at 1.30 × summed ASE covalent radii",
-              "warnings": ["기체 RRHO·단일 경로의 고전 전이상태이론입니다. 터널링, 재교차, 추가 등가 경로를 보정하지 않습니다."]}
+              "wigner": wigner,
+              "warnings": ["기본 속도는 기체 RRHO·단일 경로의 고전 전이상태이론입니다. 재교차와 추가 등가 경로를 보정하지 않습니다."]}
+    if qrrho_cutoff_cm1 is not None:
+        result["model"] += " + Grimme qRRHO entropy"
+        result["qrrho_cutoff_cm1"] = qrrho_cutoff_cm1
+        result["warnings"].append("전이상태와 두 최소점 모두 진동 엔트로피에만 Grimme 준조화 보정을 적용했습니다.")
     paths = reaction.get("paths", [])
     if (not reaction.get("first_order_saddle") or len(paths) != 2 or set(endpoints) != {"forward", "backward"}
             or not all(path["converged"] and path["endpoint"]["minimum"] for path in paths)):
         return {**result, "reason": "허수 모드 하나인 전이상태와 양방향 IRC의 두 수렴된 최소점이 필요합니다."}
+    if reaction.get("spin_contaminated") or any(
+        path["endpoint"].get("spin_contaminated") or any(p.get("spin_contaminated") for p in path.get("points", []))
+        for path in paths
+    ):
+        return {**result, "reason": SPIN_WARNING}
     if not all(_single_molecule(endpoint.mol) for endpoint in endpoints.values()):
         return {**result, "reason": "IRC 끝점이 여러 분자 조각으로 분리되어 단분자 속도상수를 계산할 수 없습니다."}
 
@@ -77,11 +80,21 @@ def compute_tst(saddle, reaction, endpoints, temperatures, pressure):
     if any(0 < f < 100 for spectrum in (frequencies, *spectra.values()) for f in spectrum):
         result["warnings"].append("100 cm⁻¹ 미만의 저주파 모드가 있습니다. 조화 엔트로피와 속도는 내부 회전에 민감합니다.")
     try:
-        ts = _rrho_state(saddle, frequencies, temperatures, pressure)
-        minima = {direction: _rrho_state(mf, spectra[direction], temperatures, pressure)
+        ts = _rrho_state(saddle, frequencies, temperatures, pressure, qrrho_cutoff_cm1)
+        minima = {direction: _rrho_state(mf, spectra[direction], temperatures, pressure, qrrho_cutoff_cm1)
                   for direction, mf in endpoints.items()}
     except (ValueError, FloatingPointError, np.linalg.LinAlgError) as exc:
         return {**result, "reason": f"RRHO 자유에너지를 계산하지 못했습니다. {exc}"}
+    if wigner:
+        # h*c*|wavenumber|/k_B, with c in m/s and the imaginary mode in cm^-1.
+        barrier_temperature = nist.PLANCK * nist.LIGHT_SPEED_SI * 100 * abs(min(frequencies)) / nist.BOLTZMANN
+        crossover = barrier_temperature / (2 * math.pi)
+        result["wigner_crossover_kelvin"] = crossover
+        result["warnings"].append(
+            "Wigner 터널링은 포물선 장벽의 고온 2차 근사입니다. 보정 계수가 1에서 크게 벗어나면 정량 해석에 주의하세요."
+        )
+        if min(temperatures) <= crossover:
+            result["warnings"].append("터널링 전환 온도 이하의 Wigner 값은 정량적인 속도 예측에 적합하지 않습니다.")
     rows = []
     for i, temperature in enumerate(temperatures):
         ts_g = ts["gibbs_hartree"][i]
@@ -98,6 +111,13 @@ def compute_tst(saddle, reaction, endpoints, temperatures, pressure):
                          "reaction_gibbs_kj_mol": (minima[opposite]["gibbs_hartree"][i] - origin_g) * HARTREE_TO_KJ_MOL,
                          "rate_s_inverse": rate if rate else None, "log_rate_s_inverse": log_k,
                          "endpoint_gibbs_hartree": origin_g, "ts_gibbs_hartree": ts_g})
+            if wigner:
+                factor = 1 + (barrier_temperature / temperature)**2 / 24
+                corrected_log = log_k + math.log(factor)
+                corrected = math.exp(corrected_log) if corrected_log <= math.log(np.finfo(float).max) else None
+                rows[-1].update(wigner_factor=factor, wigner_below_crossover=temperature <= crossover,
+                                wigner_rate_s_inverse=corrected if corrected else None,
+                                wigner_log_rate_s_inverse=corrected_log)
     return {**result, "computed": True, "rows": rows, "excluded_imaginary_frequency_cm1": min(frequencies),
             "saddle": ts, "endpoints": minima}
 

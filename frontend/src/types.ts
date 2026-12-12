@@ -36,6 +36,9 @@ export type Task =
   | "educational_rhf"
   | "transition_state"
   | "irc"
+  | "emission"
+  | "population"
+  | "analysis"
   | "pes_scan"
   | "phonons"
   | "cell_optimize"
@@ -79,6 +82,9 @@ export interface ScanResult {
   }[];
 }
 export interface TstResult {
+  wigner?: boolean;
+  wigner_crossover_kelvin?: number;
+  qrrho_cutoff_cm1?: number;
   computed: boolean;
   reason?: string | null;
   warnings?: string[];
@@ -89,6 +95,9 @@ export interface TstResult {
     origin: "forward" | "backward";
     activation_gibbs_kj_mol: number;
     reaction_gibbs_kj_mol: number;
+    wigner_factor?: number;
+    wigner_rate_s_inverse?: number | null;
+    wigner_below_crossover?: boolean;
     rate_s_inverse: number | null;
     log_rate_s_inverse: number;
     endpoint_gibbs_hartree: number;
@@ -128,6 +137,14 @@ export interface Spec {
   frozen_orbitals?: number;
   active_electrons?: number;
   active_orbitals?: number;
+  analysis?: import("./Analysis").AnalysisOptions;
+  emission?: import("./Emission").EmissionOptions;
+  population?: import("./Population").PopulationOptions;
+  qrrho_cutoff_cm1?: number;
+  isotope_mass_numbers?: number[];
+  tst_wigner?: boolean;
+  optical_dielectric?: boolean;
+  phonon_supercell?: number;
   pes_scan?: ScanInput | null;
   tst_temperatures_kelvin?: number[] | null;
   phonon_displacement_angstrom?: number | null;
@@ -211,8 +228,12 @@ export interface Result {
   eom?: EOMResult;
   properties?: MolecularProperties;
   vibrations?: VibrationalResult;
+  analysis?: import("./Analysis").AnalysisResult;
+  emission?: import("./Emission").EmissionResult;
+  population?: import("./Population").PopulationResult;
   pes_scan?: ScanResult;
   phonons?: {
+    dispersion?: import("./PhononDispersion").PhononDispersion;
     q_fractional: number[];
     displacement_angstrom: number;
     frequencies_cm1: number[];
@@ -228,6 +249,8 @@ export interface Result {
     starting_fractions: number[];
     nspin: number;
   };
+  optical_dielectric?: import("./OpticalDielectric").OpticalDielectric;
+  sampled_pdos?: import("./ProjectedDOS").ProjectedDOS;
   sampled_dos?: SampledDOS;
   sampled_dos_unavailable_reason?: string;
   crystal_properties?: CrystalProperties;
@@ -332,6 +355,9 @@ export interface VibrationalResult {
   frequencies_cm1: number[];
   modes: VibrationalMode[];
   masses_amu: number[];
+  rotor_type?: string;
+  isotope_mass_numbers?: number[];
+  reference_frequencies_cm1?: number[];
   gradient_max_hartree_per_bohr: number;
   stationary: boolean;
   stationarity_threshold_hartree_per_bohr: number;
@@ -348,6 +374,9 @@ export interface VibrationalResult {
     heat_capacity_cv_hartree_per_kelvin: number;
     heat_capacity_cp_hartree_per_kelvin: number;
     rotational_symmetry_number: number;
+    point_group?: string;
+    qrrho_cutoff_cm1?: number;
+    rrho_gibbs_energy_hartree?: number;
     frequency_scaling_factor: number;
   };
   raman?: {
@@ -519,6 +548,9 @@ export const taskLabels: Record<string, string> = {
   educational_rhf: "교육용 RHF",
   transition_state: "전이상태 최적화",
   irc: "고유반응좌표 · IRC",
+  emission: "흡수 · 방출 및 들뜬상태 최적화",
+  population: "컨포머 열평형 점유율",
+  analysis: "정밀 분석 · 수렴성 및 물성",
   pes_scan: "구속 최적화 · PES 스캔",
   phonons: "Γ점 포논 · 결정 진동",
   cell_optimize: "결정 셀 최적화",

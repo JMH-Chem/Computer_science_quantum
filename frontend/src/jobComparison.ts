@@ -34,6 +34,9 @@ function energyTaskProblem(job: Job): string | null {
     "irc",
     "molecular_dynamics",
     "pes_scan",
+    "analysis",
+    "emission",
+    "population",
     "phonons",
   ].includes(job.spec.task)
     ? "경로·동역학·진동 표본은 전용 결과에서 확인"

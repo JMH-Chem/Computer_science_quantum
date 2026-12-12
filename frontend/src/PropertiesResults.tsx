@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { ArrowDownToLine, Pause, Play } from "lucide-react";
 import type { Data } from "plotly.js";
 import Chart from "./Chart";
+import { ProjectedDOSResults } from "./ProjectedDOS";
+import { OpticalDielectricResults } from "./OpticalDielectric";
 import { RamanResults } from "./ScienceResults";
 import Viewer from "./Viewer";
 import { Empty } from "./Results";
@@ -553,13 +555,31 @@ export function VibrationalResults({
         </p>
       )}
       <div>
-        <h3>열화학 · 이상기체 RRHO</h3>
+        <h3>열화학 · 이상기체 {thermo?.qrrho_cutoff_cm1 ? "qRRHO" : "RRHO"}</h3>
+        {vibrations.isotope_mass_numbers && (
+          <p>
+            적용 질량 / u ·{" "}
+            {vibrations.masses_amu.map((m) => number(m, 5)).join(", ")}
+            <br />
+            평균 질량 기준 진동수 / cm⁻¹ ·{" "}
+            {vibrations.reference_frequencies_cm1
+              ?.map((n) => number(n, 2))
+              .join(", ")}
+          </p>
+        )}
         {thermo ? (
           <>
             <p>
               {thermo.temperature_kelvin} K · {thermo.pressure_pa} Pa · 진동수
               보정 계수 {thermo.frequency_scaling_factor} · 회전 대칭수{" "}
-              {thermo.rotational_symmetry_number}
+              {thermo.rotational_symmetry_number} {thermo.point_group}
+              {thermo.qrrho_cutoff_cm1 && (
+                <>
+                  {" "}
+                  · 엔트로피 보정 기준 {thermo.qrrho_cutoff_cm1} cm⁻¹ · 보정 전
+                  G = {number(thermo.rrho_gibbs_energy_hartree, 9)} Eh
+                </>
+              )}
             </p>
             <div className="table-wrap">
               <table data-testid="thermochemistry">
@@ -790,6 +810,20 @@ export function MaterialResults({
             </div>
           </div>
         </>
+      )}
+      {dos && result?.sampled_pdos && (
+        <ProjectedDOSResults
+          pdos={result.sampled_pdos}
+          dos={dos}
+          jobId={jobId}
+          upperEdge={focused ? upperEdge : undefined}
+        />
+      )}
+      {result?.optical_dielectric && (
+        <OpticalDielectricResults
+          data={result.optical_dielectric}
+          jobId={jobId}
+        />
       )}
       {!dos && result?.sampled_dos_unavailable_reason && (
         <p className="science-note" data-testid="dos-unavailable">

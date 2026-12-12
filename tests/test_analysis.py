@@ -1,0 +1,124 @@
+"""Numerical regression and validation of property workflow inputs."""
+import json
+
+import numpy as np
+import pytest
+from pydantic import ValidationError
+
+from quantum_lab.engines.analysis import run
+from quantum_lab.engines.strain_path import strain_curvature
+from quantum_lab.examples import examples
+from quantum_lab.models import JobSpec
+
+
+def example(key):
+    return next(e["spec"] for e in examples() if e["id"] == key)
+
+
+def compute(tmp_path, key, **updates):
+    result = run({**example(key), **updates}, lambda *_: None, tmp_path)
+    assert json.loads((tmp_path / "analysis.json").read_text()) == result["analysis"]
+    assert result["converged"]
+    return result["analysis"]
+
+
+@pytest.mark.parametrize("options", [
+    {"kind": "counterpoise", "fragment_a": [1, 1]}, {"kind": "counterpoise", "fragment_a": [1, 2]},
+    {"kind": "counterpoise", "fragment_a": [0]}, {"kind": "counterpoise", "fragment_a": [1, 2, 10]},
+    {"kind": "convergence", "axis": "grid_level", "observable": "dipole", "values": [0, 1], "tolerance": .1},
+    {"kind": "convergence", "axis": "basis", "observable": "dipole", "values": ["x", "X"], "tolerance": .1},
+    {"kind": "convergence", "axis": "basis", "observable": "gap", "values": ["x", "y"], "tolerance": .1},
+    {"kind": "nmr", "reference_ppm": {"C": 41}}, {"kind": "elastic"}, {"kind": "unregistered"},
+    {"kind": "neb", "product": [[0, 0, 0], [1, 1, 1]]}, {"kind": "stability", "strain": .02},
+])
+def test_invalid_analysis_options(options):
+    with pytest.raises(ValidationError):
+        JobSpec(**{**example("water_counterpoise"), "analysis": options})
+
+
+@pytest.mark.science
+def test_psi4_water_dimer_counterpoise_and_fragment_exchange(tmp_path):
+    # Independent Psi4 1.11 conventional HF, S22 water dimer. See docs/precision.md.
+    first = compute(tmp_path / "ab", "water_counterpoise")
+    second = compute(tmp_path / "ba", "water_counterpoise",
+                     analysis={"kind": "counterpoise", "fragment_a": [4, 5, 6]})
+    for case in (first, second):
+        assert case["uncorrected_kcal_mol"] == pytest.approx(-7.48695384, abs=2e-5)
+        assert case["corrected_kcal_mol"] == pytest.approx(-6.45071208, abs=2e-5)
+        assert case["correction_kcal_mol"] > 0
+        assert case["spaces"]["A_AB"]["electrons"] == 10
+        assert case["spaces"]["A_AB"]["basis_functions"] == case["spaces"]["AB"]["basis_functions"]
+    assert first["energies_hartree"]["A_AB"] == pytest.approx(second["energies_hartree"]["B_AB"], abs=1e-9)
+
+
+@pytest.mark.science
+@pytest.mark.parametrize("method", ["DFT", "MP2", "CCSD", "CCSD(T)"])
+def test_correlated_fragment_space(tmp_path, method):
+    atoms = [dict(symbol="He", position=[0, 0, z]) for z in [0., 3.]]
+    result = compute(tmp_path, "water_counterpoise", method=method, basis="6-31g", atoms=atoms,
+                     analysis=dict(kind="counterpoise", fragment_a=[1]))
+    assert np.isfinite(result["corrected_kcal_mol"])
+    assert result["energies_hartree"]["A"] == pytest.approx(result["energies_hartree"]["B"], abs=1e-9)
+
+
+@pytest.mark.science
+def test_dipole_and_grid_convergence(tmp_path):
+    result = compute(tmp_path / "basis", "water_convergence")
+    assert not result["passed"]
+    assert result["rows"][1]["value"] == pytest.approx(2.63212, abs=2e-5)
+    assert result["rows"][2]["delta"] == pytest.approx(.41124, abs=2e-5)
+    grid = compute(tmp_path / "grid", "water_convergence", method="DFT",
+                   analysis=dict(kind="convergence", axis="grid_level", observable="energy",
+                                 tolerance=1, values=[1, 2]))
+    assert grid["passed"] and grid["rows"][0]["delta"] is None
+
+
+@pytest.mark.science
+def test_stretched_hydrogen_is_externally_unstable(tmp_path):
+    result = compute(tmp_path, "h2_stability")
+    assert result["internal_stable"] and not result["external_stable"]
+    assert sum(result["mp2_natural_occupations"]) == pytest.approx(2)
+
+
+@pytest.mark.science
+def test_giao_hydrogen_fluoride_pyscf_reference(tmp_path):
+    # pyscf-properties 0.1.0 test_hf_msc.test_nr_giao_cpscf, using the current fine structure constant.
+    data = compute(tmp_path, "water_nmr", atoms=[dict(symbol="H", position=[0, 0, .917]),
+                                               dict(symbol="F", position=[0, 0, 0])],
+                   basis="cc-pvdz", conv_tol=1e-12)
+    assert sum(np.abs(x["tensor_ppm"]).sum() for x in data["rows"]) == pytest.approx(1358.9826065, abs=.01)
+
+
+@pytest.mark.science
+@pytest.mark.parametrize("method,xc", [("HF", "PBE"), ("DFT", "PBE"), ("DFT", "PBE0")])
+def test_nmr_equivalent_hydrogens_and_element_reference(tmp_path, method, xc):
+    data = compute(tmp_path, "water_nmr", method=method, functional=xc, basis="sto-3g",
+                   analysis=dict(kind="nmr", reference_ppm={"H": 32.}))
+    oxygen, h1, h2 = data["rows"]
+    assert oxygen["shift_ppm"] is None
+    assert h1["shift_ppm"] == pytest.approx(32 - h2["isotropic_ppm"], abs=2e-6)
+    assert h1["isotropic_ppm"] == pytest.approx(np.trace(h1["tensor_ppm"]) / 3)
+
+
+@pytest.mark.science
+def test_inversion_neb(tmp_path):
+    result = compute(tmp_path, "ammonia_neb")
+    assert len(result["rows"]) == 5 and result["barrier_kcal_mol"] == pytest.approx(10.417, abs=.02)
+    assert result["rows"][-1]["relative_kcal_mol"] == pytest.approx(0, abs=1e-5)
+
+
+def test_elastic_all_components_and_engineering_shear():
+    values = np.arange(36).reshape(6, 6)
+    matrix = values + values.T + 100*np.eye(6)
+    calls = []
+
+    def energy(transform):
+        calls.append(transform)
+        e = transform - np.eye(3)
+        strain = np.array([*np.diag(e), 2*e[1, 2], 2*e[0, 2], 2*e[0, 1]])
+        return -15 + strain.sum() + .5 * strain @ matrix @ strain
+
+    actual, stress, reference = strain_curvature(energy, .01)
+    assert len(calls) == 43 and reference == -15
+    np.testing.assert_allclose(actual, matrix, atol=1e-8)
+    np.testing.assert_allclose(stress, np.ones(6), atol=1e-9)

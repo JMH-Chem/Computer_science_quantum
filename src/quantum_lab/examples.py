@@ -25,6 +25,8 @@ def examples():
         _atom("H", 2.7515, -0.4141, 0.1506),
     ]
     si, fe = 5.44, 2.866
+    water = [_atom("O", 0, 0, 0), _atom("H", 0, -.757, .587), _atom("H", 0, .757, .587)]
+    lih = [_atom("Li", 0, 0, 0), _atom("H", 0, 0, 1.6)]
     entries = [
         ("h2", "H₂ · 첫 SCF 계산", "HF/STO-3G의 에너지 수렴과 결합 오비탈을 살펴봅니다.",
          dict(atoms=[_atom("H", 0, 0, 0), _atom("H", 0, 0, .74)])),
@@ -77,7 +79,7 @@ def examples():
                      _atom("H", -.502741947, -.870774595, .010015531)])),
         ("water_solvent_optimize", "H₂O · 용액에서 구조 최적화", "PBE/def2-SVP, 물 ddCOSMO와 D3(BJ)를 포함한 에너지와 기울기로 물 분자의 구조를 최적화합니다.",
          dict(task="optimize", atoms=[_atom("O", 0, 0, 0), _atom("H", 0, -.757, .587), _atom("H", 0, .757, .587)],
-              method="DFT", basis="def2-svp", solvent="water", dispersion="d3bj", threads=1)),
+              method="DFT", basis="def2-svp", solvent="water", dispersion="d3bj", conv_tol=1e-10, threads=1)),
         ("co2_raman", "CO₂ · IR과 Raman 선택 규칙", "선형 CO₂의 대칭 신축과 비대칭 신축에서 IR 세기와 Raman 활성도가 어떻게 달라지는지 비교합니다.",
          dict(task="frequencies", atoms=[_atom("O", 0, 0, -1.18792596268649), _atom("C", 0, 0, 0),
                                          _atom("O", 0, 0, 1.18792596268649)],
@@ -92,6 +94,35 @@ def examples():
               atoms=[_atom("Fe", 0, 0, 0)], lattice=[[-fe/2, fe/2, fe/2], [fe/2, -fe/2, fe/2], [fe/2, fe/2, -fe/2]],
               kmesh=[6, 6, 6], qe_ecutwfc_ry=60, qe_ecutrho_ry=240, qe_smearing_ev=.2,
               qe_starting_magnetizations=[.3], conv_tol=1e-10)),
+        ("water_counterpoise", "물 이합체 · BSSE 보정", "S22 물 이합체의 좌표를 고정하고 HF/6-31G에서 두 물 분자가 상대의 기저를 빌리는 효과를 계산합니다.",
+         dict(task="analysis", basis="6-31g", threads=1, analysis=dict(kind="counterpoise", fragment_a=[1, 2, 3]),
+              atoms=[_atom("O", -1.551007, -.114520, 0), _atom("H", -1.934259, .762503, 0),
+                     _atom("H", -.599677, .040712, 0), _atom("O", 1.350625, .111469, 0),
+                     _atom("H", 1.680398, -.373741, -.758561), _atom("H", 1.680398, -.373741, .758561)])),
+        ("water_convergence", "물 · 쌍극자 수렴 검사", "같은 구조에서 기저를 바꿔 쌍극자 크기 변화가 0.01 D 이하인지 확인합니다.",
+         dict(task="analysis", threads=1, atoms=water, analysis=dict(kind="convergence", axis="basis",
+              observable="dipole", tolerance=.01, values=["sto-3g", "6-31g", "6-31g*"]))),
+        ("water_nmr", "물 · NMR 자기 차폐", "GIAO 차폐 텐서에서 등방 평균을 구하고 두 수소의 값이 같은지 확인합니다.",
+         dict(task="analysis", basis="6-31g", threads=1, atoms=water, analysis=dict(kind="nmr"))),
+        ("h2_stability", "늘인 H₂ · SCF 안정성", "2 Å에서 제한 HF 해가 스핀 대칭 변화에 안정한지 확인합니다.",
+         dict(task="analysis", threads=1, atoms=[_atom("H", 0, 0, 0), _atom("H", 0, 0, 2)],
+              analysis=dict(kind="stability"))),
+        ("oh_radical", "OH 라디칼 · 열린껍질 진동", "UHF로 이중항 OH의 진동과 스핀 오염을 확인합니다.",
+         dict(task="frequencies", threads=1, spin=1, restricted=False, ir_intensities=True,
+              atoms=[_atom("O", 0, 0, 0), _atom("H", 0, 0, 1.01390744835809)])),
+        ("lih_emission", "LiH · 흡수와 방출", "바닥상태와 첫 들뜬상태의 최적 구조에서 수직 전이 에너지와 진동 구조를 비교합니다.",
+         dict(task="emission", threads=1, atoms=lih, basis="6-31g", emission=dict(state=1, vibronic=True))),
+        ("lih_wavepacket", "LiH · 두 상태 파동묶음 이동", "두 singlet Σ⁺ 상태의 1차원 FCI 모형에서 핵 파동묶음과 전자상태 점유 변화를 추적합니다.",
+         dict(task="emission", threads=1, atoms=lih, emission=dict(state=1, vibronic=False, wavepacket=True))),
+        ("ammonia_neb", "암모니아 · 반응 경로 탐색", "우산 반전 전후의 구조를 고정하고 내부 경로와 최고점을 찾습니다.",
+         dict(task="analysis", threads=1, atoms=[_atom("N", 0, 0, .38), _atom("H", .941, 0, 0),
+             _atom("H", -.4705, .81493, 0), _atom("H", -.4705, -.81493, 0)],
+              analysis=dict(kind="neb", product=[[0, 0, -.38], [.941, 0, 0], [-.4705, .81493, 0], [-.4705, -.81493, 0]]))),
+        ("silicon_dispersion", "Si · 포논 분산과 상태밀도", "2³ 초격자의 힘 상수로 Γ점 밖의 진동을 계산합니다. Si.UPF와 긴 실행 시간이 필요합니다.",
+         dict(task="phonons", domain="crystal", crystal_engine="espresso", method="DFT", threads=1,
+              atoms=[_atom("Si", 0, 0, 0), _atom("Si", si/4, si/4, si/4)],
+              lattice=[[0, si/2, si/2], [si/2, 0, si/2], [si/2, si/2, 0]], kmesh=[4, 4, 4],
+              qe_ecutwfc_ry=40, qe_ecutrho_ry=160, conv_tol=1e-10, phonon_displacement_angstrom=.01, phonon_supercell=2)),
     ]
     return [{"id": key, "title": title, "description": description,
              "spec": JobSpec(name=title, **spec).model_dump(mode="json")}

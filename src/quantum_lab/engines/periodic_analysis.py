@@ -190,3 +190,70 @@ def crystal_properties(spec: dict, energy_hartree: float) -> dict:
         "density_g_cm3": mass * AMU_PER_ANGSTROM3_TO_G_PER_CM3 / volume,
         "mass_convention": "ASE standard atomic masses; no isotope-specific mass selection",
     }
+
+
+def sampled_pdos(dos, energies, occupations, coefficients, overlap, labels, valid_orbitals) -> dict:
+    """Positive Löwdin projections grouped by site and angular momentum.
+
+    Use the SCF mesh, energies, spin multiplicity, and Gaussian width from the
+    total DOS. S(k) and C(k) are complex away from Gamma. Zero-padded overlap
+    directions stay excluded, with no renormalization of the k weights.
+    """
+    energy = np.atleast_2d(energies)
+    occ = np.atleast_2d(occupations)
+    valid = np.asarray(valid_orbitals)
+    coeff = np.asarray(coefficients)
+    overlap = np.asarray(overlap)
+    if coeff.ndim == 2:
+        coeff = coeff[None]
+    if overlap.ndim == 2:
+        overlap = overlap[None]
+    nk, nb = energy.shape
+    nao = len(labels)
+    if (occ.shape != energy.shape or valid.shape != energy.shape or valid.dtype != np.dtype(bool)
+            or coeff.shape != (nk, nao, nb) or overlap.shape != (nk, nao, nao)
+            or not np.isfinite(overlap).all() or not np.isfinite(coeff).all()
+            or not np.allclose(overlap, overlap.conj().transpose(0, 2, 1), atol=1e-10, rtol=0)):
+        raise ValueError("PDOS requires finite orbitals and Hermitian AO overlaps at each SCF k point.")
+    groups = {}
+    for index, (site, symbol, shell, _) in enumerate(labels):
+        angular = shell.lstrip("0123456789")
+        groups.setdefault((int(site), symbol, angular), []).append(index)
+
+    axis = np.asarray(dos["energy_ev"])
+    sigma = dos["width_ev"]
+    if len(axis) * len(groups) > 2_000_000:
+        raise DOSResolutionError("원자·궤도별 PDOS가 표시 격자 한도를 초과했습니다.")
+    density = np.zeros((len(groups), len(axis)))
+    electrons = np.zeros(len(groups))
+    for k in range(nk):
+        eigenvalues, vectors = np.linalg.eigh(overlap[k])
+        if eigenvalues.min() < -1.e-9:
+            raise ValueError("PDOS requires positive semidefinite AO overlaps.")
+        s_half = (vectors * np.sqrt(eigenvalues.clip(min=0))) @ vectors.conj().T
+        projections = np.abs(s_half @ coeff[k][:, valid[k]]) ** 2
+        weights = np.array([projections[idx].sum(axis=0) for idx in groups.values()])
+        if not np.allclose(weights.sum(axis=0), 1., atol=1e-7, rtol=0):
+            raise ValueError("PDOS Löwdin orbital weights do not sum to one.")
+        electrons += (weights @ occ[k, valid[k]]) / nk
+        centers = (energy[k, valid[k]] - dos["reference_energy_hartree"]) * HARTREE_TO_EV
+        for center, weight in zip(centers, weights.T, strict=True):
+            first, last = np.searchsorted(axis, [center - 9 * sigma, center + 9 * sigma])
+            profile = np.exp(-.5 * ((axis[first:last] - center) / sigma) ** 2)
+            density[:, first:last] += np.outer(weight, profile)
+    density *= 2 / (nk * sigma * np.sqrt(2 * np.pi))
+    residual = np.max(np.abs(density.sum(axis=0) - dos["density_states_per_ev"]))
+    if (not np.allclose(density.sum(axis=0), dos["density_states_per_ev"], atol=1.e-8, rtol=1.e-7)
+            or not np.isclose(electrons.sum(), dos["electron_integral"], atol=1.e-7, rtol=1.e-7)):
+        raise ValueError("PDOS does not reproduce the total DOS and valence electron count.")
+    return {
+        "method": "Symmetric Löwdin |S(k)^(1/2) C(k)|^2, grouped by site and angular momentum",
+        "axis_source": "sampled_dos.energy_ev", "units": dos["units"],
+        "max_density_sum_error": float(residual),
+        "channels": [
+            {"atom_index": site, "symbol": symbol, "angular_momentum": angular,
+             "density_states_per_ev": density[i].tolist(), "state_integral": float(np.trapezoid(density[i], axis)),
+             "electron_count": float(electrons[i])}
+            for i, (site, symbol, angular) in enumerate(groups)
+        ],
+    }

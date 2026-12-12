@@ -1,3 +1,6 @@
+import { AnalysisResults } from "./Analysis";
+import { EmissionResults } from "./Emission";
+import { PopulationResults } from "./Population";
 import { useMemo, useState } from "react";
 import type { Data } from "plotly.js";
 import Chart from "./Chart";
@@ -609,12 +612,18 @@ export default function ResearchResults({
     spec?.task === "transition_state" ||
     spec?.task === "irc" ||
     spec?.task === "pes_scan" ||
+    spec?.analysis ||
+    spec?.emission ||
+    spec?.population ||
     spec?.solvent ||
     spec?.dispersion;
   const available =
     result &&
     (espresso ||
       result.pes_scan ||
+      result.analysis ||
+      result.emission ||
+      result.population ||
       result.reaction ||
       result.solvation ||
       result.dispersion);
@@ -643,6 +652,15 @@ export default function ResearchResults({
         <p className="science-note warning">
           {error ?? "미수렴 계산에서 보관된 중간 결과입니다."}
         </p>
+      )}
+      {result.analysis && (
+        <AnalysisResults result={result.analysis} jobId={jobId} />
+      )}
+      {result.emission && (
+        <EmissionResults result={result.emission} jobId={jobId} />
+      )}
+      {result.population && (
+        <PopulationResults result={result.population} jobId={jobId} />
       )}
       {result.pes_scan && (
         <ScanResults scan={result.pes_scan} jobId={jobId}>

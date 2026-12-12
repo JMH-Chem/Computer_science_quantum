@@ -1,4 +1,4 @@
-"""Harmonic Gamma-point modes from central finite differences of periodic SCF forces."""
+"""Harmonic phonons from central finite differences of periodic SCF forces."""
 from __future__ import annotations
 
 import csv
@@ -29,18 +29,24 @@ def _spectrum(hessian, masses):
             or hessian.shape != (3 * n, 3 * n) or not np.isfinite(hessian).all()):
         raise ValueError("포논 힘 상수 및 원자 질량이 유효해야 합니다.")
     symmetric = (hessian + hessian.T) / 2
-    # The three uniform Cartesian translations are null vectors of the force constants.
-    translations = np.tile(np.eye(3), (n, 1)) / np.sqrt(n)
-    projection = np.eye(3 * n) - translations @ translations.T
-    corrected = projection @ symmetric @ projection
+    corrected = _project_translations(symmetric)
     raw, _ = _modes(symmetric, masses)
-    frequencies, vectors = _modes((corrected + corrected.T) / 2, masses)
+    frequencies, vectors = _modes(corrected, masses)
     return {
         "frequencies_cm1": frequencies.tolist(), "raw_frequencies_cm1": raw.tolist(),
         "mass_weighted_eigenvectors": vectors.T.reshape(3 * n, n, 3).tolist(),
         "max_hessian_asymmetry_ev_angstrom2": float(np.abs(hessian - hessian.T).max()),
         "max_asr_correction_ev_angstrom2": float(np.abs(symmetric - corrected).max()),
     }
+
+
+def _project_translations(symmetric):
+    n = len(symmetric) // 3
+    # The three uniform Cartesian translations are null vectors of the force constants.
+    translations = np.tile(np.eye(3), (n, 1)) / np.sqrt(n)
+    projection = np.eye(3 * n) - translations @ translations.T
+    corrected = projection @ symmetric @ projection
+    return (corrected + corrected.T) / 2
 
 
 def _forces(result, n):
@@ -59,7 +65,8 @@ def _preserve_failed_sample(directory, workdir):
 
 def run_gamma(spec, atoms, emit, workdir: Path, scratch: Path, calculate):
     displacement = spec.phonon_displacement_angstrom or 0.01
-    scf_spec = spec.model_copy(update={"task": "single_point", "phonon_displacement_angstrom": None})
+    scf_spec = spec.model_copy(update={"task": "single_point", "phonon_displacement_angstrom": None,
+                                       "phonon_supercell": None})
     result = calculate(scf_spec, atoms, workdir, emit)
     result["task"] = "phonons"
     if not result["converged"]:
@@ -70,24 +77,32 @@ def run_gamma(spec, atoms, emit, workdir: Path, scratch: Path, calculate):
     base_forces = _forces(result, n)
     max_force = float(np.linalg.norm(base_forces, axis=1).max())
     samples = []
-    hessian = np.empty((3 * n, 3 * n))
+    factor = spec.phonon_supercell or 1
+    supercell = atoms.repeat((factor,) * 3)
+    mesh = tuple(axis // factor for axis in spec.kmesh)
+    # ASE repeats complete basis blocks with the last cell index varying fastest.
+    lattice = tuple(map(tuple, supercell.cell.tolist()))
+    force_constants = np.empty((factor**3, 3 * n, 3 * n))
     completed = 0
     for column in range(3 * n):
         site, axis = divmod(column, 3)
         forces = []
         for sign in (-1, 1):
             emit("stage", {"name": "phonons",
-                           "message": f"Γ 포논 변위 {completed + 1}/{6*n} · 원자 {site + 1}, {'xyz'[axis]}"})
-            displaced = atoms.copy()
+                           "message": f"포논 변위 {completed + 1}/{6*n} · 원자 {site + 1}, {'xyz'[axis]}"})
+            displaced = supercell.copy()
             displaced.positions[site, axis] += sign * displacement
+            sites = [spec.atoms[i % n].model_copy(update={"position": tuple(position)})
+                     for i, position in enumerate(displaced.positions.tolist())]
+            displaced_spec = scf_spec.model_copy(update={"atoms": sites, "kmesh": mesh, "lattice": lattice})
             directory = scratch / f"displacement-{completed + 1}"
             directory.mkdir()
             try:
                 # Only the reference geometry contributes to the main SCF convergence trace.
-                sample = calculate(scf_spec, displaced, directory, lambda *_: None)
+                sample = calculate(displaced_spec, displaced, directory, lambda *_: None)
                 if not sample["converged"]:
                     raise RuntimeError("SCF가 수렴하지 않았습니다.")
-                force = _forces(sample, n)
+                force = _forces(sample, len(displaced))
             except (ValueError, RuntimeError) as exc:
                 _preserve_failed_sample(directory, workdir)
                 raise RuntimeError(f"포논 변위 {completed + 1}/{6*n} 계산 실패. failed-displacement-pw.out 확인: {exc}") from exc
@@ -96,7 +111,8 @@ def run_gamma(spec, atoms, emit, workdir: Path, scratch: Path, calculate):
                             "forces_ev_angstrom": force.tolist()})
             shutil.rmtree(directory)
             completed += 1
-        hessian[:, column] = -(forces[1] - forces[0]).ravel() / (2 * displacement)
+        force_constants[:, :, column] = -(forces[1] - forces[0]).reshape(-1, 3 * n) / (2 * displacement)
+    hessian = force_constants.sum(axis=0)
     phonons = {
         "q_fractional": [0, 0, 0], "displacement_angstrom": displacement, "displaced_calculations": completed,
         "masses_amu": masses.tolist(), "mass_source": "ASE atomic_masses (IUPAC standard atomic weights; "
@@ -109,7 +125,25 @@ def run_gamma(spec, atoms, emit, workdir: Path, scratch: Path, calculate):
         **_spectrum(hessian, masses),
     }
     result["phonons"] = phonons
-    result["warnings"].append("Γ점의 고정 셀 조화 진동입니다. 음수는 허수 진동수이며, 다른 파수의 불안정성과 극성 결정의 LO–TO 분리는 계산 범위 밖입니다.")
+    extra_forces = {}
+    if factor > 1:
+        from .phonon_dispersion import dispersion
+
+        phonons["dispersion"] = dispersion(atoms, factor, mesh, force_constants, workdir)
+        result["analysis_artifacts"].extend(["phonon-dispersion.csv", "phonon-dos.csv"])
+        result["warnings"].append(
+            "유한 초격자에서 얻은 조화 포논입니다. 음수는 허수 모드이며 초격자 크기와 변위에 대한 수렴을 확인하세요. "
+            "극성 결정의 비해석적 LO–TO 분리는 포함하지 않습니다."
+        )
+        extra_forces = {
+            "supercell_repeats": [factor] * 3, "supercell_kmesh": list(mesh),
+            "cell_translations": np.indices((factor,) * 3).reshape(3, -1).T.tolist(),
+            "real_space_force_constants_ev_angstrom2": force_constants.tolist(),
+            "cell_order": "supercell forces in cell_translations order, original atom order within each cell",
+            "reference_cell": "undisplaced input cell; only supercell origin atoms displaced",
+        }
+    else:
+        result["warnings"].append("Γ점의 고정 셀 조화 진동입니다. 음수는 허수 진동수이며, 다른 파수의 불안정성과 극성 결정의 LO–TO 분리는 계산 범위 밖입니다.")
     if not phonons["stationary"]:
         result["warnings"].append("기준 구조의 최대 힘이 0.01 eV/Å을 초과합니다. 구조를 완화한 뒤 진동수를 해석하세요.")
     with (workdir / "phonons.csv").open("w", encoding="utf-8", newline="") as stream:
@@ -118,7 +152,7 @@ def run_gamma(spec, atoms, emit, workdir: Path, scratch: Path, calculate):
         for name, key in (("raw_symmetrized", "raw_frequencies_cm1"), ("acoustic_sum_rule", "frequencies_cm1")):
             writer.writerows((name, rank, v) for rank, v in enumerate(phonons[key], start=1))
     (workdir / "phonon-forces.json").write_text(json.dumps({
-        "atom_index_base": 0, "reference_forces_ev_angstrom": base_forces.tolist(), "samples": samples,
+        **extra_forces, "atom_index_base": 0, "reference_forces_ev_angstrom": base_forces.tolist(), "samples": samples,
         "cartesian_force_constants_ev_angstrom2": hessian.tolist(),
         "force_constant_index_order": "atom-major xyz; row = force component, column = displaced coordinate",
         "masses_amu": masses.tolist(),

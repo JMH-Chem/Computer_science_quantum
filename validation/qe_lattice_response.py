@@ -4,10 +4,12 @@ Set QUANTUM_LAB_QE_EXECUTABLE and QUANTUM_LAB_QE_PSEUDO_DIR as for the app.
 Install ph.x and dynmat.x beside pw.x or on PATH. Use the two SG15 ONCV 1.2 PBE
 files from the pinned source below, named Si.UPF and Fe.UPF. The script creates
 a temporary directory, runs the production CLI and independent QE input decks,
-prints the comparison as JSON, and exits nonzero if any check fails.
+prints the comparison as JSON, and exits nonzero if any check fails. Add
+--dispersion to check the 16-atom Si supercell against native DFPT at X and L.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -94,7 +96,33 @@ CELL_PARAMETERS angstrom
     return folder, output
 
 
-def benchmark(root):
+def check_dispersion(root, spec, directory, output, ph, gamma):
+    phonons = app(root, "si-dispersion", spec)["phonons"]
+    data = phonons["dispersion"]
+    np.testing.assert_allclose(phonons["frequencies_cm1"], gamma, atol=2, rtol=0)
+    np.testing.assert_allclose(data["dos"]["integrated_modes_per_cell"], 6, atol=1e-8, rtol=0)
+    cell = np.array([[float(x) for x in a.text.split()] for a in output.find("atomic_structure/cell")])
+    alat = float(output.find("atomic_structure").attrib["alat"])
+    result = {"integrated_modes": data["dos"]["integrated_modes_per_cell"],
+              "gamma_fd_asr_cm1": phonons["frequencies_cm1"]}
+    for name, q in [("X", [.5, 0., .5]), ("L", [.5, .5, .5])]:
+        # ph.x takes Cartesian reciprocal coordinates in units of 2π/alat.
+        q_pw = np.linalg.solve(cell, q) * alat
+        log = native(ph, f"""Si {name} DFPT
+&inputph
+ prefix='ref', outdir='./scratch', tr2_ph=1.0d-13, fildyn='si-{name}.dyn', epsil=.false.
+/
+{" ".join(map(str, q_pw))}
+""", directory)
+        native_modes = [float(v) for v in re.findall(r"freq\s*\(\s*\d+\).*?=\s*([-+\d.]+)\s*\[cm-1\]", log)]
+        index = next(i for i, point in enumerate(data["q_fractional"]) if np.allclose(point, q))
+        measured = data["frequencies_cm1"][index]
+        np.testing.assert_allclose(measured, native_modes, atol=2, rtol=0)
+        result[name] = {"q_fractional": q, "fd_cm1": measured, "dfpt_cm1": native_modes}
+    return result
+
+
+def benchmark(root, include_dispersion=False):
     binary = shutil.which(os.environ["QUANTUM_LAB_QE_EXECUTABLE"])
     if binary is None:
         raise FileNotFoundError("Configured pw.x was not found.")
@@ -119,7 +147,7 @@ def benchmark(root):
     nm = {k: v for k, v in fm.items() if k != "qe_starting_magnetizations"}
     app_si = app(root, "si", si)
     app_fm, app_nm = app(root, "fe-fm", fm), app(root, "fe-nm", nm)
-    directory, _ = native_scf(pw, root, "Si")
+    directory, si_output = native_scf(pw, root, "Si")
     native(programs["ph.x"], """Si Gamma DFPT
 &inputph
  prefix='ref', outdir='./scratch', tr2_ph=1.0d-13, fildyn='si.dyn', epsil=.false.
@@ -147,12 +175,19 @@ def benchmark(root):
                                atol=1e-7, rtol=0)
     if not (actual[0] < app_nm["energy_hartree"] and actual[1] > 1):
         raise ValueError("Expected a lower-energy polarized solution for this Fe benchmark.")
-    return {"qe_version": app_si["engine"]["version"], "upf_source": REFERENCE_SOURCE, "upf_sha256": HASHES,
+    extra = {}
+    if include_dispersion:
+        extra["dispersion"] = check_dispersion(root, {**si, "phonon_supercell": 2}, directory, si_output,
+                                               programs["ph.x"], native_cm1)
+    return {**extra, "qe_version": app_si["engine"]["version"], "upf_source": REFERENCE_SOURCE, "upf_sha256": HASHES,
             "si_fd_asr_cm1": measured, "si_dfpt_asr_cm1": native_cm1,
             "fe_fm_energy_hartree": actual[0], "fe_nonmagnetic_energy_hartree": app_nm["energy_hartree"],
             "fe_magnetization_mu_b": actual[1], "fe_absolute_magnetization_mu_b": actual[2]}
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dispersion", action="store_true")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="quantum-lab-qe-check-") as temporary:
-        print(json.dumps(benchmark(Path(temporary)), indent=2))
+        print(json.dumps(benchmark(Path(temporary), args.dispersion), indent=2))

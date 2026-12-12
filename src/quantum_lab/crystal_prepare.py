@@ -1,7 +1,7 @@
 """Build periodic slab, supercell and vacancy geometries from explicit coordinates."""
 from __future__ import annotations
 
-from math import prod
+from math import gcd, prod
 from typing import Annotated, Literal
 
 import numpy as np
@@ -34,6 +34,10 @@ class CrystalPrepareRequest(BaseModel):
         if self.operation == "surface":
             if not any(self.miller_indices):
                 raise ValueError("밀러 지수의 세 값 중 하나 이상이 0이 아니어야 합니다.")
+            # ASE builds a lattice basis from coprime indices. Non-reduced
+            # ratios can multiply its in-plane area without adding atoms.
+            divisor = gcd(*self.miller_indices)
+            self.miller_indices = tuple(index // divisor for index in self.miller_indices)
             if self.vacancy_index is not None:
                 raise ValueError("빈자리는 초격자에서 지정하세요.")
             size = len(self.atoms) * self.layers

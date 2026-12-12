@@ -8,6 +8,7 @@ import {
 } from "react";
 import { api, apiErrorText } from "./api";
 import ConformerBatches from "./ConformerBatches";
+import { PreparePopulation } from "./Population";
 import type { Atom, Spec } from "./types";
 import Viewer from "./Viewer";
 import "./structure-builder.css";
@@ -339,12 +340,14 @@ export default function StructureBuilder({
   onApply,
   disabled = false,
   quantumSpec,
+  onSubmitPopulation,
   onOpenJob,
 }: {
   ref?: Ref<StructureBuilderHandle>;
   onApply: (selection: StructureSelection) => void;
   disabled?: boolean;
   quantumSpec?: Spec;
+  onSubmitPopulation?: (next: Spec) => void;
   onOpenJob?: (id: string) => void;
 }) {
   const listId = useId();
@@ -684,6 +687,20 @@ export default function StructureBuilder({
           {status && <p role="status">{status}</p>}
         </div>
       )}
+      {opened &&
+        quantumSpec &&
+        onSubmitPopulation &&
+        prepared &&
+        result &&
+        result.conformers.length >= 2 &&
+        quantumSpec.task !== "population" && (
+          <PreparePopulation
+            prepared={prepared}
+            spec={quantumSpec}
+            disabled={disabled || pending}
+            onPrepare={onSubmitPopulation}
+          />
+        )}
       {opened && quantumSpec && (
         <ConformerBatches
           prepared={prepared}

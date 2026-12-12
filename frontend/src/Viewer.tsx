@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Expand, RotateCcw, Ruler } from "lucide-react";
+import { RotateCcw, Ruler, ZoomIn, ZoomOut } from "lucide-react";
+import { measureGeometry } from "./measureGeometry";
 import { xyzText } from "./types";
 import type { Atom } from "./types";
 import GeometryMeasurement from "./GeometryMeasurement";
@@ -60,6 +61,10 @@ export default function Viewer({
   const [measurementScene, setMeasurementScene] =
     useState<MeasurementScene | null>(null);
   const canMeasure = !lattice && !animateMode && atoms.length >= 2;
+  const atomDistance =
+    canMeasure && atoms.length === 2
+      ? measureGeometry(atoms.map((atom) => atom.position))
+      : null;
   const geometryKey = JSON.stringify({ atoms, lattice, repeat, reset });
   const modeKey = JSON.stringify(modeDisplacements ?? null);
   useEffect(() => {
@@ -74,7 +79,8 @@ export default function Viewer({
           imported) as unknown as MolModule;
         host.current.replaceChildren();
         owned = mol.createViewer(host.current, {
-          backgroundColor: "#f7f7f4",
+          backgroundColor: "#132d3b",
+          backgroundAlpha: 0,
           antialias: true,
         });
         view.current = owned;
@@ -185,19 +191,19 @@ export default function Viewer({
             viewer.addLine({
               start: vertex(0, i, j),
               end: vertex(1, i, j),
-              color: "#87969c",
+              color: "#96b3bf",
               linewidth: 1.5,
             });
             viewer.addLine({
               start: vertex(i, 0, j),
               end: vertex(i, 1, j),
-              color: "#87969c",
+              color: "#96b3bf",
               linewidth: 1.5,
             });
             viewer.addLine({
               start: vertex(i, j, 0),
               end: vertex(i, j, 1),
-              color: "#87969c",
+              color: "#96b3bf",
               linewidth: 1.5,
             });
           }
@@ -205,7 +211,7 @@ export default function Viewer({
           viewer.addLabel(axis, {
             position: vertex(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0),
             fontSize: 13,
-            fontColor: "#536068",
+            fontColor: "#edf6ff",
             backgroundOpacity: 0,
           }),
         );
@@ -236,7 +242,10 @@ export default function Viewer({
           viewer.rotate(60, "y");
           viewer.rotate(18, "x");
         }
-        viewer.zoom(parsed.atoms.length <= 3 ? 1.8 : 1.3);
+        // 3Dmol enforces a minimum scene extent, leaving small diatomics
+        // barely visible. Keep the normal fit for long and periodic systems.
+        const smallPair = atomDistance !== null && atomDistance < 1.6;
+        viewer.zoom(smallPair ? 3.9 : parsed.atoms.length <= 3 ? 1.8 : 1.3);
       }
       if (!initialView.current) initialView.current = viewer.getView();
       lastReset.current = parsed.reset;
@@ -261,6 +270,7 @@ export default function Viewer({
     modeKey,
     animateMode,
     modeAmplitude,
+    atomDistance,
   ]);
   return (
     <>
@@ -270,12 +280,12 @@ export default function Viewer({
           className="molecule-viewer"
           aria-label="분자 및 결정 3D 구조"
         />
-        <div className="viewer-axis">
-          <span className="axis-z">z</span>
-          <span className="axis-y">y</span>
-          <span className="axis-x">x</span>
-          <i />
-        </div>
+        {atomDistance !== null && (
+          <div className="viewer-distance">
+            <span>원자 간 거리</span>
+            {atomDistance.toFixed(3)} Å
+          </div>
+        )}
         <div className="viewer-controls">
           {canMeasure && (
             <button
@@ -308,14 +318,25 @@ export default function Viewer({
           </button>
           <button
             className="icon-button"
-            title="구조 확대"
-            aria-label="구조 확대"
+            title="구조 축소"
+            aria-label="구조 축소"
             onClick={() => {
-              view.current?.zoomTo();
+              view.current?.zoom(0.8);
               view.current?.render();
             }}
           >
-            <Expand size={16} />
+            <ZoomOut size={16} />
+          </button>
+          <button
+            className="icon-button"
+            title="구조 확대"
+            aria-label="구조 확대"
+            onClick={() => {
+              view.current?.zoom(1.25);
+              view.current?.render();
+            }}
+          >
+            <ZoomIn size={16} />
           </button>
         </div>
         <div className="viewer-caption">드래그하여 회전 · 스크롤하여 확대</div>

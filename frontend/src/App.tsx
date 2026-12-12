@@ -1,3 +1,5 @@
+import MaterialBalance from "./MaterialBalance";
+import ReactionBalance from "./ReactionBalance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
@@ -20,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import Settings from "./Settings";
+import { readStructureDraft, type DraftEdits } from "./structureDraft";
 import ResearchResults from "./ResearchResults";
 import QeConvergence from "./QeConvergence";
 import {
@@ -104,7 +107,7 @@ const isResearchSpec = (spec: Spec) =>
   spec.crystal_engine === "espresso" ||
   spec.task === "transition_state" ||
   spec.task === "irc" ||
-  spec.task === "pes_scan" ||
+  ["population", "analysis", "emission", "pes_scan"].includes(spec.task) ||
   Boolean(spec.solvent || spec.dispersion);
 
 export default function App() {
@@ -146,6 +149,13 @@ export default function App() {
     [catalog, setCatalog] = useState<Catalog>(emptyCatalog),
     [jobs, setJobs] = useState<Job[]>([]);
   const [restoreRevision, setRestoreRevision] = useState(0);
+  const [edits, setEdits] = useState<DraftEdits>({});
+  const draft = useMemo(() => readStructureDraft(spec, edits), [spec, edits]);
+  function restoreSpec(next: Spec) {
+    setEdits({});
+    setSpec(next);
+    setRestoreRevision((n) => n + 1);
+  }
   const [job, setJob] = useState<Job | null>(null),
     [selectedId, setSelectedId] = useState<string | null>(() =>
       pendingJob ? null : localStorage.getItem("quantum-lab.job"),
@@ -305,8 +315,7 @@ export default function App() {
           const history = await api<JobEvent[]>(`/jobs/${selectedId}/history`);
           if (!alive) return;
           setEvents(history);
-          setSpec({ ...j.spec });
-          setRestoreRevision((n) => n + 1);
+          restoreSpec({ ...j.spec });
           initialized = true;
           if (!TERMINAL.has(j.status)) watchEvents(j.id);
         }
@@ -454,8 +463,7 @@ export default function App() {
   function prepareStoredStructure(geometry: StoredStructure, name: string) {
     if (!job) return;
     detachSelectedJob();
-    setSpec(singlePointFromStructure(job.spec, geometry, name));
-    setRestoreRevision((n) => n + 1);
+    restoreSpec(singlePointFromStructure(job.spec, geometry, name));
   }
   async function cancel() {
     if (!job) return;
@@ -489,7 +497,7 @@ export default function App() {
       setError(String(e));
     }
   }
-  const activeSpec = job?.spec ?? spec,
+  const activeSpec = job?.spec ?? draft.currentInput,
     result = job?.result;
   const espresso = activeSpec.crystal_engine === "espresso";
   const canCompareQe =
@@ -532,7 +540,9 @@ export default function App() {
     lattice = geometry?.lattice ?? result?.lattice ?? activeSpec.lattice;
   const energy =
     result?.energy_hartree ??
-    (activeSpec.task === "pes_scan" || activeSpec.dispersion
+    (["population", "analysis", "emission", "pes_scan"].includes(
+      activeSpec.task,
+    ) || activeSpec.dispersion
       ? undefined
       : (iterations.at(-1)?.data.energy_hartree as number | undefined));
   const selectedIteration = useCallback(
@@ -555,11 +565,36 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" onClick={(e) => e.preventDefault()}>
-          <span className="brand-wordmark">Quantum Lab</span>
-        </a>
-        <div className="header-divider" />
-        <span className="workspace-name">분자 · 결정 계산</span>
+        <div className="brand">
+          <img src="./favicon.svg" width={34} height={34} alt="" />
+          Quantum Lab
+        </div>
+        <nav className="workspace-navigation" aria-label="작업 공간">
+          <button
+            className={view === "workbench" ? "active" : ""}
+            aria-current={view === "workbench" ? "page" : undefined}
+            onClick={() => openView("workbench")}
+          >
+            <AtomIcon size={16} /> 계산 작업
+          </button>
+          <button
+            className={view === "lab" ? "active" : ""}
+            aria-current={view === "lab" ? "page" : undefined}
+            onClick={() => {
+              setOpenHydrogenExperiment(false);
+              openView("lab");
+            }}
+          >
+            <FlaskConical size={16} /> 학습 실험
+          </button>
+          <button
+            className={view === "guide" ? "active" : ""}
+            aria-current={view === "guide" ? "page" : undefined}
+            onClick={() => openView("guide")}
+          >
+            <BookOpen size={16} /> 수소 분자의 결합 거리
+          </button>
+        </nav>
         <div className="header-right">
           <span className={`connection ${online ? "connected" : ""}`}>
             <i />
@@ -595,33 +630,6 @@ export default function App() {
           </button>
         </div>
       </header>
-      <nav className="workspace-navigation" aria-label="작업 공간">
-        <button
-          className={view === "workbench" ? "active" : ""}
-          aria-current={view === "workbench" ? "page" : undefined}
-          onClick={() => openView("workbench")}
-        >
-          <AtomIcon size={16} /> 계산 작업
-        </button>
-        <button
-          className={view === "lab" ? "active" : ""}
-          aria-current={view === "lab" ? "page" : undefined}
-          onClick={() => {
-            setOpenHydrogenExperiment(false);
-            openView("lab");
-          }}
-        >
-          <FlaskConical size={16} /> 학습 실험
-        </button>
-        <button
-          className={view === "guide" ? "active" : ""}
-          aria-current={view === "guide" ? "page" : undefined}
-          onClick={() => openView("guide")}
-        >
-          <BookOpen size={16} /> 수소 분자의 결합 거리
-        </button>
-        <span>로컬 작업 공간</span>
-      </nav>
       {(error || connectionError || jobReadError) && (
         <div className="error-banner" role="alert">
           <CircleHelp size={18} />
@@ -664,6 +672,9 @@ export default function App() {
             spec={spec}
             restoreRevision={restoreRevision}
             setSpec={setSpec}
+            edits={edits}
+            setEdits={setEdits}
+            draft={draft}
             onOpenJob={openSavedJob}
             examples={examples}
             catalog={catalog}
@@ -695,7 +706,7 @@ export default function App() {
             busy={submitting || (!expert && (running || loadingJob))}
             onError={setError}
           />
-          <main className="main-workspace">
+          <main className="main-workspace" id="workbench-preview" tabIndex={-1}>
             <div className="workspace-heading">
               <div>
                 <div className="breadcrumb">
@@ -712,7 +723,7 @@ export default function App() {
                     <button
                       className="secondary-button"
                       onClick={() => {
-                        setSpec({ ...job.spec });
+                        restoreSpec({ ...job.spec });
                         detachSelectedJob();
                       }}
                     >
@@ -778,11 +789,18 @@ export default function App() {
                       : activeSpec.task === "molecular_dynamics"
                         ? "에너지를 마지막으로 계산한 구조"
                         : "엔진의 최종 결과"
-                    : activeSpec.task === "pes_scan"
-                      ? "목표값별 에너지는 연구 계산 결과에서 확인"
-                      : activeSpec.dispersion
-                        ? "분산 보정 후 총에너지"
-                        : "SCF 중간값 · 수렴 후 최종값 확정"}
+                    : [
+                          "population",
+                          "analysis",
+                          "emission",
+                          "pes_scan",
+                        ].includes(activeSpec.task)
+                      ? "세부 값은 연구 계산 결과에서 확인"
+                      : !selectedId
+                        ? "계산 후 에너지가 표시됩니다."
+                        : activeSpec.dispersion
+                          ? "분산 보정 후 총에너지"
+                          : "SCF 중간값 · 수렴 후 최종값 확정"}
                 </span>
                 {!expert && (
                   <span className="metric-detail">
@@ -911,13 +929,19 @@ export default function App() {
                         : "입력 구조"}
                   </span>
                 </div>
-                <Viewer
-                  atoms={atoms}
-                  lattice={lattice}
-                  cube={cube}
-                  kind={cubeKind}
-                  iso={iso}
-                />
+                {!job && (draft.coordinateError || draft.latticeError) ? (
+                  <p className="science-note">
+                    구조 입력을 완성하면 여기에 표시됩니다.
+                  </p>
+                ) : (
+                  <Viewer
+                    atoms={atoms}
+                    lattice={lattice}
+                    cube={cube}
+                    kind={cubeKind}
+                    iso={iso}
+                  />
+                )}
                 {optimization.length > 0 && (
                   <div className="geometry-control">
                     <label>
@@ -937,175 +961,181 @@ export default function App() {
                     <small>구조 최적화 단계는 실제 시간과 다릅니다.</small>
                   </div>
                 )}
-                {!espresso && activeSpec.task !== "pes_scan" && (
-                  <div className="volume-tools">
-                    {result?.density_reference &&
-                      CORRELATED_METHODS.includes(activeSpec.method) && (
-                        <p className="science-note">
-                          표시하는 밀도와 오비탈: {result.density_reference}.
-                          전체 상관 에너지와 계산 수준이 다릅니다.
-                        </p>
-                      )}
-                    <div className="volume-title">
-                      <Maximize2 size={13} />
-                      전자밀도와 오비탈<small>수렴 후 격자 생성</small>
-                    </div>
-                    <div className="volume-row">
-                      <select
-                        aria-label="3D 표시 종류"
-                        value={volumeRequest.kind}
-                        onChange={(e) =>
-                          setVolumeRequest({
-                            ...volumeRequest,
-                            kind: e.target.value as VolumeRequest["kind"],
-                            index: 0,
-                          })
-                        }
-                      >
-                        <option value="density">전자밀도</option>
-                        {activeSpec.domain === "molecule" && (
-                          <>
-                            <option value="orbital">분자 오비탈</option>
-                            {!!result?.excitations?.length && (
-                              <>
-                                <option value="nto_hole">NTO · hole</option>
-                                <option value="nto_particle">
-                                  NTO · particle
-                                </option>
-                              </>
-                            )}
-                          </>
+                {!espresso &&
+                  !["population", "analysis", "emission", "pes_scan"].includes(
+                    activeSpec.task,
+                  ) && (
+                    <div className="volume-tools">
+                      {result?.density_reference &&
+                        CORRELATED_METHODS.includes(activeSpec.method) && (
+                          <p className="science-note">
+                            표시하는 밀도와 오비탈: {result.density_reference}.
+                            전체 상관 에너지와 계산 수준이 다릅니다.
+                          </p>
                         )}
-                      </select>
-                      {volumeRequest.kind !== "density" && (
-                        <input
-                          type="number"
-                          aria-label={
-                            volumeRequest.kind === "orbital"
-                              ? "오비탈 번호"
-                              : "NTO 상태 번호"
-                          }
-                          title={
-                            volumeRequest.kind === "orbital"
-                              ? "오비탈 번호 (1부터)"
-                              : "여기 상태 번호 (1부터)"
-                          }
-                          min={1}
-                          value={volumeRequest.index + 1}
+                      <div className="volume-title">
+                        <Maximize2 size={13} />
+                        전자밀도와 오비탈<small>수렴 후 격자 생성</small>
+                      </div>
+                      <div className="volume-row">
+                        <select
+                          aria-label="3D 표시 종류"
+                          value={volumeRequest.kind}
                           onChange={(e) =>
                             setVolumeRequest({
                               ...volumeRequest,
-                              index: Math.max(0, Number(e.target.value) - 1),
+                              kind: e.target.value as VolumeRequest["kind"],
+                              index: 0,
                             })
                           }
-                        />
-                      )}
-                      <button
-                        className="secondary-button"
-                        disabled={job?.status !== "succeeded" || volumeBusy}
-                        onClick={() => void volume()}
-                      >
-                        {volumeBusy ? (
-                          <LoaderCircle className="spin" size={13} />
-                        ) : (
-                          <Layers3 size={13} />
-                        )}
-                        격자 생성
-                      </button>
-                    </div>
-                    {expert && (
-                      <div className="field-row">
-                        <label className="field">
-                          격자 해상도
+                        >
+                          <option value="density">전자밀도</option>
+                          {activeSpec.domain === "molecule" && (
+                            <>
+                              <option value="orbital">분자 오비탈</option>
+                              {!!result?.excitations?.length && (
+                                <>
+                                  <option value="nto_hole">NTO · hole</option>
+                                  <option value="nto_particle">
+                                    NTO · particle
+                                  </option>
+                                </>
+                              )}
+                            </>
+                          )}
+                        </select>
+                        {volumeRequest.kind !== "density" && (
                           <input
                             type="number"
-                            min={20}
-                            max={80}
-                            step={10}
-                            value={volumeRequest.grid}
+                            aria-label={
+                              volumeRequest.kind === "orbital"
+                                ? "오비탈 번호"
+                                : "NTO 상태 번호"
+                            }
+                            title={
+                              volumeRequest.kind === "orbital"
+                                ? "오비탈 번호 (1부터)"
+                                : "여기 상태 번호 (1부터)"
+                            }
+                            min={1}
+                            value={volumeRequest.index + 1}
                             onChange={(e) =>
                               setVolumeRequest({
                                 ...volumeRequest,
-                                grid: Number(e.target.value),
+                                index: Math.max(0, Number(e.target.value) - 1),
                               })
                             }
                           />
-                        </label>
-                        {activeSpec.domain === "molecule" &&
-                          !activeSpec.restricted && (
-                            <label className="field">
-                              스핀 채널
-                              <select
-                                value={volumeRequest.spin}
-                                onChange={(e) =>
-                                  setVolumeRequest({
-                                    ...volumeRequest,
-                                    spin: Number(e.target.value),
-                                  })
-                                }
-                              >
-                                <option value={0}>α</option>
-                                <option value={1}>β</option>
-                              </select>
-                            </label>
-                          )}
-                      </div>
-                    )}
-                    {volumeBusy && (
-                      <small className="volume-progress">
-                        {volumeJob ? statusLabels[volumeJob.status] : "등록 중"}{" "}
-                        · 계산 대기열에서 격자를 생성합니다.
-                      </small>
-                    )}
-                    {cube && (
-                      <>
-                        <label className="iso-control">
-                          등가면 값
-                          <input
-                            aria-label="등가면 값"
-                            type="range"
-                            min={0.005}
-                            max={0.15}
-                            step={0.005}
-                            value={iso}
-                            onChange={(e) => setIso(Number(e.target.value))}
-                          />
-                          <span>{iso.toFixed(3)}</span>
-                          <button
-                            className="text-button"
-                            onClick={() => setCube(null)}
-                          >
-                            숨기기
-                          </button>
-                        </label>
-                        <p className="volume-legend">
-                          <i className="positive" />{" "}
-                          {cubeKind === "density" ? "양의 밀도" : "양의 위상"}{" "}
-                          {cubeKind !== "density" && (
-                            <>
-                              <i className="negative" /> 음의 위상
-                            </>
-                          )}
-                          <a
-                            href={`/api/jobs/${volumeJob?.id}/artifacts/${volumeJob?.result?.artifact}`}
-                            download
-                          >
-                            CUBE 저장
-                          </a>
-                        </p>
-                        {activeSpec.domain === "crystal" && (
-                          <small>
-                            가상퍼텐셜의 원자가 전자밀도이며 코어 전자를
-                            포함하지 않습니다.
-                          </small>
                         )}
-                      </>
-                    )}
-                  </div>
-                )}
+                        <button
+                          className="secondary-button"
+                          disabled={job?.status !== "succeeded" || volumeBusy}
+                          onClick={() => void volume()}
+                        >
+                          {volumeBusy ? (
+                            <LoaderCircle className="spin" size={13} />
+                          ) : (
+                            <Layers3 size={13} />
+                          )}
+                          격자 생성
+                        </button>
+                      </div>
+                      {expert && (
+                        <div className="field-row">
+                          <label className="field">
+                            격자 해상도
+                            <input
+                              type="number"
+                              min={20}
+                              max={80}
+                              step={10}
+                              value={volumeRequest.grid}
+                              onChange={(e) =>
+                                setVolumeRequest({
+                                  ...volumeRequest,
+                                  grid: Number(e.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                          {activeSpec.domain === "molecule" &&
+                            !activeSpec.restricted && (
+                              <label className="field">
+                                스핀 채널
+                                <select
+                                  value={volumeRequest.spin}
+                                  onChange={(e) =>
+                                    setVolumeRequest({
+                                      ...volumeRequest,
+                                      spin: Number(e.target.value),
+                                    })
+                                  }
+                                >
+                                  <option value={0}>α</option>
+                                  <option value={1}>β</option>
+                                </select>
+                              </label>
+                            )}
+                        </div>
+                      )}
+                      {volumeBusy && (
+                        <small className="volume-progress">
+                          {volumeJob
+                            ? statusLabels[volumeJob.status]
+                            : "등록 중"}{" "}
+                          · 계산 대기열에서 격자를 생성합니다.
+                        </small>
+                      )}
+                      {cube && (
+                        <>
+                          <label className="iso-control">
+                            등가면 값
+                            <input
+                              aria-label="등가면 값"
+                              type="range"
+                              min={0.005}
+                              max={0.15}
+                              step={0.005}
+                              value={iso}
+                              onChange={(e) => setIso(Number(e.target.value))}
+                            />
+                            <span>{iso.toFixed(3)}</span>
+                            <button
+                              className="text-button"
+                              onClick={() => setCube(null)}
+                            >
+                              숨기기
+                            </button>
+                          </label>
+                          <p className="volume-legend">
+                            <i className="positive" />{" "}
+                            {cubeKind === "density" ? "양의 밀도" : "양의 위상"}{" "}
+                            {cubeKind !== "density" && (
+                              <>
+                                <i className="negative" /> 음의 위상
+                              </>
+                            )}
+                            <a
+                              href={`/api/jobs/${volumeJob?.id}/artifacts/${volumeJob?.result?.artifact}`}
+                              download
+                            >
+                              CUBE 저장
+                            </a>
+                          </p>
+                          {activeSpec.domain === "crystal" && (
+                            <small>
+                              가상퍼텐셜의 원자가 전자밀도이며 코어 전자를
+                              포함하지 않습니다.
+                            </small>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
               </section>
               <section className="panel convergence-panel">
                 <Convergence
+                  draft={!selectedId ? spec : undefined}
                   events={events}
                   selected={selectedEvent}
                   onSelect={selectedIteration}
@@ -1145,17 +1175,22 @@ export default function App() {
                         ? `${result.engine.name} ${result.engine.version}`
                         : espresso
                           ? "Quantum ESPRESSO"
-                          : "PySCF · CPU backend"}
+                          : activeSpec.task === "educational_rhf"
+                            ? "Quantum Lab · RHF"
+                            : "PySCF · CPU"}
                     </span>
-                    <button
-                      className="text-button"
-                      onClick={() => setLogsOpen((v) => !v)}
-                    >
-                      계산 기록 <ChevronDown size={12} />
-                    </button>
+                    {job && (
+                      <button
+                        className="text-button"
+                        aria-expanded={logsOpen}
+                        onClick={() => setLogsOpen((v) => !v)}
+                      >
+                        계산 기록 <ChevronDown size={12} />
+                      </button>
+                    )}
                   </div>
                 )}
-                {logsOpen && (
+                {job && logsOpen && (
                   <div className="event-log">
                     {events.slice(-60).map((e) => (
                       <div key={e.seq}>
@@ -1372,13 +1407,12 @@ export default function App() {
                     onPrepareIRC={(atoms) => {
                       if (!job) return;
                       detachSelectedJob();
-                      setSpec({
+                      restoreSpec({
                         ...job.spec,
                         atoms,
                         task: "irc",
                         name: `${job.spec.name.slice(0, 110)} · IRC`,
                       });
-                      setRestoreRevision((n) => n + 1);
                       setTab("research");
                     }}
                   />
@@ -1397,7 +1431,11 @@ export default function App() {
                     }}
                   />
                 ) : tab === "compare" ? (
-                  <Compare jobs={jobs} current={job} />
+                  <>
+                    <Compare jobs={jobs} current={job} />
+                    <ReactionBalance jobs={jobs} />
+                    <MaterialBalance jobs={jobs} />
+                  </>
                 ) : (
                   <Learn catalog={catalog} result={result} />
                 )}

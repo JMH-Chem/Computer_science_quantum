@@ -18,7 +18,17 @@ from pyscf.geomopt.geometric_solver import PySCFEngine
 from pyscf.hessian import thermo
 
 from .molecular import _atoms, _json_write, _mean_field, _number, make_molecule
-from .properties import STATIONARITY_THRESHOLD, _checked_hessian, analyze_properties
+from .properties import (
+    SPIN_WARNING,
+    STATIONARITY_THRESHOLD,
+    _checked_hessian,
+    _grid_hessian,
+    analyze_properties,
+    moving_grid_hessian,
+    nuclear_gradient,
+    spin_diagnostics,
+)
+from .thermochemistry import NEAR_LINEAR_WARNING, rotor_type
 from .tst import compute_tst, validate_temperatures, write_tst_csv
 
 TASKS = {"transition_state", "irc"}
@@ -32,13 +42,15 @@ def _validate(spec):
     if spec.get("task") not in TASKS:
         raise ValueError("Select transition-state optimization or IRC.")
     if (spec.get("domain", "molecule") != "molecule" or spec.get("method", "HF") not in {"HF", "DFT"}
-            or not spec.get("restricted", True) or spec.get("spin", 0) or spec.get("ecp")
+            or spec.get("restricted", True) != (spec.get("spin", 0) == 0) or spec.get("ecp")
             or spec.get("solvent") not in {None, "", "none"} or spec.get("dispersion") not in {None, "", "none"}):
-        raise ValueError("Reaction calculations support gas-phase closed-shell RHF/RKS without ECP or dispersion.")
+        raise ValueError("Reaction calculations support gas-phase closed-shell RHF/RKS or open-shell UHF/UKS without ECP or dispersion.")
     if spec.get("method") == "DFT" and str(spec.get("functional", "PBE")).upper() not in {"PBE", "PBE0", "B3LYP"}:
         raise ValueError("Reaction calculations support the PBE, PBE0 and B3LYP DFT functionals.")
     if not 3 <= len(spec.get("atoms", ())) <= 30:
         raise ValueError("Reaction calculations support 3 to 30 atoms.")
+    if (spec.get("tst_wigner") or spec.get("qrrho_cutoff_cm1") is not None) and not spec.get("tst_temperatures_kelvin"):
+        raise ValueError("Wigner and qRRHO corrections require a TST temperature list.")
     if spec.get("tst_temperatures_kelvin") is not None:
         if spec["task"] != "irc":
             raise ValueError("TST requires a bidirectional IRC.")
@@ -55,7 +67,7 @@ def _hessian(mf, spec, workdir, stage):
     with TemporaryDirectory(prefix="hessian-", dir=workdir) as temporary:
         directory = Path(temporary)
         try:
-            hessian, _ = _checked_hessian(solver, directory)
+            hessian, _ = _grid_hessian(mf, directory) if moving_grid_hessian(mf) else _checked_hessian(solver, directory)
         finally:
             report = directory / "hessian-response.json"
             if report.is_file():
@@ -64,7 +76,7 @@ def _hessian(mf, spec, workdir, stage):
 
 
 def _stationary_analysis(mf, hessian):
-    gradient = np.asarray(mf.nuc_grad_method().kernel(), dtype=float)
+    gradient = np.asarray(nuclear_gradient(mf).kernel(), dtype=float)
     harmonic = thermo.harmonic_analysis(mf.mol, hessian, imaginary_freq=False,
                                         mass=mf.mol.atom_mass_list(isotope_avg=True))
     frequencies = np.asarray(harmonic["freq_wavenumber"], dtype=float)
@@ -75,6 +87,8 @@ def _stationary_analysis(mf, hessian):
     imaginary_count = int(np.count_nonzero(frequencies < 0))
     return {
         "stationary": stationary,
+        "rotor_type": rotor_type(mf.mol),
+        **spin_diagnostics(mf),
         "first_order_saddle": stationary and imaginary_count == 1 and not np.any(frequencies == 0),
         "minimum": stationary and bool(np.all(frequencies > 0)),
         "frequencies_cm1": frequencies.tolist(),
@@ -90,18 +104,26 @@ def _optimize(mf, hessian, max_steps, directory, emit, direction=None):
     hessian_path = directory / "initial-hessian.txt"
     size = 3 * mf.mol.natm
     np.savetxt(hessian_path, hessian.transpose(0, 2, 1, 3).reshape(size, size))
-    scanner = mf.nuc_grad_method().as_scanner()
+    scanner = nuclear_gradient(mf).as_scanner()
     scanner.base.chkfile = None
     engine = PySCFEngine(scanner)
     engine.mol = engine.mol.copy()
     engine.assert_convergence = True
     evaluation_limit = 4 * max_steps + 1
+    # geomeTRIC can reject trial steps. Associate spin diagnostics with the
+    # actual geometry and energy, never with a presumed optimizer step number.
+    spins = {}
 
     def on_step(env):
         energy, gradient = float(env["energy"]), np.asarray(env["gradients"])
         if not env["g_scanner"].converged or not np.isfinite(energy) or not np.isfinite(gradient).all():
             raise _ReactionStepFailure("SCF or nuclear gradient did not converge along the reaction calculation.")
-        emit("reaction_step", {"step": engine.cycle, "direction": direction, "energy_hartree": energy,
+        spin = {}
+        if mf.mol.spin:
+            spin = spin_diagnostics(env["g_scanner"].base)
+            xyz = env["mol"].atom_coords(unit="Angstrom")
+            spins.setdefault(energy, []).append((xyz, spin))
+        emit("reaction_step", {"step": engine.cycle, "direction": direction, "energy_hartree": energy, **spin,
                                "atoms": _atoms(env["mol"]), "gradient_norm": float(np.linalg.norm(gradient))})
         if engine.cycle >= evaluation_limit:
             raise _ReactionStepFailure("Reaction calculation reached the gradient evaluation limit.")
@@ -128,7 +150,15 @@ def _optimize(mf, hessian, max_steps, directory, emit, direction=None):
     points = []
     for step, (xyz, energy, gradient) in enumerate(zip(progress.xyzs, progress.qm_energies,
                                                          progress.qm_grads, strict=True)):
-        points.append({"step": step, "energy_hartree": float(energy),
+        spin = {}
+        if mf.mol.spin:
+            for geometry, diagnostic in spins.get(energy, []):
+                if np.allclose(geometry, xyz, rtol=0, atol=1e-8):
+                    spin = diagnostic
+                    break
+            else:
+                problem = "Could not match the spin diagnostic to a reaction path geometry."
+        points.append({"step": step, "energy_hartree": float(energy), **spin,
                        "relative_energy_hartree": float(energy - mf.e_tot),
                        "gradient_norm": float(np.linalg.norm(gradient)),
                        "atoms": [{"symbol": symbol, "position": position.tolist()}
@@ -159,6 +189,8 @@ def run(spec, emit, workdir):
     max_steps = int(spec.get("max_steps", 50))
     emit("stage", {"name": "basis", "message": "Resolving molecular basis functions for reaction calculations."})
     mol, basis = make_molecule(spec, workdir)
+    if mol.nelectron <= mol.spin:
+        raise ValueError("Reaction calculations require both occupied alpha and beta orbitals.")
     iteration_count = 0
 
     def on_scf(env):
@@ -177,6 +209,13 @@ def run(spec, emit, workdir):
         return state
 
     warnings = ["반응 좌표의 단계는 실제 시간이 아닙니다. 결과는 선택한 기저와 전자 상태의 퍼텐셜 에너지 곡면을 따릅니다."]
+    if mol.spin:
+        warnings.append("열린껍질 계산은 선택한 스핀의 단일 전자 상태를 가정합니다. 스핀 오염과 상태 교차를 확인하세요.")
+    if method == "DFT":
+        warnings.append("이동 격자 기울기의 중앙 차분으로 Hessian을 계산합니다." if spec.get("grid_level", 2) == 0 else
+                        "DFT 기울기에는 적분 격자의 좌표 응답을 포함했습니다. 해석적 Hessian에는 이 항이 없어 격자 수렴을 확인하세요.")
+        if spec.get("grid_level", 2) < 2:
+            warnings.append("성긴 DFT 격자에서 진동수와 속도가 크게 틀릴 수 있습니다. 2단계 이상에서 전이상태와 경로를 다시 확인하세요.")
     emit("stage", {"name": "scf", "message": "Computing the electronic ground state at the input geometry."})
     mf = evaluate(mol)
     reaction, optimization, groups = None, [], []
@@ -186,7 +225,7 @@ def run(spec, emit, workdir):
     if not mf.converged:
         warnings.append("입력 구조의 SCF가 수렴하지 않아 반응 계산을 시작하지 않았습니다.")
     else:
-        emit("stage", {"name": "reaction_hessian", "message": "Computing an analytic Cartesian starting Hessian."})
+        emit("stage", {"name": "reaction_hessian", "message": "Computing the Cartesian starting Hessian."})
         hessian = _hessian(mf, spec, workdir, "start")
         with TemporaryDirectory(prefix="reaction-", dir=workdir) as scratch:
             scratch = Path(scratch)
@@ -233,11 +272,23 @@ def run(spec, emit, workdir):
                     converged = all(path["converged"] for path in reaction["paths"])
                     warnings.append("IRC 끝점 수렴 과정에 국소 최적화 단계가 포함될 수 있습니다. 두 방향은 진동 모드 부호의 선택입니다.")
 
+    if reaction:
+        states = [reaction, *optimization]
+        for path in reaction.get("paths", []):
+            states.extend(path["points"])
+            if path["endpoint"]:
+                states.append(path["endpoint"])
+        if any(state.get("spin_contaminated") for state in states) and temperatures is None:
+            warnings.append(SPIN_WARNING)
+        if any(state.get("rotor_type") == "near_linear" for state in states):
+            warnings.append(NEAR_LINEAR_WARNING)
+
     if temperatures is not None:
         emit("stage", {"name": "tst", "message": "Evaluating thermal rates from the saddle and both IRC minima."})
         if reaction is None:
             reaction = {"kind": "irc", "first_order_saddle": False, "paths": []}
-        tst = compute_tst(mf, reaction, endpoints, temperatures, spec.get("pressure_pa", 101325))
+        tst = compute_tst(mf, reaction, endpoints, temperatures, spec.get("pressure_pa", 101325),
+                          spec.get("qrrho_cutoff_cm1"), wigner=spec.get("tst_wigner", False))
         reaction["tst"] = tst
         _json_write(workdir / "tst.json", tst)
         warnings.extend(tst["warnings"])
@@ -278,7 +329,10 @@ def run(spec, emit, workdir):
                        "basis_definition_artifact": "basis.json", "basis_citations_artifact": "basis-references.txt",
                        "libxc_version": dft.libxc.__version__, "numpy_version": np.__version__,
                        "geometry_solver": "geomeTRIC", "geometry_solver_version": geometric.__version__,
-                       "hessian_method": "analytic RHF/RKS Hessian with translation and rotation projected",
+                       "gradient_xc_grid_response": method == "DFT", "hessian_xc_grid_response": moving_grid_hessian(mf),
+                       "hessian_method": "central differences of moving-grid gradients, 0.001 bohr" if moving_grid_hessian(mf) else
+                                         "analytic UHF/UKS Hessian with translation and rotation projected" if mol.spin
+                                         else "analytic RHF/RKS Hessian with translation and rotation projected",
                        "max_steps_per_direction": max_steps, "gradient_evaluation_limit": 4 * max_steps + 1,
                        "time_dynamics": False},
     }

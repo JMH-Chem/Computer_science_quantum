@@ -34,6 +34,16 @@ def test_surface_has_requested_layers_and_vacuum():
     assert len(copper) == 4
 
 
+@pytest.mark.parametrize("indices", [(1, 1, 1), (1, -1, 0), (-1, 0, 0)])
+def test_equivalent_miller_indices_preserve_slab_area_and_positions(indices):
+    copper = bulk("Cu", "fcc", a=3.6, cubic=True)
+    reference = prepare_crystal(request_from(copper, "surface", miller_indices=indices))
+    for factor in (2, 3):
+        repeated = request_from(copper, "surface", miller_indices=tuple(i * factor for i in indices))
+        assert repeated.miller_indices == indices
+        assert prepare_crystal(repeated) == reference
+
+
 def test_supercell_vacancy_uses_zero_based_ase_order():
     crystal = bulk("NaCl", "rocksalt", a=5.64, cubic=True)
     supercell = prepare_crystal(request_from(crystal, "supercell", repeats=(2, 1, 2)))

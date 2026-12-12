@@ -1,0 +1,166 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { AnalysisResult } from "../src/Analysis";
+import type { EmissionResult } from "../src/Emission";
+import type { Job } from "../src/types";
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("로컬 엔진 연결됨")).toBeVisible();
+  await page.getByRole("button", { name: "전문가", exact: true }).click();
+  await page.getByRole("button", { name: "계산 작업", exact: true }).click();
+});
+
+async function run(page: Page, task: "analysis" | "emission") {
+  await expect(page.getByLabel("계산 작업", { exact: true })).toHaveValue(task);
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/api/jobs"),
+  );
+  await page.getByRole("button", { name: "계산 시작", exact: true }).click();
+  const response = await created;
+  expect(response.status(), await response.text()).toBe(201);
+  const { id } = await response.json();
+  let job: Job;
+  await expect
+    .poll(
+      async () => {
+        job = await (await page.request.get("/api/jobs/" + id)).json();
+        return job.status;
+      },
+      { timeout: 145_000, intervals: [250, 500, 1000] },
+    )
+    .not.toMatch(/^(running|queued)$/);
+  expect(job!.status, JSON.stringify(job!.error)).toBe("succeeded");
+  await expect(page.getByTestId("job-status")).toContainText("수렴 완료");
+  await page
+    .getByRole("button", { name: "연구 계산 결과", exact: true })
+    .click();
+  const panel = page.getByTestId(task + "-results");
+  await expect(panel).toBeVisible();
+  const link = await panel
+    .getByRole("link", { name: /JSON/ })
+    .getAttribute("href");
+  expect(link).toBe(`/api/jobs/${id}/artifacts/${task}.json`);
+  const json = await page.request.get(link!);
+  expect(json.ok()).toBeTruthy();
+  expect(await json.json()).toEqual(job!.result![task]);
+  return { panel, result: job!.result![task]! };
+}
+async function analysis<K extends AnalysisResult["kind"]>(page: Page, kind: K) {
+  await expect(page.getByLabel("분석 항목")).toHaveValue(kind);
+  const { panel, result } = await run(page, "analysis");
+  expect(result).toMatchObject({ kind });
+  return { panel, data: result as Extract<AnalysisResult, { kind: K }> };
+}
+
+test("water dimer counterpoise shows the five energies and ghost-basis correction", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("water_counterpoise");
+  await expect(
+    page.getByLabel("조각 A의 원자 번호", { exact: false }),
+  ).toHaveValue("1, 2, 3");
+  const { panel, data } = await analysis(page, "counterpoise");
+  const e = data.energies_hartree;
+  expect(data.corrected_kcal_mol).toBeCloseTo(
+    (e.AB - e.A_AB - e.B_AB) * 627.509474,
+    5,
+  );
+  expect(data.correction_kcal_mol).toBeGreaterThan(0);
+  expect(data.spaces.A_AB.electrons).toBe(data.spaces.A.electrons);
+  expect(data.spaces.A_AB.basis_functions).toBe(data.spaces.AB.basis_functions);
+  await expect(panel.locator("tbody tr")).toHaveCount(5);
+  await expect(panel).toContainText(
+    data.corrected_kcal_mol.toFixed(5) + " kcal/mol",
+  );
+});
+
+test("stretched H2 reveals spin instability and MP2 occupations", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("h2_stability");
+  const { panel, data } = await analysis(page, "stability");
+  expect(data.external_stable).toBe(false);
+  expect(
+    data.mp2_natural_occupations!.reduce((n, value) => n + value, 0),
+  ).toBeCloseTo(2, 8);
+  await expect(panel).toContainText("외부 불안정");
+  await expect(panel).toContainText(
+    data.mp2_natural_occupations![0].toFixed(5),
+  );
+});
+
+test("water GIAO shielding has equivalent hydrogens and uses the user reference for shifts", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("water_nmr");
+  await page.getByLabel("H 기준 차폐", { exact: false }).fill("31.3");
+  const { panel, data } = await analysis(page, "nmr");
+  const [o, h1, h2] = data.rows;
+  expect(o.shift_ppm).toBeNull();
+  expect(h1.isotropic_ppm).toBeCloseTo(h2.isotropic_ppm, 5);
+  expect(h1.shift_ppm).toBeCloseTo(31.3 - h1.isotropic_ppm, 8);
+  await expect(panel).toContainText(h1.shift_ppm!.toFixed(4));
+  await panel.getByText(/H2 · 자기 차폐 텐서/).click();
+  await expect(
+    panel.getByText(h1.tensor_ppm[0][0].toFixed(4), { exact: true }).first(),
+  ).toBeVisible();
+});
+
+test("water property sampling evaluates the requested basis sequence and exports CSV", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("water_convergence");
+  await expect(page.getByLabel("관심 물성")).toHaveValue("dipole");
+  const { panel, data } = await analysis(page, "convergence");
+  expect(data.unit).toBe("D");
+  expect(data.rows.map((r) => r.setting)).toEqual([
+    "sto-3g",
+    "6-31g",
+    "6-31g*",
+  ]);
+  expect(data.rows[0].delta).toBeNull();
+  for (const [i, row] of data.rows.slice(1).entries()) {
+    expect(row.delta).toBeCloseTo(Math.abs(row.value - data.rows[i].value), 8);
+    expect(row.within_tolerance).toBe(row.delta! <= data.tolerance);
+  }
+  await expect(panel.locator("tbody tr")).toHaveCount(3);
+  await expect(panel).toContainText(
+    data.passed ? "허용 차이 이내" : "추가 세분 필요",
+  );
+  const url = await panel
+    .getByRole("link", { name: "CSV", exact: true })
+    .getAttribute("href");
+  const csv = await page.request.get(url!);
+  expect(csv.ok()).toBeTruthy();
+  expect(await csv.text()).toContain("6-31g*");
+});
+
+test("LiH absorption and emission show the Stokes shift and state-following record", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("lih_emission");
+  await expect(page.getByLabel("진동에 따른 흡수·방출선 추정")).toBeChecked();
+  const { panel, result } = await run(page, "emission");
+  const data = result as EmissionResult;
+  const steps = data.excited_steps;
+  const first = steps[0],
+    last = steps[steps.length - 1];
+  expect(first.energy_ev).toBeCloseTo(4.09866, 2);
+  expect(last.energy_ev).toBeCloseTo(3.66177, 2);
+  expect(data.stokes_shift_ev).toBeCloseTo(first.energy_ev - last.energy_ev, 8);
+  expect(data.radiative!.lifetime_ns).toBeGreaterThan(0);
+  expect(data.vibronic!.lines.length).toBeGreaterThan(1);
+  await expect(panel).toContainText(
+    "Stokes 이동 " + data.stokes_shift_ev.toFixed(4),
+  );
+  const transitions = panel.getByRole("table", { name: "수직 흡수와 방출" });
+  await expect(transitions).toContainText(last.wavelength_nm.toFixed(2));
+  await panel.getByText(/들뜬상태 추적 기록/).click();
+  await expect(
+    panel
+      .getByRole("table", { name: "전이밀도 상태 추적" })
+      .locator("tbody tr"),
+  ).toHaveCount(steps.length);
+});

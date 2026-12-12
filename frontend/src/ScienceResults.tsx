@@ -1,3 +1,4 @@
+import { PhononDispersionResults } from "./PhononDispersion";
 import type { ReactNode } from "react";
 import Chart from "./Chart";
 import type { Result, ScanResult, TstResult, VibrationalResult } from "./types";
@@ -148,6 +149,9 @@ export function TstResults({ tst, jobId }: { tst: TstResult; jobId?: string }) {
             각 IRC 끝점에서 전이 상태까지의 단분자 속도입니다. 이상기체 강체
             회전자·조화 진동 근사, Eyring 식의 투과 계수 κ = 1, 표준 압력{" "}
             {tst.pressure_pa} Pa.
+            {tst.qrrho_cutoff_cm1 &&
+              ` 저주파 엔트로피 보정 기준 ${tst.qrrho_cutoff_cm1} cm⁻¹.`}
+            {tst.wigner && " 별도 표기한 Wigner 보정은 고온 근사입니다."}
           </p>
         </div>
         <Artifact jobId={jobId} file="tst.json">
@@ -171,6 +175,12 @@ export function TstResults({ tst, jobId }: { tst: TstResult; jobId?: string }) {
                 <th>ΔG‡ / kJ·mol⁻¹</th>
                 <th>k / s⁻¹</th>
                 <th>ln(k / s⁻¹)</th>
+                {tst.wigner && (
+                  <>
+                    <th>κ (Wigner)</th>
+                    <th>보정 속도 / s⁻¹</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -183,6 +193,15 @@ export function TstResults({ tst, jobId }: { tst: TstResult; jobId?: string }) {
                   <td>{number(row.activation_gibbs_kj_mol)}</td>
                   <td>{row.rate_s_inverse?.toExponential(4) ?? "—"}</td>
                   <td>{number(row.log_rate_s_inverse)}</td>
+                  {tst.wigner && (
+                    <>
+                      <td>{number(row.wigner_factor)}</td>
+                      <td>
+                        {row.wigner_rate_s_inverse?.toExponential(4) ?? "—"}
+                        {row.wigner_below_crossover ? " · 저온 주의" : ""}
+                      </td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -319,8 +338,9 @@ export function PeriodicResults({
             <div>
               <h3>Γ점 포논</h3>
               <p>
-                q = ({p.q_fractional.join(", ")})에서의 격자 진동입니다. 다른
-                파벡터의 안정성은 추가 계산이 필요합니다.
+                q = ({p.q_fractional.join(", ")})에서의 격자 진동입니다.{" "}
+                {!p.dispersion &&
+                  "다른 파벡터의 안정성은 추가 계산이 필요합니다."}
               </p>
             </div>
             <Artifact jobId={jobId} file="phonons.csv">
@@ -362,6 +382,9 @@ export function PeriodicResults({
             보정합니다. 각 열은 진동수 순으로 정렬됩니다.
           </p>
         </section>
+      )}
+      {p?.dispersion && (
+        <PhononDispersionResults dispersion={p.dispersion} jobId={jobId} />
       )}
       {mag && (
         <section className="advanced-results" data-testid="magnetism-results">

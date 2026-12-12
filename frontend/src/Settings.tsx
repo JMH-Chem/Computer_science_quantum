@@ -9,6 +9,9 @@ import {
   Settings2,
 } from "lucide-react";
 import { api } from "./api";
+import { initialAnalysis } from "./Analysis";
+import { initialEmission } from "./Emission";
+import { PopulationSettings, validatePopulation } from "./Population";
 import CrystalBuilder from "./CrystalBuilder";
 import ResearchSettings from "./ResearchSettings";
 import ScienceSettings, {
@@ -28,8 +31,46 @@ import type {
   Spec,
   Task,
 } from "./types";
-import { atomText, CORRELATED_METHODS, itemName, taskLabels } from "./types";
+import { CORRELATED_METHODS, itemName, taskLabels } from "./types";
+import type { DraftEdits, readStructureDraft } from "./structureDraft";
 
+const spinResponseTasks: Task[] = ["frequencies", "transition_state", "irc"];
+const closedShellTasks: Task[] = [
+  "tda",
+  "tddft",
+  "tdhf",
+  "eomccsd",
+  "educational_rhf",
+  "pes_scan",
+  "analysis",
+  "population",
+  "emission",
+];
+const noEcpTasks: Task[] = [
+  ...spinResponseTasks,
+  "educational_rhf",
+  "pes_scan",
+  "analysis",
+  "population",
+  "emission",
+];
+const validatedFunctionals = ["PBE", "PBE0", "B3LYP"];
+const limitedDftTasks: Task[] = [
+  ...spinResponseTasks,
+  "pes_scan",
+  "emission",
+  "population",
+  "optimize",
+  "tda",
+  "tddft",
+];
+const resetJobOptions = {
+  ...resetScience,
+  ir_intensities: false,
+  frozen_orbitals: 0,
+  parent_job_id: null,
+  volume: null,
+};
 const resetCorrections = { solvent: undefined, dispersion: undefined };
 const resetDynamics = { qe_md_steps: undefined, qe_md_timestep_fs: undefined };
 const resetCrystalEngine = {
@@ -43,6 +84,9 @@ const resetCrystalEngine = {
 export default function Settings({
   spec,
   setSpec,
+  edits,
+  setEdits,
+  draft,
   restoreRevision,
   onOpenJob,
   examples,
@@ -60,6 +104,9 @@ export default function Settings({
 }: {
   spec: Spec;
   setSpec: (s: Spec) => void;
+  edits: DraftEdits;
+  setEdits: (edits: DraftEdits) => void;
+  draft: ReturnType<typeof readStructureDraft>;
   restoreRevision: number;
   onOpenJob: (id: string) => void;
   examples: Example[];
@@ -75,80 +122,65 @@ export default function Settings({
   busy: boolean;
   onError: (s: string) => void;
 }) {
-  const [coordinates, setCoordinates] = useState(atomText(spec.atoms));
-  const [coordinateError, setCoordinateError] = useState("");
-  const [lattice, setLattice] = useState(JSON.stringify(spec.lattice));
+  const {
+    currentInput,
+    coordinates,
+    latticeText,
+    coordinateError,
+    latticeError,
+    ecpText,
+    basisText,
+    basisError,
+  } = draft;
+  const { basis, atoms } = currentInput;
   const [basisSearch, setBasisSearch] = useState(""),
-    [bases, setBases] = useState<CatalogItem[]>([]),
-    [ecp, setEcp] = useState(spec.ecp ? JSON.stringify(spec.ecp) : ""),
-    [elementBasis, setElementBasis] = useState("");
+    [bases, setBases] = useState<CatalogItem[]>([]);
   const [importing, setImporting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const structureBuilder = useRef<StructureBuilderHandle>(null);
   const coordinateInput = useRef<HTMLTextAreaElement>(null);
+  const latticeInput = useRef<HTMLTextAreaElement>(null);
   const canImportSdf = expert && spec.domain === "molecule";
   const kmeshValue = spec.kmesh.join(",");
+  function editText(patch: DraftEdits) {
+    onDraftChange();
+    setEdits({ ...edits, ...patch });
+  }
   const update = (partial: Partial<Spec>) => {
     onDraftChange();
+    if ("basis" in partial || "ecp" in partial)
+      setEdits({
+        ...edits,
+        ...("basis" in partial ? { elementBasis: undefined } : {}),
+        ...("ecp" in partial ? { ecp: undefined } : {}),
+      });
     setSpec({ ...spec, ...partial });
   };
   const [loadedForm, setLoadedForm] = useState(0);
   const load = (s: Spec) => {
     setLoadedForm((n) => n + 1);
     onDraftChange();
+    setEdits({});
+    setBases([]);
     setSpec(s);
-    setCoordinates(atomText(s.atoms));
-    setCoordinateError("");
-    setLattice(JSON.stringify(s.lattice));
-    setEcp(s.ecp ? JSON.stringify(s.ecp) : "");
-    setElementBasis(typeof s.basis === "object" ? JSON.stringify(s.basis) : "");
   };
-  const [loadedSpec, setLoadedSpec] = useState(spec);
-  const [loadedRevision, setLoadedRevision] = useState(restoreRevision);
-  const restoring = loadedRevision !== restoreRevision;
-  if (spec !== loadedSpec || restoring) {
-    setLoadedRevision(restoreRevision);
-    setLoadedSpec(spec);
-    if (
-      restoring ||
-      JSON.stringify(spec.atoms) !== JSON.stringify(loadedSpec.atoms)
-    ) {
-      setCoordinates(atomText(spec.atoms));
-      setCoordinateError("");
-    }
-    if (
-      restoring ||
-      JSON.stringify(spec.lattice) !== JSON.stringify(loadedSpec.lattice)
-    )
-      setLattice(JSON.stringify(spec.lattice));
-    if (
-      restoring ||
-      JSON.stringify(spec.ecp) !== JSON.stringify(loadedSpec.ecp)
-    )
-      setEcp(
-        spec.ecp
-          ? typeof spec.ecp === "string"
-            ? spec.ecp
-            : JSON.stringify(spec.ecp)
-          : "",
-      );
-    if (
-      restoring ||
-      JSON.stringify(spec.basis) !== JSON.stringify(loadedSpec.basis)
-    )
-      setElementBasis(
-        typeof spec.basis === "object" ? JSON.stringify(spec.basis) : "",
-      );
-  }
   const domain = (value: "molecule" | "crystal") => {
+    if (value === spec.domain) return;
     const ex = examples.find((e) => e.spec.domain === value);
     if (ex) load(ex.spec);
     else
-      update({
+      load({
+        ...spec,
         ...resetCorrections,
         ...resetCrystalEngine,
-        ...resetScience,
+        ...resetJobOptions,
         domain: value,
+        charge: 0,
+        spin: 0,
+        restricted: true,
+        ecp: null,
+        functional: "PBE",
+        kmesh: [1, 1, 1],
         task: value === "crystal" ? "bands" : "single_point",
         method: value === "crystal" ? "DFT" : "HF",
         basis: value === "crystal" ? "gth-szv" : "sto-3g",
@@ -171,6 +203,7 @@ export default function Settings({
             "전문가 화면의 분자 계산에서 SDF 파일을 가져올 수 있습니다.",
           );
         }
+        if (basisError) throw new Error(basisError);
         if (busy)
           throw new Error("현재 계산이 끝나면 SDF 파일을 가져올 수 있습니다.");
         await structureBuilder.current.readSdf(file);
@@ -199,8 +232,8 @@ export default function Settings({
         ...parsed,
         ...resetCorrections,
         ...resetCrystalEngine,
-        ...resetScience,
-        name: file.name,
+        ...resetJobOptions,
+        name: file.name.slice(0, 120),
         task: parsed.domain === "crystal" ? "bands" : "single_point",
         method: parsed.domain === "crystal" ? "DFT" : "HF",
         basis: parsed.domain === "crystal" ? "gth-szv" : "sto-3g",
@@ -217,52 +250,22 @@ export default function Settings({
       setImporting(false);
     }
   }
-  function invalidCoordinates(message: string) {
-    onError("");
-    setCoordinateError(message);
-    coordinateInput.current?.focus({ preventScroll: true });
-    coordinateInput.current
-      ?.closest("label")
-      ?.scrollIntoView({ block: "center" });
-  }
   function collect(continueWith = onRun) {
-    const enteredAtoms: Atom[] = [];
-    for (const [index, line] of coordinates.split("\n").entries()) {
-      if (!line.trim()) continue;
-      const parts = line.trim().split(/\s+/);
-      const position = parts.slice(1).map(Number);
-      if (parts.length !== 4 || !position.every(Number.isFinite)) {
-        invalidCoordinates(
-          `${index + 1}번째 줄의 좌표는 원소 x y z 형식으로 입력하세요. 예: H 0 0 0`,
-        );
-        return;
-      }
-      enteredAtoms.push({ symbol: parts[0], position });
-    }
-    if (!enteredAtoms.length) {
-      invalidCoordinates("원자 좌표를 한 줄 이상 입력하세요. 예: H 0 0 0");
+    if (coordinateError || latticeError) {
+      onError("");
+      const field = coordinateError
+        ? coordinateInput.current
+        : latticeInput.current;
+      field?.focus({ preventScroll: true });
+      field?.closest("label")?.scrollIntoView({ block: "center" });
       return;
     }
-    setCoordinateError("");
     try {
-      // The textarea is rounded for readability. Preserve imported/optimized
-      // coordinates at full precision until the user actually edits them.
-      const atoms =
-        coordinates === atomText(spec.atoms) ? spec.atoms : enteredAtoms;
-      const result = {
-        ...spec,
-        atoms,
-        lattice: spec.domain === "crystal" ? JSON.parse(lattice) : null,
-        ecp: ecp.trim()
-          ? ecp.trim().startsWith("{")
-            ? JSON.parse(ecp)
-            : ecp.replace(/^"|"$/g, "")
-          : null,
-        basis: elementBasis.trim() ? JSON.parse(elementBasis) : spec.basis,
-      };
-      validateScience(result);
-      setSpec(result);
-      continueWith(result);
+      if (basisError) throw new Error(basisError);
+      validateScience(currentInput);
+      validatePopulation(currentInput);
+      setSpec(currentInput);
+      continueWith(currentInput);
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
     }
@@ -270,26 +273,13 @@ export default function Settings({
   async function searchBasis() {
     try {
       const answer = await api<CatalogItem[]>(
-        `/catalog/bases?q=${encodeURIComponent(basisSearch)}&elements=${encodeURIComponent([...new Set(spec.atoms.map((a) => a.symbol))].join(","))}`,
+        `/catalog/bases?q=${encodeURIComponent(basisSearch)}&elements=${encodeURIComponent([...new Set(atoms.map((a) => a.symbol))].join(","))}`,
       );
       setBases(answer.slice(0, 30));
     } catch (e) {
       onError(String(e));
     }
   }
-  // The text area may already contain valid new atoms that have not been submitted.
-  const draftAtoms = coordinates
-    .split("\n")
-    .filter((s) => s.trim())
-    .map((line) => {
-      const [symbol, ...values] = line.trim().split(/\s+/);
-      return { symbol, position: values.map(Number) };
-    });
-  const scienceAtoms = draftAtoms.every(
-    (a) => a.position.length === 3 && a.position.every(Number.isFinite),
-  )
-    ? draftAtoms
-    : spec.atoms;
   const molecularTasks: Task[] = [
     "single_point",
     "optimize",
@@ -297,9 +287,12 @@ export default function Settings({
     "tddft",
     "tdhf",
     "frequencies",
+    "emission",
+    "analysis",
     "eomccsd",
     "educational_rhf",
   ];
+  if (spec.population) molecularTasks.push("population");
   const correlated = CORRELATED_METHODS.includes(spec.method);
   const espresso = spec.crystal_engine === "espresso";
   const reaction = spec.task === "transition_state" || spec.task === "irc";
@@ -310,31 +303,29 @@ export default function Settings({
         : molecularTasks
       : espresso
         ? ["single_point", "cell_optimize", "molecular_dynamics", "phonons"]
-        : ["single_point", "bands"];
+        : ["single_point", "bands", "analysis"];
   const activeSpace = ["CASCI", "CASSCF", "NEVPT2"].includes(spec.method);
-  const closedShellTask =
-    correlated ||
-    [
-      "tda",
-      "tddft",
-      "tdhf",
-      "frequencies",
-      "eomccsd",
-      "educational_rhf",
-      "pes_scan",
-      "transition_state",
-      "irc",
-    ].includes(spec.task);
+  const spinResponse = spinResponseTasks.includes(spec.task);
+  const closedShellTask = correlated || closedShellTasks.includes(spec.task);
+  const limitedDft =
+    limitedDftTasks.includes(spec.task) ||
+    spec.analysis?.kind === "neb" ||
+    spec.analysis?.kind === "nmr";
   const methods: Method[] =
     spec.task === "eomccsd"
       ? ["CCSD"]
-      : spec.domain === "crystal" || spec.task === "tddft"
+      : spec.domain === "crystal" ||
+          spec.task === "tddft" ||
+          (spec.analysis?.kind === "convergence" &&
+            spec.analysis.axis === "grid_level")
         ? ["DFT"]
         : ["educational_rhf", "tdhf"].includes(spec.task)
           ? ["HF"]
           : spec.task === "single_point"
             ? ["HF", "DFT", ...CORRELATED_METHODS]
-            : ["HF", "DFT"];
+            : spec.analysis?.kind === "counterpoise"
+              ? ["HF", "DFT", "MP2", "CCSD", "CCSD(T)"]
+              : ["HF", "DFT"];
   function chooseTask(task: Task) {
     const method: Method =
       task === "eomccsd"
@@ -346,51 +337,45 @@ export default function Settings({
             : correlated && task !== "single_point"
               ? "HF"
               : spec.method;
-    if (
-      [
-        "frequencies",
-        "educational_rhf",
-        "pes_scan",
-        "transition_state",
-        "irc",
-      ].includes(task)
-    )
-      setEcp("");
+    // Only replace titles assigned by the example picker or a previous task switch.
+    const original = spec.name.replace(/ · 최종 구조$/, "");
+    const prefix = original.split(" · ")[0] + " · ";
+    const autoName = examples.some(
+      ({ spec: example }) =>
+        example.name === original ||
+        (example.name.startsWith(prefix) &&
+          Object.values(taskLabels).includes(original.slice(prefix.length))),
+    );
     update({
-      ...resetScience,
+      ...resetJobOptions,
       task,
       method,
-      ...(task === "pes_scan" &&
-      !["PBE", "PBE0", "B3LYP"].includes(spec.functional.toUpperCase())
+      ...(autoName ? { name: (prefix + taskLabels[task]).slice(0, 120) } : {}),
+      ...(limitedDftTasks.includes(task) &&
+      !validatedFunctionals.includes(spec.functional.toUpperCase())
         ? { functional: "PBE" }
         : {}),
       ...(task === "pes_scan"
-        ? { pes_scan: initialScan("distance", scienceAtoms) }
+        ? { pes_scan: initialScan("distance", atoms) }
         : {}),
-      frozen_orbitals: 0,
-      ir_intensities: false,
+      ...(task === "analysis"
+        ? {
+            analysis: initialAnalysis({ ...currentInput, task, method }),
+          }
+        : {}),
+      ...(task === "emission"
+        ? {
+            emission: initialEmission(),
+            grid_level: Math.max(2, spec.grid_level),
+          }
+        : {}),
       ...(["single_point", "optimize"].includes(task) ? {} : resetCorrections),
       ...(task === "molecular_dynamics" ? {} : resetDynamics),
-      ...([
-        "tda",
-        "tddft",
-        "tdhf",
-        "frequencies",
-        "eomccsd",
-        "educational_rhf",
-        "pes_scan",
-        "transition_state",
-        "irc",
-      ].includes(task)
-        ? { spin: 0, restricted: true }
+      ...(closedShellTasks.includes(task) ? { spin: 0, restricted: true } : {}),
+      ...(spinResponseTasks.includes(task)
+        ? { restricted: spec.spin === 0 }
         : {}),
-      ...(task === "frequencies" ||
-      task === "educational_rhf" ||
-      task === "pes_scan" ||
-      task === "transition_state" ||
-      task === "irc"
-        ? { ecp: null }
-        : {}),
+      ...(noEcpTasks.includes(task) ? { ecp: null } : {}),
     });
   }
   function chooseMethod(method: Method) {
@@ -410,8 +395,8 @@ export default function Settings({
     typeof selectedFunctional === "object" ? selectedFunctional : null;
   const selectedBasis = catalog.bases.find(
     (item) =>
-      typeof spec.basis === "string" &&
-      itemName(item).toLowerCase() === spec.basis.toLowerCase(),
+      typeof basis === "string" &&
+      itemName(item).toLowerCase() === basis.toLowerCase(),
   );
   const basisInfo = typeof selectedBasis === "object" ? selectedBasis : null;
   const supportText = (item: CatalogItem | null) =>
@@ -420,7 +405,13 @@ export default function Settings({
       : item?.status === "unsupported"
         ? "현재 미지원"
         : "실행 가능 · 해당 조합 미검증";
-  const selectedExample = examples.find((e) => e.spec.name === spec.name);
+  const selectedExample = Object.values(edits).some((text) => text != null)
+    ? undefined
+    : examples.find(
+        (e) =>
+          e.spec.name === spec.name &&
+          JSON.stringify(e.spec) === JSON.stringify(spec),
+      );
   const hydrogenExample = examples.find((example) => example.id === "h2");
   const runButton = (
     <>
@@ -459,7 +450,10 @@ export default function Settings({
   return (
     <aside className="settings-panel">
       <div className="panel-label">
-        <Settings2 size={15} /> 계산 설정
+        <Settings2 size={16} /> 계산 설정
+        <a className="preview-link" href="#workbench-preview">
+          구조와 결과 보기
+        </a>
       </div>
       <div className="segmented domain-select">
         <button
@@ -582,13 +576,16 @@ export default function Settings({
       {spec.domain === "molecule" && (
         <StructureBuilder
           ref={structureBuilder}
-          quantumSpec={expert ? spec : undefined}
+          quantumSpec={expert ? currentInput : undefined}
+          onSubmitPopulation={load}
           onOpenJob={onOpenJob}
-          disabled={busy}
+          disabled={busy || !!basisError}
           onApply={({ name, atoms, charge, spin, source }) => {
             if (source === "sdf") {
               load({
-                ...spec,
+                ...currentInput,
+                ...resetJobOptions,
+                task: "single_point",
                 name: name.slice(0, 120),
                 atoms,
                 charge,
@@ -601,7 +598,7 @@ export default function Settings({
               ...spec,
               ...resetCorrections,
               ...resetCrystalEngine,
-              ...resetScience,
+              ...resetJobOptions,
               name: name.slice(0, 120),
               atoms,
               lattice: null,
@@ -613,8 +610,6 @@ export default function Settings({
               spin,
               restricted: spin === 0,
               kmesh: [1, 1, 1],
-              frozen_orbitals: 0,
-              ir_intensities: false,
             });
           }}
         />
@@ -635,11 +630,8 @@ export default function Settings({
           spellCheck={false}
           rows={5}
           value={coordinates}
-          onChange={(e) => {
-            setCoordinates(e.target.value);
-            setCoordinateError("");
-            onDraftChange();
-          }}
+          readOnly={spec.task === "population"}
+          onChange={(e) => editText({ coordinates: e.target.value })}
         />
         {coordinateError && (
           <small
@@ -657,23 +649,28 @@ export default function Settings({
           <textarea
             aria-label="격자 벡터"
             rows={3}
-            value={lattice}
-            onChange={(e) => {
-              onDraftChange();
-              setLattice(e.target.value);
-            }}
+            ref={latticeInput}
+            value={latticeText}
+            aria-invalid={!!latticeError}
+            aria-describedby={latticeError ? "lattice-error" : undefined}
+            onChange={(e) => editText({ lattice: e.target.value })}
           />
+          {latticeError && (
+            <small id="lattice-error" className="coordinate-error" role="alert">
+              {latticeError}
+            </small>
+          )}
         </label>
       )}
       {spec.domain === "crystal" && (
         <CrystalBuilder
-          spec={spec}
+          spec={currentInput}
           onLoadPrepared={({ atoms, lattice }) => {
             load({
               ...spec,
               ...resetCorrections,
               ...resetCrystalEngine,
-              ...resetScience,
+              ...resetJobOptions,
               name: `${spec.name.slice(0, 105)} · 준비 구조`,
               atoms,
               lattice,
@@ -695,6 +692,7 @@ export default function Settings({
               aria-label="전하"
               aria-describedby={!expert ? "charge-help" : undefined}
               value={spec.charge}
+              readOnly={spec.task === "population"}
               onChange={(e) => update({ charge: Number(e.target.value) })}
             />
             {!expert && (
@@ -704,7 +702,9 @@ export default function Settings({
             )}
           </label>
           <label className="field">
-            스핀 <small>Nα − Nβ</small>
+            <span>
+              스핀 <small>Nα − Nβ</small>
+            </span>
             <input
               type="number"
               min={0}
@@ -712,14 +712,21 @@ export default function Settings({
               aria-describedby={!expert ? "spin-help" : undefined}
               disabled={closedShellTask}
               value={spec.spin}
-              onChange={(e) =>
+              onChange={(e) => {
+                const spin = Number(e.target.value);
                 update({
-                  spin: Number(e.target.value),
-                  restricted:
-                    Number(e.target.value) === 0 ? spec.restricted : false,
-                  ...(Number(e.target.value) === 0 ? {} : resetCorrections),
-                })
-              }
+                  spin,
+                  restricted: spin === 0,
+                  ...(spin === 0
+                    ? {}
+                    : {
+                        ...resetCorrections,
+                        raman_activities: false,
+                        raman_field_au: undefined,
+                        raman_step_bohr_sqrt_amu: undefined,
+                      }),
+                });
+              }}
             />
             {!expert && (
               <small id="spin-help">
@@ -729,6 +736,13 @@ export default function Settings({
             )}
           </label>
         </div>
+      )}
+      {spinResponse && (
+        <p className="settings-explanation">
+          스핀 0은 제한 궤도, 양의 스핀은 비제한 궤도로 계산합니다.
+          열린껍질에서는 α와 β 전자가 각각 한 개 이상 필요하고 라만 활성도는
+          지원하지 않습니다.
+        </p>
       )}
       <div className="section-line">
         <span>02</span> 계산 방법
@@ -741,11 +755,9 @@ export default function Settings({
             value={spec.crystal_engine ?? "pyscf"}
             onChange={(event) => {
               const useEspresso = event.target.value === "espresso";
-              setElementBasis("");
-              setEcp("");
               update({
                 ...resetCrystalEngine,
-                ...resetScience,
+                ...resetJobOptions,
                 crystal_engine: useEspresso ? "espresso" : undefined,
                 kmesh:
                   !useEspresso &&
@@ -812,12 +824,16 @@ export default function Settings({
             <select
               aria-label="기저 집합"
               aria-describedby={!expert ? "basis-help" : undefined}
-              value={typeof spec.basis === "string" ? spec.basis : ""}
+              value={basisText.trim() ? "" : String(basis)}
               onChange={(e) => {
                 update({ basis: e.target.value });
-                setElementBasis("");
               }}
             >
+              {basisText.trim() && (
+                <option value="" disabled>
+                  원소별 기저
+                </option>
+              )}
               {(spec.domain === "crystal"
                 ? ["gth-szv", "gth-dzvp"]
                 : [
@@ -848,7 +864,7 @@ export default function Settings({
           작은 학습용 기저입니다.
         </p>
       )}
-      {correlated && (
+      {correlated && spec.task !== "analysis" && (
         <div className="method-settings">
           <p className="settings-explanation">
             닫힌껍질 RHF 기준의 {spec.method} 단일점 계산입니다. 전체 에너지는
@@ -942,13 +958,13 @@ export default function Settings({
       {spec.method === "DFT" && (
         <label className="field">
           교환·상관 함수형
-          {spec.task === "pes_scan" ? (
+          {limitedDft ? (
             <select
               aria-label="함수형"
               value={spec.functional.toUpperCase()}
               onChange={(e) => update({ functional: e.target.value })}
             >
-              {["PBE", "PBE0", "B3LYP"].map((f) => (
+              {validatedFunctionals.map((f) => (
                 <option key={f}>{f}</option>
               ))}
             </select>
@@ -1111,9 +1127,10 @@ export default function Settings({
       {spec.task === "frequencies" && (
         <div className="method-settings">
           <p className="settings-explanation">
-            입력 구조에서 analytic Hessian을 계산합니다. 먼저 구조를 최적화하고,
-            완료된 최적화 작업의 조건을 복사해 진동 분석을 실행하세요. 허수
-            진동수는 음수로 표시합니다.
+            기체상에서 진동수를 계산합니다. ddCOSMO 용매와 D3(BJ) 분산 보정은
+            제외됩니다. 두 보정 없이 같은 방법과 기저로 먼저 최적화한 뒤 ‘최종
+            구조로 새 계산’을 눌러 진동 분석을 선택하세요. 음수는 허수
+            진동수입니다.
           </p>
           <label className="check-field">
             <input
@@ -1156,12 +1173,19 @@ export default function Settings({
         </div>
       )}
       {(expert || reaction || espresso || spec.solvent || spec.dispersion) && (
-        <ResearchSettings spec={spec} update={update} catalog={catalog} />
+        <ResearchSettings
+          spec={currentInput}
+          update={update}
+          catalog={catalog}
+        />
+      )}
+      {spec.task === "population" && (
+        <PopulationSettings spec={spec} update={update} />
       )}
       <ScienceSettings
         key={`${restoreRevision}-${loadedForm}-${spec.task}`}
-        spec={spec}
-        atoms={scienceAtoms}
+        spec={currentInput}
+        atoms={atoms}
         update={update}
       />
       {expert && (
@@ -1175,7 +1199,7 @@ export default function Settings({
                 <input
                   type="checkbox"
                   checked={spec.restricted}
-                  disabled={closedShellTask}
+                  disabled={closedShellTask || spinResponse || spec.spin > 0}
                   onChange={(e) =>
                     update({
                       restricted: e.target.checked,
@@ -1211,7 +1235,6 @@ export default function Settings({
                       onClick={() => {
                         update({ basis: itemName(b) });
                         setBases([]);
-                        setElementBasis("");
                       }}
                     >
                       {itemName(b)}
@@ -1223,11 +1246,8 @@ export default function Settings({
               <label className="field">
                 원소별 기저 <small>선택 · JSON</small>
                 <textarea
-                  value={elementBasis}
-                  onChange={(e) => {
-                    onDraftChange();
-                    setElementBasis(e.target.value);
-                  }}
+                  value={basisText}
+                  onChange={(e) => editText({ elementBasis: e.target.value })}
                   placeholder={'{"O":"def2-svp","H":"sto-3g"}'}
                   rows={2}
                 />
@@ -1235,15 +1255,17 @@ export default function Settings({
               <label className="field">
                 ECP <small>선택 · 이름 또는 JSON</small>
                 <input
-                  value={ecp}
-                  disabled={spec.task === "pes_scan"}
-                  onChange={(e) => {
-                    onDraftChange();
-                    setEcp(e.target.value);
-                  }}
+                  value={ecpText}
+                  disabled={noEcpTasks.includes(spec.task)}
+                  onChange={(e) => editText({ ecp: e.target.value })}
                   placeholder="원소·기저와 호환 여부 확인"
                 />
               </label>
+              {basisError && (
+                <p className="coordinate-error" role="alert">
+                  {basisError}
+                </p>
+              )}
             </>
           )}
           <div className="field-row">
@@ -1270,6 +1292,9 @@ export default function Settings({
           </div>
           {(spec.task === "optimize" ||
             spec.task === "pes_scan" ||
+            spec.task === "emission" ||
+            spec.task === "analysis" ||
+            spec.task === "population" ||
             reaction ||
             spec.task === "cell_optimize") && (
             <label className="field">
@@ -1318,7 +1343,7 @@ export default function Settings({
               DFT 적분 격자 수준
               <input
                 type="number"
-                min={0}
+                min={spec.task === "emission" ? 2 : 0}
                 max={5}
                 value={spec.grid_level}
                 onChange={(e) => update({ grid_level: Number(e.target.value) })}
@@ -1350,13 +1375,15 @@ export default function Settings({
         </details>
       )}
       <div className="setup-note">
-        {spec.domain === "crystal"
-          ? "중성 3D 비금속 결정 · Gaussian 궤도 기저"
-          : "작은 분자부터 조건을 비교해 보세요."}
+        {espresso
+          ? "중성 결정 · PBE 평면파와 원소별 UPF"
+          : spec.domain === "crystal"
+            ? "중성 3D 비금속 결정 · Gaussian 궤도 기저"
+            : "작은 분자부터 조건을 비교해 보세요."}
         <br />
         빠른 예제 설정은 연구용 수렴 기준이 아닙니다.
       </div>
-      {expert && runButton}
+      {expert && <div className="expert-run-panel">{runButton}</div>}
     </aside>
   );
 }

@@ -222,6 +222,18 @@ def test_actual_diamond_dos_and_gap_match_independent_engine(tmp_path, kmesh):
     vbm = float(energies[:, :nocc].max())
     dos = result["sampled_dos"]
     assert dos["kpoint_count"] == int(np.prod(kmesh))
+    projected = result["sampled_pdos"]
+    channels = projected["channels"]
+    assert [(entry["atom_index"], entry["angular_momentum"]) for entry in channels] == [
+        (0, "s"), (0, "p"), (1, "s"), (1, "p")
+    ]
+    assert sum(c["electron_count"] for c in channels) == pytest.approx(8.)
+    np.testing.assert_allclose([c["state_integral"] for c in channels], [2., 6., 2., 6.], atol=1.e-7)
+    with (tmp_path / "sampled-pdos.csv").open() as stream:
+        rows = list(csv.reader(stream))
+    assert rows[0][2] == "1_C_p_states_per_ev_per_cell"
+    np.testing.assert_allclose(np.array(rows[1:], dtype=float)[:, 1:].sum(axis=1), dos["density_states_per_ev"],
+                               atol=1.e-8)
     assert dos["state_integral"] == pytest.approx(2 * cell.nao_nr(), abs=1e-8)
     assert dos["electron_integral"] == pytest.approx(cell.nelectron, abs=1e-8)
     assert dos["reference_energy_hartree"] == pytest.approx(vbm, abs=1e-8)
@@ -277,6 +289,7 @@ def test_rank_reduced_dzvp_diamond_keeps_physical_dos_and_bands(tmp_path):
     assert rank["eigenvalue_threshold"] == 1e-6
     dos = result["sampled_dos"]
     assert dos["nominal_states"] == 52
+    assert sum(c["state_integral"] for c in result["sampled_pdos"]["channels"]) == pytest.approx(50.5, abs=1e-6)
     assert dos["expected_states"] == 50.5
     assert dos["state_integral"] == pytest.approx(50.5, abs=1e-8)
     assert dos["expected_electrons"] == 8
@@ -317,3 +330,24 @@ def test_optional_dos_display_limit_preserves_converged_bands(tmp_path, monkeypa
     assert not (tmp_path / "sampled-dos.csv").exists()
     assert (tmp_path / "band-edges.json").exists()
     assert any(kind == "warning" and "DOS를 제공하지" in data["message"] for kind, data in events)
+
+
+def test_complex_lowdin_orbital_projection_recovers_known_weights_and_excludes_padding():
+    from quantum_lab.engines.periodic_analysis import sampled_pdos
+
+    labels = [(0, "C", "2s", ""), (0, "C", "2p", "x"), (1, "C", "2s", "")]
+    # Construct an analytically orthonormal basis in a complex, nonorthogonal AO metric.
+    root = np.array([[1, .4j, 0], [-.4j, 1, .1], [0, .1, 1]])
+    unitary = np.array([[.6j, .8, 0], [.8, .6j, 0], [0, 0, 1]])
+    coeff = np.linalg.solve(root, unitary)
+    coeff[:, 2] = 0
+    valid = np.array([[True, True, False]])
+    energies, occ = [0, .2, 1e30], [2, 0, 0]
+    dos = sampled_dos(energies, occ, 0, valid_orbitals=valid)
+    projected = sampled_pdos(dos, energies, occ, coeff, root @ root, labels, valid)
+    assert projected["max_density_sum_error"] < 1.e-10
+    channels = projected["channels"]
+    assert [entry["electron_count"] for entry in channels] == pytest.approx([.72, 1.28, 0])
+    assert [entry["state_integral"] for entry in channels] == pytest.approx([2., 2., 0])
+    with pytest.raises(ValueError, match="sum to one"):
+        sampled_pdos(dos, energies, occ, coeff, np.eye(3), labels, valid)

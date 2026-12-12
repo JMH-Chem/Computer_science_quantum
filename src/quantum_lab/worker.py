@@ -38,6 +38,8 @@ def main() -> int:
         adapter = "periodic" if spec["domain"] == "crystal" else "molecular"
         if spec.get("crystal_engine") == "espresso":
             adapter = "espresso"
+        elif spec["task"] in {"analysis", "population", "emission"}:
+            adapter = spec["task"]
         elif spec["task"] == "pes_scan":
             adapter = "pes"
         elif spec["task"] in {"transition_state", "irc"}:

@@ -10,7 +10,7 @@ import {
 import type { Data } from "plotly.js";
 import Chart from "./Chart";
 import { downloadCrystalGapCsv } from "./crystalGapCsv";
-import type { Catalog, Job, JobEvent, Result } from "./types";
+import type { Catalog, Job, JobEvent, Result, Spec } from "./types";
 import { taskLabels } from "./types";
 import {
   comparisonProblem,
@@ -24,11 +24,81 @@ import {
   usesEspresso,
 } from "./jobComparison";
 
+type RunOptions = Pick<
+  Spec,
+  | "domain"
+  | "charge"
+  | "spin"
+  | "kmesh"
+  | "conv_tol"
+  | "max_cycle"
+  | "threads"
+  | "memory_mb"
+>;
+
+function RunSettings({ spec }: { spec: RunOptions }) {
+  return (
+    <>
+      <div className="panel-heading">
+        <h2>실행 조건</h2>
+        <span className="small-tag">입력값 미리보기</span>
+      </div>
+      <dl className="run-settings">
+        {spec.domain === "molecule" ? (
+          <>
+            <div>
+              <dt>전체 전하</dt>
+              <dd>
+                {spec.charge > 0 ? "+" : ""}
+                {spec.charge}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                스핀 <span>Nα − Nβ</span>
+              </dt>
+              <dd>{spec.spin}</dd>
+            </div>
+          </>
+        ) : (
+          <div>
+            <dt>k점 격자</dt>
+            <dd>{spec.kmesh.join(" × ")}</dd>
+          </div>
+        )}
+        <div>
+          <dt>SCF 허용오차</dt>
+          <dd>{spec.conv_tol.toExponential()} Eh</dd>
+        </div>
+        <div>
+          <dt>SCF 최대 반복</dt>
+          <dd>{spec.max_cycle} 회</dd>
+        </div>
+        <div>
+          <dt>CPU 스레드</dt>
+          <dd>{spec.threads}</dd>
+        </div>
+        <div>
+          <dt>메모리 예산</dt>
+          <dd>{spec.memory_mb} MB</dd>
+        </div>
+      </dl>
+      <p className="science-note">
+        <Info size={15} aria-hidden />
+        엔진이 SCF 반복값을 보내면, 전자 분포를 단계별로 고쳐 가는 과정을 이곳에
+        그래프로 표시합니다.
+      </p>
+    </>
+  );
+}
+
 export function Convergence({
+  draft,
   events,
   onSelect,
   selected,
 }: {
+  draft?: RunOptions;
   events: JobEvent[];
   onSelect: (event: JobEvent) => void;
   selected: number | null;
@@ -50,13 +120,13 @@ export function Convergence({
         type: "scatter",
         mode: "lines+markers",
         line: {
-          color: metric === "energy_hartree" ? "#285f8f" : "#ad6546",
+          color: metric === "energy_hartree" ? "#006e60" : "#93512d",
           width: 2,
         },
         marker: {
-          size: iterations.map((e) => (e.seq === selected ? 10 : 5)),
+          size: iterations.map((e) => (e.seq === selected ? 11 : 7)),
           color: iterations.map((e) =>
-            e.seq === selected ? "#ad6546" : "#285f8f",
+            e.seq === selected ? "#93512d" : "#006e60",
           ),
         },
         customdata: iterations.map((e) => [
@@ -71,12 +141,19 @@ export function Convergence({
   );
   const current =
     iterations.find((e) => e.seq === selected) ?? iterations.at(-1);
+  if (draft) return <RunSettings spec={draft} />;
+  const yTitle =
+    metric === "energy_hartree"
+      ? "에너지 / Eh"
+      : metric === "gradient_norm"
+        ? "궤도 기울기 노름 (로그)"
+        : "밀도 변화 노름 (로그)";
   return (
     <>
       <div className="panel-heading">
         <div>
           <h2>
-            수렴을 따라가다{" "}
+            SCF 수렴 기록{" "}
             <span className="count-pill">{iterations.length} STEPS</span>
           </h2>
         </div>
@@ -94,23 +171,21 @@ export function Convergence({
         <>
           <Chart
             data={chart}
-            xTitle="SCF 기록 순서 (시간 아님)"
-            yTitle={
-              metric === "energy_hartree"
-                ? "Energy / Eh"
-                : metric === "gradient_norm"
-                  ? "Orbital gradient norm"
-                  : "Density change norm"
-            }
+            xTitle="SCF 기록 순서"
+            yTitle={yTitle}
             height={260}
             layout={{
+              xaxis: {
+                title: { text: "SCF 기록 순서" },
+                tick0: 1,
+                dtick: Math.max(1, Math.ceil(iterations.length / 6)),
+                gridcolor: "#e3ebef",
+                automargin: true,
+              },
               yaxis: {
                 type: metric === "energy_hartree" ? "linear" : "log",
-                gridcolor: "#e4e7e7",
-                title: {
-                  text:
-                    metric === "energy_hartree" ? "Energy / Eh" : "Norm (log)",
-                },
+                gridcolor: "#e3ebef",
+                title: { text: yTitle },
                 automargin: true,
               },
             }}
@@ -136,15 +211,13 @@ export function Convergence({
       ) : (
         <div className="empty-chart">
           <TrendingDown size={32} />
-          <strong>첫 번째 계산을 기다리고 있습니다</strong>
-          <p>계산을 시작하면 실제 반복값이 여기에 쌓입니다.</p>
-          <div className="empty-grid" />
+          <strong>표시할 SCF 반복 기록이 없습니다.</strong>
         </div>
       )}
       <p className="science-note">
         <Info size={14} />
-        SCF는 전자 분포를 조금씩 고쳐 가는 계산입니다. 가로축은 실제 시간이
-        아니라 계산 순서이며, 에너지는 오르내릴 수 있습니다.
+        SCF는 전자 분포를 조금씩 고쳐 가는 계산입니다. 가로축은 계산 순서입니다.
+        에너지는 반복 중에 오르내릴 수 있습니다.
       </p>
     </>
   );

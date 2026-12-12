@@ -6,6 +6,7 @@ import pytest
 from ase import Atoms
 from scipy import constants
 
+from quantum_lab.engines import molecular
 from quantum_lab.engines.reaction import run
 
 
@@ -73,6 +74,15 @@ def test_ammonia_inversion_saddle_and_bidirectional_irc(tmp_path):
             assert row["rate_s_inverse"] == pytest.approx(np.exp(reference), rel=0.0002)
     assert np.all(np.diff([r["rate_s_inverse"] for r in tst["rows"][::2]]) > 0)
 
+    # Re-analyzing the exact IRC minimum in the frequency tool previously
+    # changed sigma from 3 to 1, shifting G by RT ln(3) = 2.72 kJ/mol at 298 K.
+    freq = molecular.run({**request, "task": "frequencies", "atoms": paths[0]["endpoint"]["atoms"]},
+                         lambda *_: None, tmp_path / "frequencies")
+    thermal = freq["vibrations"]["thermochemistry"]
+    assert thermal["rotational_symmetry_number"] == 3
+    assert thermal["point_group"] == tst["endpoints"]["forward"]["point_group"]
+    assert thermal["gibbs_energy_hartree"] == pytest.approx(tst["endpoints"]["forward"]["gibbs_hartree"][1], abs=1e-9)
+
     rejected = compute("irc", "minimum", paths[0]["endpoint"]["atoms"], tst_temperatures_kelvin=[298.15])
     assert not rejected["converged"] and rejected["scf_converged"]
     assert not rejected["reaction"]["first_order_saddle"] and rejected["reaction"]["paths"] == []
@@ -96,3 +106,30 @@ def _nh3_log_rate(saddle, endpoint, temperature):
     return (np.log(thermal / constants.h) - electronic_barrier * hartree / thermal
             + log_q(saddle["atoms"], saddle["reaction"]["frequencies_cm1"], 6)
             - log_q(endpoint["atoms"], endpoint["frequencies_cm1"], 3))
+
+
+@pytest.mark.science
+def test_silyl_doublet_inversion_open_shell_tst(tmp_path):
+    spec = {"atoms": [
+        {"symbol": "Si", "position": [0., 0., .035]},
+        {"symbol": "H", "position": [1.48, 0., 0.]},
+        {"symbol": "H", "position": [-.74, 1.2817175976009691, 0.]},
+        {"symbol": "H", "position": [-.74, -1.2817175976009691, 0.]},
+    ], "spin": 1, "restricted": False, "method": "HF", "basis": "sto-3g", "threads": 1, "max_steps": 50}
+    ts = run({**spec, "task": "transition_state"}, lambda *_: None, tmp_path / "ts")
+    assert ts["converged"] and ts["reaction"]["first_order_saddle"]
+    assert ts["reaction"]["frequencies_cm1"][0] == pytest.approx(-1171.35, abs=2)
+    assert ts["reaction"]["expected_spin_square"] == .75
+    assert ts["reaction"]["spin_square"] == pytest.approx(.768, abs=.002)
+    assert all(not point["spin_contaminated"] for point in ts["optimization"])
+    irc = run({**spec, "task": "irc", "atoms": ts["atoms"], "tst_temperatures_kelvin": [180, 350],
+               "qrrho_cutoff_cm1": 100, "tst_wigner": True}, lambda *_: None, tmp_path / "irc")
+    assert irc["converged"]
+    for path in irc["reaction"]["paths"]:
+        assert path["converged"] and path["endpoint"]["minimum"]
+        assert not path["endpoint"]["spin_contaminated"]
+        assert all(abs(step["spin_square"] - .75) < .1 for step in path["points"])
+    tst = irc["reaction"]["tst"]
+    assert tst["computed"] and tst["wigner"] and tst["qrrho_cutoff_cm1"] == 100
+    assert tst["rows"][0]["wigner_below_crossover"] and not tst["rows"][-1]["wigner_below_crossover"]
+    assert all(row["wigner_rate_s_inverse"] > row["rate_s_inverse"] > 0 for row in tst["rows"])

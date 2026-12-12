@@ -1,3 +1,6 @@
+import { EmissionSettings } from "./Emission";
+import { AnalysisSettings } from "./Analysis";
+import { PhononDispersionSettings } from "./PhononDispersion";
 import { useState } from "react";
 import { measureGeometry } from "./measureGeometry";
 import type { Atom, ScanCoordinate, ScanInput, Spec } from "./types";
@@ -9,6 +12,14 @@ const coordinateLabels = {
 };
 const atomCounts = { distance: 2, angle: 3, dihedral: 4 };
 export const resetScience = {
+  emission: undefined,
+  analysis: undefined,
+  population: undefined,
+  optical_dielectric: undefined,
+  phonon_supercell: undefined,
+  qrrho_cutoff_cm1: undefined,
+  isotope_mass_numbers: undefined,
+  tst_wigner: false,
   pes_scan: undefined,
   tst_temperatures_kelvin: undefined,
   raman_activities: false,
@@ -359,6 +370,32 @@ function NumericInput({
     </label>
   );
 }
+function EntropyOptions({ spec, update }: { spec: Spec; update: Update }) {
+  return (
+    <>
+      <label className="check-field">
+        <input
+          type="checkbox"
+          checked={spec.qrrho_cutoff_cm1 != null}
+          onChange={(e) =>
+            update({ qrrho_cutoff_cm1: e.target.checked ? 100 : undefined })
+          }
+        />
+        저주파 엔트로피 보정 · qRRHO
+      </label>
+      {spec.qrrho_cutoff_cm1 != null && (
+        <NumericInput
+          label="보정 기준 / cm⁻¹"
+          value={spec.qrrho_cutoff_cm1}
+          min={1}
+          max={500}
+          step={1}
+          onChange={(qrrho_cutoff_cm1) => update({ qrrho_cutoff_cm1 })}
+        />
+      )}
+    </>
+  );
+}
 export default function ScienceSettings({
   spec,
   atoms,
@@ -368,6 +405,10 @@ export default function ScienceSettings({
   atoms: Atom[];
   update: Update;
 }) {
+  if (spec.task === "emission")
+    return <EmissionSettings spec={{ ...spec, atoms }} update={update} />;
+  if (spec.task === "analysis")
+    return <AnalysisSettings spec={{ ...spec, atoms }} update={update} />;
   if (spec.task === "pes_scan" && spec.pes_scan)
     return <ScanSettings scan={spec.pes_scan} atoms={atoms} update={update} />;
   if (spec.task === "irc")
@@ -380,6 +421,8 @@ export default function ScienceSettings({
             onChange={(e) =>
               update({
                 tst_temperatures_kelvin: e.target.checked ? [298.15] : null,
+                tst_wigner: false,
+                qrrho_cutoff_cm1: undefined,
               })
             }
           />
@@ -387,6 +430,15 @@ export default function ScienceSettings({
         </label>
         {spec.tst_temperatures_kelvin && (
           <>
+            <EntropyOptions spec={spec} update={update} />
+            <label className="check-field">
+              <input
+                type="checkbox"
+                checked={spec.tst_wigner ?? false}
+                onChange={(e) => update({ tst_wigner: e.target.checked })}
+              />
+              Wigner 터널링 보정값 함께 계산
+            </label>
             <NumberList
               label="TST 온도 / K"
               value={spec.tst_temperatures_kelvin}
@@ -411,9 +463,34 @@ export default function ScienceSettings({
   if (spec.task === "frequencies")
     return (
       <section className="method-settings" aria-label="라만 설정">
+        <EntropyOptions spec={spec} update={update} />
         <label className="check-field">
           <input
             type="checkbox"
+            checked={!!spec.isotope_mass_numbers}
+            onChange={(e) =>
+              update({
+                isotope_mass_numbers: e.target.checked
+                  ? atoms.map(() => 0)
+                  : undefined,
+              })
+            }
+          />
+          동위원소 질량 지정
+        </label>
+        {spec.isotope_mass_numbers && (
+          <NumberList
+            label="원자 순서대로 질량수 입력 · 평균 질량은 0"
+            value={spec.isotope_mass_numbers}
+            onChange={(isotope_mass_numbers) =>
+              update({ isotope_mass_numbers })
+            }
+          />
+        )}
+        <label className="check-field">
+          <input
+            type="checkbox"
+            disabled={!!spec.spin}
             checked={spec.raman_activities ?? false}
             onChange={(e) =>
               update({
@@ -455,6 +532,25 @@ export default function ScienceSettings({
         )}
       </section>
     );
+  if (spec.task === "bands" && spec.crystal_engine !== "espresso")
+    return (
+      <section className="method-settings">
+        <label className="check-field">
+          <input
+            type="checkbox"
+            checked={!!spec.optical_dielectric}
+            onChange={(e) => update({ optical_dielectric: e.target.checked })}
+          />
+          광학 유전함수 · 독립 입자 근사
+        </label>
+        {spec.optical_dielectric && (
+          <p>
+            각 k점에서 6개 이웃을 추가로 계산합니다. 전자 응답의 대각 성분만
+            구하며 엑시톤과 국소장 효과는 제외합니다.
+          </p>
+        )}
+      </section>
+    );
   if (spec.crystal_engine !== "espresso") return null;
   if (spec.task === "phonons")
     return (
@@ -470,9 +566,10 @@ export default function ScienceSettings({
           }
         />
         <p className="settings-explanation">
-          Γ점에서 원자를 축별로 양쪽으로 이동시켜 힘 상수를 구합니다. 먼저 셀과
-          원자 구조를 최적화하세요.
+          원자를 축별로 양쪽으로 이동시켜 힘 상수를 구합니다. 먼저 셀과 원자
+          구조를 최적화하세요.
         </p>
+        <PhononDispersionSettings spec={spec} update={update} />
       </section>
     );
   if (spec.task !== "single_point") return null;

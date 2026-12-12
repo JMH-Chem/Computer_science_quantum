@@ -28,7 +28,7 @@ from .molecular_corrections import (
     solvation_result,
     validate_molecular_corrections,
 )
-from .properties import analyze_properties, run_frequencies
+from .properties import analyze_properties, nuclear_gradient, run_frequencies
 from .response import solve_response
 
 HARTREE_EV = physical_constants["Hartree energy in eV"][0]
@@ -223,7 +223,7 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
         emit("stage", {"name": "optimization", "message": "Optimizing nuclear coordinates; steps are not time."})
         context["optimization_step"] = 1
         corrected = bool(solvent_name or spec.get("dispersion"))
-        optimizer_method = CorrectedGradientScanner(mf, spec) if corrected else mf
+        optimizer_method = CorrectedGradientScanner(mf, spec) if corrected else nuclear_gradient(mf)
 
         def on_geometry(env):
             step = int(env["self"].cycle)
@@ -437,7 +437,7 @@ def run(spec: dict, emit: Emit, workdir: Path) -> dict:
             "time_dynamics": False,
         },
     }
-    if task == "optimize" and (solvent_name or spec.get("dispersion")):
+    if task == "optimize":
         result["provenance"]["optimization_gradient"] = {
             "unit": "hartree/bohr", "implementation": "PySCF analytical nuclear gradient",
             "xc_grid_response": method == "DFT", "ddcosmo_equilibrium_response": bool(solvent_name),

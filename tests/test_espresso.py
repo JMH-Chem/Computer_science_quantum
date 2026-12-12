@@ -34,6 +34,46 @@ def test_configuration_is_explicit_and_does_not_publish_paths(tmp_path, monkeypa
     assert espresso.availability() == {"available": True, "missing": [], "reason": None}
 
 
+@pytest.mark.parametrize("header", [
+    '<PP_HEADER element="Si " z_valence="4.000D+00"/>',
+    '<PP_HEADER\n element="Si" z_valence="4.0">\n</PP_HEADER>',
+    "<PP_HEADER>\n 0 Version Number\n Si Element\n 4.0000 Z valence\n</PP_HEADER>",
+])
+def test_upf_metadata_and_xml_electron_count(tmp_path, header):
+    upf = tmp_path / "Si.UPF"
+    upf.write_text("<PP_INFO>non XML & unicode</PP_INFO>" + header)
+    _, pseudos = espresso._prepare_pseudos(["Si"] * 2, tmp_path, tmp_path / "frozen")
+    assert pseudos["Si"]["element"] == "Si"
+    assert pseudos["Si"]["z_valence"] == 4
+    path = tmp_path / "pw.schema.xml"
+    path.write_text(
+        f"<espresso><output>{_structure(0)}<convergence_info><scf_conv>"
+        "<convergence_achieved>true</convergence_achieved></scf_conv></convergence_info>"
+        "<dft><functional>PBE</functional></dft><total_energy><etot>-3</etot></total_energy>"
+        "<band_structure><nelec>8</nelec></band_structure></output></espresso>"
+    )
+    assert espresso._to_result(path, _spec(), "test", 2, {"pseudopotentials": pseudos})["electron_count"] == 8
+    path.write_text(path.read_text().replace(">8<", ">2<"))
+    with pytest.raises(ValueError, match="전자 수"):
+        espresso._to_result(path, _spec(), "test", 2, {"pseudopotentials": pseudos})
+
+
+@pytest.mark.parametrize("header", [
+    '<PP_HEADER element="H " z_valence="1.00"/>',
+    '<PP_HEADER element="Si" z_valence="nan"/>',
+    '<PP_HEADER element="Si" z_valence="15.0"/>',
+    '<PP_HEADER element="Si"/>',
+    '<!-- <PP_HEADER element="Si" z_valence="4.0"/> -->',
+])
+def test_upf_identity_checked_before_running_pw(tmp_path, monkeypatch, header):
+    monkeypatch.setenv(espresso.EXECUTABLE_ENV, sys.executable)
+    monkeypatch.setenv(espresso.PSEUDO_ENV, str(tmp_path))
+    (tmp_path / "Si.UPF").write_text(header)
+    monkeypatch.setattr(espresso, "_launch", lambda *_: pytest.fail("invalid UPF passed to PWscf"))
+    with pytest.raises(ValueError, match="Si.UPF"):
+        espresso.run(_spec().model_dump(), lambda *_: None, tmp_path / "out")
+
+
 def test_written_input_converts_requested_smearing_and_ionic_step_units(tmp_path):
     spec = _spec(task="molecular_dynamics", qe_smearing_ev=0.2, qe_md_steps=2, qe_md_timestep_fs=0.5)
     target = tmp_path / "pw.in"
