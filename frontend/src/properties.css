@@ -25,6 +25,15 @@
   justify-content: space-between;
   gap: 16px;
 }
+.section-header.analysis-heading {
+  flex-flow: row wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 6px 14px;
+}
+.analysis-heading h3 {
+  margin-right: auto;
+}
 .section-header > div {
   flex: 1;
 }

@@ -12,7 +12,7 @@
 
 *Linux v0.8.0에서 두 수소 원자를 0.74 Å 간격에 놓고 계산한 결과입니다.*
 
-[포름알데히드의 흡수 스펙트럼과 NTO](docs/images/workspace.png) · [작업 공간 화면](docs/images/workspace-redesign.png) · [화면 정리 내용](docs/design-refresh.md)
+[물 이합체의 보정 전후 비교 화면](docs/images/usage/water-counterpoise.png) · [작업 화면을 읽는 법](docs/design-refresh.md) · [이전 화면의 흡수 스펙트럼과 NTO](docs/images/workspace.png)
 
 [현재 완성 범위와 다음 순서](docs/release-readiness.md) · [Psi4와 실제 8개 독립 비교](docs/independent-validation.md)
 

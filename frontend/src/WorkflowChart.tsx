@@ -4,6 +4,46 @@ import type { Data } from "plotly.js";
 import Chart from "./Chart";
 import type { Result } from "./types";
 
+// These jobs have multiple electronic energies. Avoid presenting one of
+// them as the total energy of the entire workflow.
+export function workflowMetric(result?: Result | null) {
+  const a = result?.analysis;
+  if (a?.kind === "convergence") {
+    const delta = a.rows.at(-1)?.delta;
+    if (delta != null)
+      return {
+        label: "마지막 구간의 변화량",
+        value: delta.toPrecision(5),
+        unit: a.unit,
+        detail: `허용 차이 ${a.tolerance} ${a.unit} · 전체 판정은 실행 상태에서 확인`,
+      };
+  }
+  if (a?.kind === "neb")
+    return {
+      label: "순방향 경로 장벽",
+      value: a.barrier_kcal_mol?.toFixed(4) ?? "판정 보류",
+      unit: a.barrier_kcal_mol == null ? "" : "kcal/mol",
+      detail: "양 끝 구조를 고정한 전자 에너지 경로",
+    };
+  const emission = result?.emission;
+  const end = emission?.excited_steps.at(-1);
+  if (emission && end)
+    return {
+      label: "수직 방출 에너지",
+      value: end.energy_ev.toFixed(5),
+      unit: "eV",
+      detail: `흡수 ${emission.excited_steps[0].energy_ev.toFixed(5)} eV · Stokes 이동 ${emission.stokes_shift_ev.toFixed(5)} eV`,
+    };
+  const p = result?.population;
+  if (p?.converged)
+    return {
+      label: "서로 다른 최소점",
+      value: String(p.unique_count),
+      unit: "개",
+      detail: `입력 후보 ${p.candidates.length}개 · 온도 ${p.temperatures_kelvin.length}개에서 점유율 계산`,
+    };
+}
+
 interface Figure {
   title: string;
   unit: string;

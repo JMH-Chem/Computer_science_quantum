@@ -1001,7 +1001,8 @@ h2 {
 }
 .result-tabs {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 0 24px;
   padding: 0 18px;
   background: #fff;
   border-bottom: 1px solid var(--border);
@@ -1601,7 +1602,7 @@ td:not(:first-child) {
     font-size: 18px;
   }
   .result-tabs {
-    gap: 20px;
+    column-gap: 20px;
   }
   .volume-tools {
     padding: 14px;
@@ -1682,7 +1683,7 @@ td:not(:first-child) {
     justify-content: space-around;
   }
   .result-tabs {
-    gap: 22px;
+    column-gap: 22px;
   }
   .overview-steps {
     width: 100%;
@@ -1775,7 +1776,11 @@ td:not(:first-child) {
   }
   .result-tabs {
     padding: 0 14px;
-    gap: 20px;
+    column-gap: 18px;
+  }
+  .result-tabs button {
+    min-height: 44px;
+    padding: 10px 0 8px;
   }
   .overview {
     padding: 18px 16px;

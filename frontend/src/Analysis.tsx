@@ -480,7 +480,7 @@ export function AnalysisResults({
   const stable = (v: boolean) => (v ? "안정" : "불안정");
   return (
     <section className="advanced-results" data-testid="analysis-results">
-      <div className="section-header">
+      <div className="section-header analysis-heading">
         <h3>{names[r.kind]}</h3>
         {jobId &&
           ["json", ...("rows" in r ? ["csv"] : [])].map((ext) => (

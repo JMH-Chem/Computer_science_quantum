@@ -144,9 +144,20 @@ test("water GIAO shielding has equivalent hydrogens and uses the user reference 
 test("water property sampling evaluates the requested basis sequence and exports CSV", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("예제 선택").selectOption("water_convergence");
   await expect(page.getByLabel("관심 물성")).toHaveValue("dipole");
   const { panel, data } = await analysis(page, "convergence");
+  const navigation = page.getByRole("navigation", { name: "결과 탐색" });
+  await expect(
+    navigation.getByRole("button", { name: "연구 계산 결과" }),
+  ).toHaveAttribute("aria-current", "true");
+  expect(
+    await navigation.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId("workflow-value")).toContainText(
+    data.rows.at(-1)!.delta!.toPrecision(5),
+  );
   expect(data.unit).toBe("D");
   expect(data.rows.map((r) => r.setting)).toEqual([
     "sto-3g",

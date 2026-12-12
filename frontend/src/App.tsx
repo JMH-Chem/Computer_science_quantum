@@ -1,4 +1,4 @@
-import WorkflowChart from "./WorkflowChart";
+import WorkflowChart, { workflowMetric } from "./WorkflowChart";
 import MaterialBalance from "./MaterialBalance";
 import ReactionBalance from "./ReactionBalance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -551,6 +551,7 @@ export default function App() {
   const geometry = geometryStep >= 0 ? optimization[geometryStep] : undefined;
   const atoms = geometry?.atoms ?? result?.atoms ?? activeSpec.atoms,
     lattice = geometry?.lattice ?? result?.lattice ?? activeSpec.lattice;
+  const headline = workflowMetric(result);
   const energy =
     result?.energy_hartree ??
     (["population", "analysis", "emission", "pes_scan"].includes(
@@ -789,33 +790,38 @@ export default function App() {
             <div className="metrics-row">
               <div className="metric">
                 <span className="metric-label">
-                  <Activity size={14} /> 전체 에너지
+                  <Activity size={14} /> {headline?.label ?? "전체 에너지"}
                 </span>
-                <div className="metric-value" data-testid="energy">
-                  {typeof energy === "number" ? energy.toFixed(8) : "—"}
-                  <small>Eh</small>
+                <div
+                  className="metric-value"
+                  data-testid={headline ? "workflow-value" : "energy"}
+                >
+                  {headline?.value ??
+                    (typeof energy === "number" ? energy.toFixed(8) : "—")}
+                  <small>{headline?.unit ?? "Eh"}</small>
                 </div>
                 <span className="metric-detail">
-                  {result?.energy_hartree != null
-                    ? activeSpec.task === "irc"
-                      ? "IRC 시작 구조의 전자 에너지"
-                      : activeSpec.task === "molecular_dynamics"
-                        ? "에너지를 마지막으로 계산한 구조"
-                        : "엔진의 최종 결과"
-                    : [
-                          "population",
-                          "analysis",
-                          "emission",
-                          "pes_scan",
-                        ].includes(activeSpec.task)
-                      ? "세부 값은 연구 계산 결과에서 확인"
-                      : !selectedId
-                        ? "계산 후 에너지가 표시됩니다."
-                        : activeSpec.dispersion
-                          ? "분산 보정 후 총에너지"
-                          : "SCF 중간값 · 수렴 후 최종값 확정"}
+                  {headline?.detail ??
+                    (result?.energy_hartree != null
+                      ? activeSpec.task === "irc"
+                        ? "IRC 시작 구조의 전자 에너지"
+                        : activeSpec.task === "molecular_dynamics"
+                          ? "에너지를 마지막으로 계산한 구조"
+                          : "엔진의 최종 결과"
+                      : [
+                            "population",
+                            "analysis",
+                            "emission",
+                            "pes_scan",
+                          ].includes(activeSpec.task)
+                        ? "세부 값은 연구 계산 결과에서 확인"
+                        : !selectedId
+                          ? "계산 후 에너지가 표시됩니다."
+                          : activeSpec.dispersion
+                            ? "분산 보정 후 총에너지"
+                            : "SCF 중간값 · 수렴 후 최종값 확정")}
                 </span>
-                {!expert && (
+                {!expert && !headline && (
                   <span className="metric-detail">
                     Eh는 에너지 단위 하트리입니다.
                   </span>
@@ -1263,6 +1269,7 @@ export default function App() {
                   .map((t) => (
                     <button
                       key={t.id}
+                      aria-current={tab === t.id ? "true" : undefined}
                       className={tab === t.id ? "active" : ""}
                       onClick={() => setTab(t.id)}
                     >
