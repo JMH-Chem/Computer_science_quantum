@@ -2,8 +2,8 @@
 # Install the public Linux distribution in an isolated WSL/Linux directory.
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 3 || $1 != /* ]]; then
-    printf '%s\n' 'Usage: bash install-release.sh /absolute/linux/work-directory [version [published-sha256]]' >&2
+if [[ $# -lt 1 || $# -gt 4 || $1 != /* ]]; then
+    printf '%s\n' 'Usage: bash install-release.sh /absolute/linux/work-directory [version [sha256 [local-zip]]]' >&2
     exit 2
 fi
 
@@ -44,15 +44,21 @@ if ! command -v uv >/dev/null; then
     export PATH="$workspace/tools:$PATH"
 fi
 
-curl --fail --silent --show-error --location --retry 2 \
-    "$release_url/SHA256SUMS" --output "$workspace/release-checksums.txt"
-asset_sha256=$(awk -v asset="$asset" '$2 == asset && NF == 2 {print $1}' "$workspace/release-checksums.txt")
-if [[ ! $asset_sha256 =~ ^[a-f0-9]{64}$ || ( $# == 3 && $asset_sha256 != "$3" ) ]]; then
-    printf '%s\n' "Missing or inconsistent release digest for $asset." >&2
-    exit 1
+if [[ $# == 4 ]]; then
+    [[ $3 =~ ^[a-f0-9]{64}$ && -f $4 ]]
+    asset_sha256=$3
+    cp -- "$4" "$workspace/$asset"
+else
+    curl --fail --silent --show-error --location --retry 2 \
+        "$release_url/SHA256SUMS" --output "$workspace/release-checksums.txt"
+    asset_sha256=$(awk -v asset="$asset" '$2 == asset && NF == 2 {print $1}' "$workspace/release-checksums.txt")
+    if [[ ! $asset_sha256 =~ ^[a-f0-9]{64}$ || ( $# == 3 && $asset_sha256 != "$3" ) ]]; then
+        printf '%s\n' "Missing or inconsistent release digest for $asset." >&2
+        exit 1
+    fi
+    curl --fail --silent --show-error --location --retry 2 \
+        "$release_url/$asset" --output "$workspace/$asset"
 fi
-curl --fail --silent --show-error --location --retry 2 \
-    "$release_url/$asset" --output "$workspace/$asset"
 check_sha256 "$asset_sha256" "$asset"
 mkdir -- "$workspace/release"
 unzip -q -- "$workspace/$asset" -d "$workspace/release"

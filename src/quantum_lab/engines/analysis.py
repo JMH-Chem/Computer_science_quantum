@@ -182,23 +182,36 @@ def _nmr(spec, emit, workdir):
 
 
 def run(spec, emit, workdir):
+    from .ehrenfest import ehrenfest
+    from .many_body import dmrg, gw_bse
+    from .realtime import real_time
     from .strain_path import elastic, neb
+
     spec = JobSpec.model_validate(spec).model_dump(mode="json")
     lib.num_threads(spec["threads"])
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     kind = spec["analysis"]["kind"]
     fn = {"counterpoise": _counterpoise, "convergence": _convergence, "stability": _stability,
-          "nmr": _nmr, "neb": neb, "elastic": elastic}[kind]
+          "nmr": _nmr, "neb": neb, "elastic": elastic, "gw_bse": gw_bse,
+          "dmrg": dmrg, "real_time": real_time, "ehrenfest": ehrenfest}[kind]
     data = fn(spec, emit, workdir)
     data["kind"] = kind
     warnings = data.pop("warnings", [])
     (workdir / "analysis.json").write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False))
-    if data.get("rows"):
-        with (workdir / "analysis.csv").open("w", newline="", encoding="utf-8") as stream:
-            writer = csv.DictWriter(stream, fieldnames=list(data["rows"][0]))
+    def save_rows(name, rows):
+        with (workdir / name).open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
             writer.writeheader()
-            writer.writerows(data["rows"])
+            writer.writerows(rows)
+
+    if data.get("rows"):
+        save_rows("analysis.csv", data["rows"])
+    if data.get("excitations"):
+        save_rows("bse.csv", data["excitations"])
+    if spectrum := data.get("spectrum"):
+        save_rows("response.csv", [dict(energy_ev=e, strength_per_ev=s) for e, s in
+                                    zip(spectrum["energy_ev"], spectrum["strength_per_ev"], strict=True)])
     return dict(domain=spec["domain"], task="analysis", method=spec["method"],
                 converged=data.get("converged", True), energy_hartree=data.get("energy_hartree"),
                 engine={"name": "PySCF", "version": pyscf.__version__, "workflow": kind}, atoms=spec["atoms"], lattice=spec.get("lattice"),

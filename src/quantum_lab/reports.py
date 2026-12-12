@@ -401,6 +401,41 @@ def _workflow_sections(result):
         sections += _details("Climbing-image NEB", data, [("경로 장벽 / kcal·mol⁻¹", "barrier_kcal_mol")])
         sections.append(_table(["구조 번호", "전자 에너지 / Eh", "상대값 / kcal·mol⁻¹"], [
             [r["image"], r["energy_hartree"], r["relative_kcal_mol"]] for r in data["rows"]]))
+    elif kind == "gw_bse":
+        sections += _details("G₀W₀ 준입자 에너지", data, [
+            ("기준 간격 / eV", "reference_gap_ev"), ("준입자 간격 / eV", "gap_ev"),
+            ("RPA 모드 수", "rpa_modes"), ("보조 기저", "auxiliary_basis"),
+        ])
+        sections.append(_table(["궤도", "점유", "기준 / eV", "G₀W₀ / eV", "Z"],
+                               [[r[k] for k in ("orbital", "occupied", "reference_ev", "quasiparticle_ev", "weight")]
+                                for r in data["rows"]]))
+        if data.get("excitations"):
+            sections += ["<h3>BSE · " + ("TDA" if data["tda"] else "전체 응답") + "</h3>",
+                         _table(["단일항", "여기 에너지 / eV", "진동자 세기"],
+                                [[r["state"], r["energy_ev"], r["oscillator_strength"]] for r in data["excitations"]])]
+    elif kind == "dmrg":
+        sections += _details("DMRG-CASCI", data, [
+            ("block2 버전", "block2_version"), ("활성 궤도", "active_orbitals"),
+            ("활성 전자", "active_electrons"), ("RHF / Eh", "reference_hartree"),
+        ])
+        sections.append(_table(["스윕", "결합 차원", "에너지 / Eh", "버린 가중치"],
+                               [[r[k] for k in ("sweep", "bond_dimension", "energy_hartree", "discarded_weight")]
+                                for r in data["rows"]]))
+    elif kind == "real_time":
+        sections += _details("실시간 전자 응답", data, [
+            ("방법", "method"), ("방향", "axis"), ("충격 / au", "kick_au"), ("시간 간격 / au", "dt_au"),
+            ("에너지 변동 / Eh", "energy_range_hartree"), ("최대 직교성 오차", "max_orthogonality_error"),
+            ("분해능 척도 / eV", "resolution_ev"), ("감쇠 폭 / eV", "damping_ev"),
+        ])
+        sections.append("<p>시간별 쌍극자는 analysis.csv, 방향별 응답 스펙트럼은 response.csv에 있습니다.</p>")
+    elif kind == "ehrenfest":
+        sections += _details("FCI 에렌페스트 운동", data, [
+            ("초기 단일항", "initial_singlet"), ("행렬식 수", "determinants"),
+            ("총에너지 변동 / eV", "energy_range_ev"), ("최소 궤도 공간 겹침", "min_overlap"),
+        ])
+        sections.append(_table(["시간 / fs", "바닥상태 확률", "핵 운동 / Eh", "총에너지 / Eh"],
+                               [[r[k] for k in ("time_fs", "ground_probability", "kinetic_hartree", "total_hartree")]
+                                for r in data["rows"]]))
     if pop := result.get("population"):
         sections += _details("기체상 컨포머 점유율", pop, [
             ("분자", "smiles"), ("고유 최소점", "unique_count"), ("압력 / Pa", "pressure_pa"),
@@ -417,8 +452,15 @@ def _workflow_sections(result):
                          for name, r in [("바닥상태 평형", steps[0]), ("들뜬상태 평형", steps[-1])]])]
         sections += _details("구조 이완", spectrum, [
             ("Stokes 이동 / eV", "stokes_shift_ev"), ("단열 전자 에너지 차 / eV", "adiabatic_electronic_ev"),
-            ("복사 과정 추정", "radiative"), ("입력한 비복사 속도로 계산한 값", "kinetics"),
+            ("복사 과정 추정", "radiative"), ("단일 지수 감쇠 모형", "kinetics"),
         ])
+        if ic := spectrum.get("internal_conversion"):
+            sections += _details("내부전환 추정 · 0 K 조화 모형", ic, [
+                ("가정한 표준편차 / eV", "assumed_width_ev"), ("내부전환 속도 / s⁻¹", "rate_per_second"),
+            ])
+            sections.append(_table(["선폭 σ / eV", "속도 / s⁻¹", "모형 양자수율"],
+                                   [[r["width_ev"], r["rate_per_second"], r.get("quantum_yield")]
+                                    for r in ic["sensitivity"]]))
         if packet := spectrum.get("wavepacket"):
             sections += _details("LiH 두 상태 파동묶음 · 1차원 핵 운동", packet, [
                 ("모형", "model"), ("시간 간격 / fs", "time_step_fs"), ("오차 검사", "diagnostics"),

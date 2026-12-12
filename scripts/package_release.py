@@ -146,6 +146,11 @@ def build_release(repository: Path, output: Path, *, offline=False) -> Path:
         subprocess.run([uv, "export", "--project", str(repository), "--frozen", "--no-dev",
                         "--no-emit-project", "--no-header", "--output-file", str(requirements), *flag],
                        check=True, env=environment, stdout=subprocess.DEVNULL)
+        dmrg_requirements = built / "requirements-dmrg.lock.txt"
+        subprocess.run([uv, "export", "--project", str(repository), "--frozen", "--no-dev",
+                        "--group", "dmrg", "--no-emit-project", "--no-header",
+                        "--output-file", str(dmrg_requirements), *flag],
+                       check=True, env=environment, stdout=subprocess.DEVNULL)
         stamp = datetime.now(UTC)
         # Each artifact directory is immutable; a later rebuild cannot silently
         # replace an earlier package carrying the same application version.
@@ -153,6 +158,7 @@ def build_release(repository: Path, output: Path, *, offline=False) -> Path:
         release.mkdir(parents=True, exist_ok=False)
         shutil.copyfile(wheel, release / wheel.name)
         shutil.copyfile(requirements, release / requirements.name)
+        shutil.copyfile(dmrg_requirements, release / dmrg_requirements.name)
         git_commit = None
         if (repository / ".git").exists() and shutil.which("git"):
             status = subprocess.check_output(["git", "status", "--porcelain"], cwd=repository, text=True)
@@ -163,6 +169,7 @@ def build_release(repository: Path, output: Path, *, offline=False) -> Path:
             "created_at": stamp.isoformat(), "name": snapshot["name"], "version": snapshot["version"],
             "wheel": {"filename": wheel.name, "sha256": sha256(wheel), "bytes": wheel.stat().st_size},
             "requirements": {"filename": requirements.name, "sha256": sha256(requirements)},
+            "dmrg_requirements": {"filename": dmrg_requirements.name, "sha256": sha256(dmrg_requirements)},
             "source_files": snapshot["source_files"],
             "locks": {"uv.lock": sha256(lock_path),
                       "frontend/package-lock.json": sha256(repository / "frontend" / "package-lock.json")},
@@ -179,7 +186,7 @@ def build_release(repository: Path, output: Path, *, offline=False) -> Path:
             (release / "guide.html").write_bytes(source.read("quantum_lab/static/guide.html"))
         example = "butane-conformers.sdf"
         shutil.copyfile(repository / "examples" / example, release / example)
-        documents = [release / filename for filename in (wheel.name, requirements.name, "manifest.json",
+        documents = [release / filename for filename in (wheel.name, requirements.name, dmrg_requirements.name, "manifest.json",
                                                          "install-linux.sh", "guide.html", example)]
         checksums = release / "SHA256SUMS"
         checksums.write_text("".join(f"{sha256(document)}  {document.name}\n" for document in documents),

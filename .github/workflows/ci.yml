@@ -16,20 +16,20 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: uv sync --frozen
-      - run: uv run pytest -q
+      - run: uv sync --frozen --group dmrg
+      - run: uv run --group dmrg pytest -q
       - run: npm ci && npm run build
         working-directory: frontend
       - name: Build local wheel with bundled browser assets
-        run: uv run python scripts/package_release.py
+        run: uv run --group dmrg python scripts/package_release.py
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - name: Real browser workflows
         run: |
-          uv run quantum-lab serve --data-dir /tmp/quantum-lab-ci > /tmp/quantum-lab-ci.log 2>&1 &
+          uv run --group dmrg quantum-lab serve --data-dir /tmp/quantum-lab-ci > /tmp/quantum-lab-ci.log 2>&1 &
           qlab_server_pid=$!
           trap 'kill "$qlab_server_pid"' EXIT
-          uv run python - <<'PY'
+          uv run --group dmrg python - <<'PY'
           import time, urllib.request
           for attempt in range(100):
               try:

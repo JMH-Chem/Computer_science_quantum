@@ -4,6 +4,7 @@ param(
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$WslUser,
     [string]$OutputDirectory = [IO.Path]::GetTempPath(),
     [ValidateRange(1024,65535)][int]$Port = 8126,
+    [string]$LocalZip,
     [string]$ChromiumPath
 )
 
@@ -157,15 +158,23 @@ try {
     & $node --version
     if ($LASTEXITCODE -ne 0) { throw 'Unable to run Windows Node.js.' }
 
-    $release = Invoke-RestMethod "https://api.github.com/repos/JMH-Chem/Computer_science_quantum/releases/tags/v$releaseVersion" -TimeoutSec 30
-    $assetName = "quantum-lab-$releaseVersion-linux.zip"
-    $assets = @($release.assets | Where-Object { $_.name -ceq $assetName -and $_.state -eq 'uploaded' })
-    if ($release.tag_name -cne "v$releaseVersion" -or $release.draft -or $assets.Count -ne 1 -or
-        $assets[0].digest -cnotmatch '^sha256:[a-f0-9]{64}$') {
-        throw "The public v$releaseVersion release does not provide a SHA-256 digest for $assetName."
+    if ($LocalZip) {
+        $zipPath = (Resolve-Path -LiteralPath $LocalZip).Path
+        $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+        $guestZip = (& $wsl @wslArgs --exec wslpath -a -u $zipPath | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or $guestZip -notmatch '^/') { throw 'Cannot access installer from WSL.' }
+        Write-Host "Local package SHA-256 $digest"
+    } else {
+        $release = Invoke-RestMethod "https://api.github.com/repos/JMH-Chem/Computer_science_quantum/releases/tags/v$releaseVersion" -TimeoutSec 30
+        $assetName = "quantum-lab-$releaseVersion-linux.zip"
+        $assets = @($release.assets | Where-Object { $_.name -ceq $assetName -and $_.state -eq 'uploaded' })
+        if ($release.tag_name -cne "v$releaseVersion" -or $release.draft -or $assets.Count -ne 1 -or
+            $assets[0].digest -cnotmatch '^sha256:[a-f0-9]{64}$') {
+            throw "The public v$releaseVersion release does not provide a SHA-256 digest for $assetName."
+        }
+        $digest = $assets[0].digest.Substring(7)
+        Write-Host "Public release: $assetName, SHA-256 $digest"
     }
-    $digest = $assets[0].digest.Substring(7)
-    Write-Host "Public release: $assetName, SHA-256 $digest"
     $linuxWork = (& $wsl @wslArgs --exec mktemp -d /tmp/quantum-lab-wsl2.XXXXXXXX | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $linuxWork -notmatch '^/tmp/quantum-lab-wsl2\.[A-Za-z0-9]{8}$') {
         throw 'Unable to allocate an isolated directory in the guest Linux filesystem.'
@@ -173,6 +182,7 @@ try {
     $installer = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'wsl2/install-release.sh')
     $installArgs = $wslArgs + @('--exec', 'env', "UV_CACHE_DIR=$linuxWork/uv-cache",
                                 "UV_PYTHON_INSTALL_DIR=$linuxWork/uv-python", 'bash', '-s', '--', $linuxWork, $releaseVersion, $digest)
+    if ($LocalZip) { $installArgs += @($guestZip) }
     if ((Invoke-GuestScript $installArgs $installer) -ne 0) { throw 'The checked release failed to install inside WSL2.' }
 
     # A unique job proves Windows reaches the server using this run's guest data directory.

@@ -213,7 +213,7 @@ def _progression(factors, quanta_ev, origin_ev):
     ]
 
 
-def _vibronic(ground, relaxed, origin_ev, directory):
+def _vibronic(ground, relaxed, origin_ev, directory, conversion=None):
     solver = ground.Hessian()
     solver.base = ground.copy()
     solver.base.conv_tol_cpscf = 1e-8  # harmonic modes, independent of the SCF stopping energy
@@ -234,6 +234,8 @@ def _vibronic(ground, relaxed, origin_ev, directory):
     if not np.isfinite(factors).all() or origin_ev <= 0:
         raise ValueError("진동 진행선 계산에는 유한한 변위와 양의 전자 에너지 차가 필요합니다.")
     lines = _progression(factors, quanta_ev, origin_ev)
+    if conversion is not None:
+        conversion(modes["norm_mode"], np.sign(projections)*np.sqrt(factors), quanta_ev)
     return {
         "model": "Franck–Condon, displaced parallel ground-state harmonic modes, 0 K",
         "hessian_response_checks": checks,
@@ -293,11 +295,36 @@ def run(spec, emit, workdir):
             "lifetime_ns": 1e9 / total,
             "quantum_yield": rate / total,
         }
+    internal = None
+
+    def estimate_rate(modes, shifts, quanta):
+        nonlocal internal, kinetics
+        from .internal_conversion import estimate
+        try:
+            if any(point["state"] != 1 for point in excited.steps):
+                raise ValueError("이완 중 S₁ 순위가 바뀌었습니다.")
+            internal = estimate(reference, ground, modes, shifts, quanta, origin,
+                                options.internal_conversion_width_ev, emit)
+            warnings.append("0 K 조화 모형의 S₁→S₀ 내부전환 추정입니다. 계간 전이, 용매 및 충돌 소광은 제외합니다.")
+            rates = [r["rate_per_second"] for r in internal["sensitivity"]]
+            if min(rates)*10 < max(rates):
+                warnings.append("가정한 선폭에 따라 내부전환 속도가 10배 넘게 달라집니다. 수율의 정량 해석을 피하세요.")
+            if radiative is not None:
+                rate = radiative["rate_per_second"]
+                total = rate+internal["rate_per_second"]
+                kinetics = dict(estimated_internal_conversion_per_second=internal["rate_per_second"],
+                                lifetime_ns=1e9/total, quantum_yield=rate/total)
+                for row in internal["sensitivity"]:
+                    row["quantum_yield"] = rate/(rate+row["rate_per_second"])
+        except (ValueError, RuntimeError, np.linalg.LinAlgError) as error:
+            warnings.append(f"내부전환 추정을 보류했습니다. {error}")
+
     vibronic = None
     if options.vibronic:
         emit("stage", {"name": "vibronic", "message": "바닥상태 조화 진동과 구조 변위에서 진동 진행선을 계산합니다."})
         try:
-            vibronic = _vibronic(reference, relaxed.mol, origin, workdir)
+            vibronic = _vibronic(reference, relaxed.mol, origin, workdir,
+                                 estimate_rate if options.internal_conversion_width_ev is not None else None)
             if vibronic["retained_weight"] < 0.95:
                 warnings.append("표시한 진동선의 Franck–Condon 인자 합이 95%에 미치지 않습니다.")
         except (ValueError, RuntimeError, np.linalg.LinAlgError) as exc:
@@ -308,7 +335,7 @@ def run(spec, emit, workdir):
 
         wavepacket = run_wavepacket(mol, emit)
     report = {
-        "wavepacket": wavepacket, "kinetics": kinetics,
+        "wavepacket": wavepacket, "kinetics": kinetics, "internal_conversion": internal,
         "ground_steps": ground.steps, "excited_steps": excited.steps,
         "adiabatic_electronic_ev": origin, "stokes_shift_ev": shift, "stokes_shift_cm1": shift / CM1_EV,
         "radiative": radiative, "vibronic": vibronic, "numerical_gradient_max": max_gradient,
@@ -320,7 +347,8 @@ def run(spec, emit, workdir):
         emit("warning", {"message": warning})
     return {
         "domain": "molecule", "task": "emission", "method": spec.get("method", "HF"),
-        "converged": not options.vibronic or vibronic is not None, "scf_converged": True,
+        "converged": (not options.vibronic or vibronic is not None)
+                     and (options.internal_conversion_width_ev is None or internal is not None), "scf_converged": True,
         "geometry_converged": True, "excited_converged": True, "energy_hartree": None,
         "atoms": last["atoms"], "lattice": None, "emission": report, "warnings": warnings,
         "engine": {"name": "PySCF singlet TDA / ASE BFGS", "version": pyscf.__version__},

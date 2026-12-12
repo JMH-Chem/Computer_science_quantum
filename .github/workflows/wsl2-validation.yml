@@ -3,6 +3,10 @@ name: Windows WSL2 release validation
 on:
   workflow_dispatch:
     inputs:
+      source_build:
+        description: Build and verify this commit in WSL2 without publishing a release
+        type: boolean
+        default: false
       probe_only:
         description: Check only the WSL2 guest boot without running Quantum Lab
         type: boolean
@@ -12,8 +16,32 @@ permissions:
   contents: read
 
 jobs:
+  package:
+    if: inputs.source_build && !inputs.probe_only && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.6'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm --prefix frontend ci && npm --prefix frontend run build
+      - run: uv run --no-project --python 3.12 python scripts/package_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wsl-test-zip
+          path: dist/*/*-linux.zip
+          if-no-files-found: error
+          retention-days: 1
   wsl2:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: package
+    if: >-
+      ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      && (!inputs.source_build || inputs.probe_only || needs.package.result == 'success') }}
     runs-on: windows-2025
     timeout-minutes: 30
     env:
@@ -100,10 +128,22 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Unable to create the validation user in the disposable Ubuntu guest.' }
           }
 
-      - name: Install the public release and run the Windows browser test
+      - uses: actions/download-artifact@v4
+        if: ${{ inputs.source_build && !inputs.probe_only }}
+        with:
+          name: wsl-test-zip
+          path: ${{ runner.temp }}/test-package
+      - name: Install the selected package and run the Windows browser test
         if: ${{ !inputs.probe_only }}
         shell: pwsh
-        run: ./validation/wsl2-smoke.ps1 -Distribution $env:WSL_DISTRO -WslUser quantumlab-validation -OutputDirectory $env:WSL_EVIDENCE
+        run: |
+          $argsForTest = @{}
+          if ('${{ inputs.source_build }}' -eq 'true') {
+            $packages = @(Get-ChildItem -Path "$env:RUNNER_TEMP/test-package" -Recurse -Filter '*-linux.zip')
+            if ($packages.Count -ne 1) { throw 'Expected exactly one Linux installer.' }
+            $argsForTest.LocalZip = $packages[0].FullName
+          }
+          ./validation/wsl2-smoke.ps1 -Distribution $env:WSL_DISTRO -WslUser quantumlab-validation -OutputDirectory $env:WSL_EVIDENCE @argsForTest
 
       - uses: actions/upload-artifact@v4
         if: always()

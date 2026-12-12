@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 import numpy as np
 from ase.data import atomic_numbers
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 class Options(BaseModel):
@@ -118,4 +118,64 @@ class Neb(Options):
             raise ValueError("NEB는 RHF 또는 PBE, PBE0, B3LYP를 지원합니다.")
 
 
-AnalysisOptions = Annotated[Counterpoise | Convergence | Stability | Nmr | Elastic | Neb, Field(discriminator="kind")]
+class GW(Options):
+    kind: Literal["gw_bse"]
+    bse: StrictBool = True
+    tda: StrictBool = False
+
+    def validate_spec(self, spec):
+        super().validate_spec(spec)
+        if self.tda and not self.bse:
+            raise ValueError("TDA 옵션은 BSE를 함께 계산할 때만 지정하세요.")
+
+
+class DMRG(Options):
+    kind: Literal["dmrg"]
+    electrons: int = Field(default=4, ge=2, le=44, strict=True)
+    orbitals: int = Field(default=4, ge=2, le=24, strict=True)
+    bond_dimension: int = Field(default=64, ge=8, le=512, strict=True)
+    sweeps: int = Field(default=8, ge=5, le=40, strict=True)
+
+    def validate_spec(self, spec):
+        super().validate_spec(spec)
+        if spec.method != "HF" or self.electrons % 2 or self.electrons >= 2 * self.orbitals:
+            raise ValueError("DMRG는 RHF에서 짝수 활성 전자와 비점유 활성 궤도가 필요합니다.")
+        if spec.memory_mb < 512:
+            raise ValueError("DMRG에는 512 MB 이상의 메모리 예산을 지정하세요.")
+
+
+class RealTime(Options):
+    kind: Literal["real_time"]
+    axis: Literal["x", "y", "z"] = "z"
+    kick: float = Field(default=0.001, ge=1e-5, le=0.02, strict=True)
+    dt_au: float = Field(default=0.1, ge=0.005, le=0.25, strict=True)
+    steps: int = Field(default=256, ge=16, le=4096, strict=True)
+    damping_ev: float = Field(default=0.5, ge=0.01, le=5, strict=True)
+
+    def validate_spec(self, spec):
+        super().validate_spec(spec)
+        if spec.method == "DFT" and spec.functional.upper() not in {"PBE", "PBE0", "B3LYP"}:
+            raise ValueError("실시간 전파에는 HF, PBE, PBE0 또는 B3LYP를 선택하세요.")
+
+
+class Ehrenfest(Options):
+    kind: Literal["ehrenfest"]
+    state: int = Field(default=1, ge=0, le=5, strict=True)
+    dt_fs: float = Field(default=0.02, ge=0.001, le=0.05, strict=True)
+    steps: int = Field(default=20, ge=1, le=150, strict=True)
+    velocities: list[tuple[float, float, float]] | None = None
+
+    def validate_spec(self, spec):
+        super().validate_spec(spec)
+        if spec.method != "HF" or not 2 <= len(spec.atoms) <= 8:
+            raise ValueError("FCI 에렌페스트 계산에는 HF 기저 설정과 2~8개 원자가 필요합니다.")
+        if self.velocities is not None and (
+            len(self.velocities) != len(spec.atoms) or np.max(np.abs(self.velocities)) > 0.1
+        ):
+            raise ValueError("원자 순서에 맞게 ±0.1 Å/fs 이내의 초기 속도를 입력하세요.")
+
+
+AnalysisOptions = Annotated[
+    Counterpoise | Convergence | Stability | Nmr | Elastic | Neb | GW | DMRG | RealTime | Ehrenfest,
+    Field(discriminator="kind"),
+]
