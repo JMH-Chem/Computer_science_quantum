@@ -310,7 +310,8 @@ export default function Settings({
   const limitedDft =
     limitedDftTasks.includes(spec.task) ||
     spec.analysis?.kind === "neb" ||
-    spec.analysis?.kind === "nmr";
+    spec.analysis?.kind === "nmr" ||
+    spec.analysis?.kind === "real_time";
   const methods: Method[] =
     spec.task === "eomccsd"
       ? ["CCSD"]
@@ -319,7 +320,8 @@ export default function Settings({
           (spec.analysis?.kind === "convergence" &&
             spec.analysis.axis === "grid_level")
         ? ["DFT"]
-        : ["educational_rhf", "tdhf"].includes(spec.task)
+        : ["educational_rhf", "tdhf"].includes(spec.task) ||
+            ["dmrg", "ehrenfest"].includes(spec.analysis?.kind ?? "")
           ? ["HF"]
           : spec.task === "single_point"
             ? ["HF", "DFT", ...CORRELATED_METHODS]

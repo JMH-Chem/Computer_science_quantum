@@ -222,8 +222,9 @@ try {
     & $npm --prefix $frontend ci --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) { throw 'Unable to install the locked Windows browser test dependencies.' }
     $tests = 'actual H2 calculation|actual diamond bands|actual diamond DOS|real three-basis water run|group cancellation|uploads named SDF|downloads ranked SDF|measures molecular geometry|job recovery:'
+    if ($LocalZip) { $tests += "|molecular GW and BSE|molecular real-time|molecular Ehrenfest|molecular internal conversion" }
     & $npm --prefix $frontend run test:e2e -- e2e/workflows.spec.ts e2e/experiments.spec.ts e2e/advanced.spec.ts `
-        e2e/sdf-conformer-batch.spec.ts e2e/geometry-measurement.spec.ts e2e/job-recovery.spec.ts `
+        e2e/sdf-conformer-batch.spec.ts e2e/geometry-measurement.spec.ts e2e/job-recovery.spec.ts e2e/analysis-emission.spec.ts `
         --grep $tests --output (Join-Path $evidence 'browser-artifacts')
     if ($LASTEXITCODE -ne 0) { throw 'The Windows browser checks failed.' }
     $browserSmoke = Join-Path $PSScriptRoot 'wsl2/browser-smoke.cjs'

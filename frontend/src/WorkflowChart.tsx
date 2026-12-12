@@ -8,6 +8,27 @@ import type { Result } from "./types";
 // them as the total energy of the entire workflow.
 export function workflowMetric(result?: Result | null) {
   const a = result?.analysis;
+  if (a?.kind === "gw_bse")
+    return {
+      label: "준입자 갭",
+      value: a.gap_ev.toFixed(5),
+      unit: "eV",
+      detail: `기준 갭 ${a.reference_gap_ev.toFixed(5)} eV`,
+    };
+  if (a?.kind === "ehrenfest")
+    return {
+      label: "총에너지 변동 폭",
+      value: a.energy_range_ev.toExponential(3),
+      unit: "eV",
+      detail: "궤적에서 총에너지의 최댓값과 최솟값 차이",
+    };
+  if (a?.kind === "real_time")
+    return {
+      label: "전자 전파 시간",
+      value: a.rows.at(-1)!.time_fs.toFixed(4),
+      unit: "fs",
+      detail: `에너지 분해능 약 ${a.resolution_ev.toFixed(3)} eV`,
+    };
   if (a?.kind === "convergence") {
     const delta = a.rows.at(-1)?.delta;
     if (delta != null)
@@ -51,6 +72,7 @@ interface Figure {
   values: number[];
   note: string;
   line?: boolean;
+  time?: boolean;
   threshold?: number;
 }
 
@@ -59,6 +81,51 @@ interface Figure {
 function series(result: Result): Figure | undefined {
   const a = result.analysis;
   switch (a?.kind) {
+    case "gw_bse":
+      return {
+        title: "갭과 최저 단일항 여기",
+        unit: "eV",
+        labels: [
+          "기준 갭",
+          "준입자 갭",
+          ...(a.excitations ? ["BSE 여기"] : []),
+        ],
+        values: [
+          a.reference_gap_ev,
+          a.gap_ev,
+          ...(a.excitations ? [a.excitations[0].energy_ev] : []),
+        ],
+        note: "준입자 갭은 전자를 추가하고 제거하는 에너지와 관련됩니다. 중성 분자의 여기에는 전자와 정공 사이의 상호작용도 작용합니다.",
+      };
+    case "dmrg":
+      return {
+        title: "스윕별 활성 공간 에너지",
+        unit: "Eh",
+        line: true,
+        labels: a.rows.map((s) => String(s.sweep)),
+        values: a.rows.map((s) => s.energy_hartree),
+        note: "마지막 두 스윕에서 목표 결합 차원에 도달했을 때 에너지 변화를 확인합니다.",
+      };
+    case "real_time":
+      return {
+        title: "시간에 따른 유도 쌍극자",
+        unit: "a.u.",
+        line: true,
+        time: true,
+        labels: a.rows.map((s) => String(s.time_fs)),
+        values: a.rows.map((s) => s.delta_parallel_au),
+        note: "충격 방향의 쌍극자 변화입니다. 아래 응답 그래프에서 주파수별 세기를 확인하세요.",
+      };
+    case "ehrenfest":
+      return {
+        title: "바닥상태 점유율",
+        unit: "%",
+        line: true,
+        time: true,
+        labels: a.rows.map((s) => String(s.time_fs)),
+        values: a.rows.map((s) => 100 * s.ground_probability),
+        note: "각 시점의 원자 배치에서 전자 상태를 바닥상태에 투영한 값입니다. 핵 궤적은 아래에서 확인하세요.",
+      };
     case "counterpoise":
       return {
         title: "두 조각의 상호작용 에너지",
@@ -176,11 +243,16 @@ export default function WorkflowChart({ result }: { result: Result }) {
   const { labels, values, line, unit, threshold } = plot;
   const data: Data[] = [
     {
-      x: labels,
+      x: plot.time ? labels.map(Number) : labels,
       y: values,
       type: line ? "scatter" : "bar",
       ...(line
-        ? { mode: "lines+markers" as const }
+        ? {
+            mode:
+              labels.length > 100
+                ? ("lines" as const)
+                : ("lines+markers" as const),
+          }
         : labels.length <= 6
           ? {
               text: values.map((v) => Number(v.toPrecision(5)).toString()),
@@ -205,10 +277,14 @@ export default function WorkflowChart({ result }: { result: Result }) {
       <Chart
         data={data}
         yTitle={unit}
-        xTitle={plot.title}
+        xTitle={plot.time ? "시간 / fs" : plot.title}
         height={242}
         layout={{
-          xaxis: { type: "category", automargin: true, nticks: 7 },
+          xaxis: {
+            type: plot.time ? "linear" : "category",
+            automargin: true,
+            nticks: 7,
+          },
           ...(threshold == null
             ? {}
             : {

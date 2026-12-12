@@ -832,13 +832,17 @@ export default function App() {
                   <AtomIcon size={14} /> 계산 조건
                 </span>
                 <div className="metric-value compact">
-                  {activeSpec.method === "DFT"
-                    ? activeSpec.functional
-                    : activeSpec.task === "educational_rhf"
-                      ? "자체 RHF"
-                      : activeSpec.method === "HF"
-                        ? "Hartree–Fock"
-                        : activeSpec.method}
+                  {activeSpec.analysis?.kind === "ehrenfest"
+                    ? "FCI · 에렌페스트"
+                    : activeSpec.analysis?.kind === "dmrg"
+                      ? "DMRG-CASCI"
+                      : activeSpec.method === "DFT"
+                        ? activeSpec.functional
+                        : activeSpec.task === "educational_rhf"
+                          ? "자체 RHF"
+                          : activeSpec.method === "HF"
+                            ? "Hartree–Fock"
+                            : activeSpec.method}
                 </div>
                 <span className="metric-detail">
                   {espresso

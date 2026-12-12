@@ -1,3 +1,9 @@
+import {
+  AdvancedSettings,
+  AdvancedResults,
+  type AdvancedOptions,
+  type AdvancedResult,
+} from "./AdvancedMethods";
 import { useState } from "react";
 import Chart from "./Chart";
 import type { Spec } from "./types";
@@ -12,6 +18,7 @@ type Convergence = {
   tolerance: number;
 };
 export type AnalysisOptions =
+  | AdvancedOptions
   | Convergence
   | { kind: "stability" }
   | { kind: "counterpoise"; fragment_a: number[]; charge_a: number }
@@ -20,6 +27,7 @@ export type AnalysisOptions =
   | { kind: "neb"; product: number[][]; images: number; fmax: number };
 
 export type AnalysisResult =
+  | AdvancedResult
   | {
       kind: "counterpoise";
       energies_hartree: Record<string, number>;
@@ -82,6 +90,10 @@ export type AnalysisResult =
       positive_definite: boolean | null;
     };
 const names = {
+  gw_bse: "G₀W₀ · 준입자와 BSE",
+  dmrg: "DMRG · 활성 공간",
+  real_time: "실시간 TDHF · TDDFT",
+  ehrenfest: "FCI 에렌페스트 · 비단열 동역학",
   convergence: "물성별 수렴 검사",
   counterpoise: "분자 간 상호작용 · BSSE 보정",
   nmr: "NMR · GIAO 자기 차폐",
@@ -111,6 +123,21 @@ export function initialAnalysis(
 ): AnalysisOptions {
   const crystal = spec.domain === "crystal";
   switch (kind) {
+    case "gw_bse":
+      return { kind, bse: true, tda: false };
+    case "dmrg":
+      return { kind, electrons: 4, orbitals: 4, bond_dimension: 64, sweeps: 8 };
+    case "real_time":
+      return {
+        kind,
+        axis: "z",
+        kick: 0.001,
+        dt_au: 0.1,
+        steps: 256,
+        damping_ev: 0.5,
+      };
+    case "ehrenfest":
+      return { kind, state: 1, dt_fs: 0.02, steps: 20 };
     case "stability":
       return { kind };
     case "counterpoise":
@@ -196,8 +223,11 @@ export function AnalysisSettings({
   const select = (kind: AnalysisOptions["kind"]) =>
     update({
       analysis: initialAnalysis(spec, kind),
-      ...(!["HF", "DFT"].includes(spec.method) ? { method: "HF" } : {}),
-      ...(["neb", "nmr"].includes(kind) &&
+      ...(["dmrg", "ehrenfest"].includes(kind) ||
+      !["HF", "DFT"].includes(spec.method)
+        ? { method: "HF" }
+        : {}),
+      ...(["neb", "nmr", "real_time"].includes(kind) &&
       !["PBE", "PBE0", "B3LYP"].includes(spec.functional.toUpperCase())
         ? { functional: "PBE" }
         : {}),
@@ -251,6 +281,16 @@ export function AnalysisSettings({
             ))}
         </select>
       </label>
+      {(a.kind === "gw_bse" ||
+        a.kind === "dmrg" ||
+        a.kind === "real_time" ||
+        a.kind === "ehrenfest") && (
+        <AdvancedSettings
+          options={a}
+          atoms={spec.atoms}
+          change={(analysis) => update({ analysis })}
+        />
+      )}
       {a.kind === "convergence" && (
         <>
           <label className="field">
@@ -494,6 +534,12 @@ export function AnalysisResults({
             </a>
           ))}
       </div>
+      {(r.kind === "gw_bse" ||
+        r.kind === "dmrg" ||
+        r.kind === "real_time" ||
+        r.kind === "ehrenfest") && (
+        <AdvancedResults key={jobId} result={r} jobId={jobId} />
+      )}
       {r.kind === "counterpoise" && (
         <>
           <h3>

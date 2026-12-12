@@ -61,6 +61,14 @@ export function readStructureDraft(spec: Spec, edits: DraftEdits) {
     error: basisError,
   } = readBasisDraft(spec, edits);
   const currentInput: Spec = { ...spec, atoms, lattice, basis, ecp };
+  if (
+    currentInput.analysis?.kind === "ehrenfest" &&
+    currentInput.analysis.velocities &&
+    (spec.atoms.length !== atoms.length ||
+      spec.atoms.some((a, i) => a.symbol !== atoms[i].symbol))
+  ) {
+    currentInput.analysis = { ...currentInput.analysis, velocities: null };
+  }
   if (currentInput.analysis?.kind === "nmr") {
     const available = new Set(atoms.map((atom) => atom.symbol));
     currentInput.analysis = {

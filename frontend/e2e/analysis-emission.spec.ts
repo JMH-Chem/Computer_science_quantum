@@ -234,3 +234,98 @@ test("LiH wavepacket inspection follows the final time and populations from the 
     "X " + (100 * packet.lower_population[i]).toFixed(5) + "%",
   );
 });
+
+test("molecular GW and BSE resolve separate gaps and export the states", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("water_gw");
+  const bse = page.getByLabel("단일항 BSE 여기 계산");
+  await bse.uncheck();
+  await expect(page.getByLabel("BSE에 Tamm")).toBeDisabled();
+  await bse.check();
+  const { panel, data } = await analysis(page, "gw_bse");
+  expect(data.gap_ev).toBeCloseTo(16.78235, 3);
+  await expect(
+    panel.getByRole("table", { name: "단일항 여기" }).locator("tbody tr"),
+  ).toHaveCount(40);
+  const csv = await panel
+    .getByRole("link", { name: "BSE CSV" })
+    .getAttribute("href");
+  expect(
+    (await (await page.request.get(csv!)).text()).trim().split("\n"),
+  ).toHaveLength(41);
+  const report = await page.request.get(
+    csv!.replace("/artifacts/bse.csv", "/report"),
+  );
+  expect(report.ok()).toBeTruthy();
+  expect(await report.text()).toContain("BSE");
+});
+
+test("molecular DMRG shows active space and sweep diagnostics", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.QUANTUM_LAB_REAL_DMRG !== "1",
+    "Optional block2 dependency",
+  );
+  await page.getByLabel("예제 선택").selectOption("water_dmrg");
+  await page.getByLabel("최대 결합 차원").fill("32");
+  const { panel, data } = await analysis(page, "dmrg");
+  expect(data.rows.at(-1)!.energy_hartree).toBeCloseTo(-74.9705031, 6);
+  await expect(panel).toContainText("스윕 수렴 확인");
+});
+
+test("molecular real-time propagation shows time and energy response", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("h2_realtime");
+  const { panel, data } = await analysis(page, "real_time");
+  expect(data.rows.length).toBe(257);
+  expect(data.energy_range_hartree).toBeLessThan(1e-8);
+  await expect(panel.locator(".js-plotly-plot")).toBeVisible();
+  const link = await panel
+    .getByRole("link", { name: "응답 CSV" })
+    .getAttribute("href");
+  expect(
+    (await (await page.request.get(link!)).text()).trim().split("\n"),
+  ).toHaveLength(data.spectrum.energy_ev.length + 1);
+});
+
+test("molecular Ehrenfest trajectory allows per-atom velocities and frame inspection", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("h3plus_motion");
+  await page.getByLabel("원자별 초기 속도 지정").check();
+  await page.getByLabel("H1 x", { exact: true }).fill("0.001");
+  const { panel, data } = await analysis(page, "ehrenfest");
+  expect(data.rows).toHaveLength(21);
+  await panel.getByRole("slider", { name: /핵 궤적/ }).press("End");
+  await expect(panel).toContainText("0.400 fs");
+  await expect(panel.locator(".viewer-shell canvas").first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy();
+});
+
+test("molecular internal conversion estimates yield and reveals width dependence", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("lih_emission");
+  await page.getByLabel("S₁ 내부전환 속도와 형광 수율 추정").check();
+  await expect(page.getByLabel("비복사 속도 /")).toHaveCount(0);
+  const { panel, result } = await run(page, "emission");
+  const data = result as EmissionResult;
+  expect(data.internal_conversion!.rate_per_second).toBeGreaterThan(0);
+  expect(data.kinetics!.estimated_internal_conversion_per_second).toBe(
+    data.internal_conversion!.rate_per_second,
+  );
+  await expect(
+    panel
+      .getByRole("table", { name: "선폭별 내부전환 추정" })
+      .locator("tbody tr"),
+  ).toHaveCount(3);
+  await expect(panel).toContainText(">99.999%");
+});

@@ -5,6 +5,7 @@ import type { Spec } from "./types";
 export interface EmissionOptions {
   state: number;
   vibronic: boolean;
+  internal_conversion_width_ev?: number | null;
   nonradiative_rate_s?: number | null;
   wavepacket?: boolean;
 }
@@ -43,8 +44,18 @@ export interface EmissionResult {
   numerical_gradient_max: number;
   radiative: { rate_per_second: number; lifetime_ns: number } | null;
   vibronic: Vibronic | null;
+  internal_conversion?: {
+    assumed_width_ev: number;
+    rate_per_second: number;
+    sensitivity: {
+      width_ev: number;
+      rate_per_second: number;
+      quantum_yield?: number;
+    }[];
+  } | null;
   kinetics: {
-    supplied_nonradiative_rate_per_second: number;
+    estimated_internal_conversion_per_second?: number;
+    supplied_nonradiative_rate_per_second?: number;
     lifetime_ns: number;
     quantum_yield: number;
   } | null;
@@ -59,6 +70,7 @@ export function EmissionSettings({
   update: (patch: Partial<Spec>) => void;
 }) {
   const options = spec.emission ?? initialEmission();
+  const estimate = options.internal_conversion_width_ev != null;
   const isPacket =
     options.state === 1 &&
     spec.method === "HF" &&
@@ -79,7 +91,15 @@ export function EmissionSettings({
           step={1}
           value={options.state}
           onChange={(e) =>
-            update({ emission: { ...options, state: Number(e.target.value) } })
+            update({
+              emission: {
+                ...options,
+                state: Number(e.target.value),
+                ...(Number(e.target.value) !== 1
+                  ? { internal_conversion_width_ev: null, wavepacket: false }
+                  : {}),
+              },
+            })
           }
         />
       </label>
@@ -93,35 +113,91 @@ export function EmissionSettings({
           type="checkbox"
           checked={options.vibronic}
           onChange={(e) =>
-            update({ emission: { ...options, vibronic: e.target.checked } })
-          }
-        />
-        진동에 따른 흡수·방출선 추정
-      </label>
-      <label className="field">
-        비복사 속도 / s⁻¹ (선택)
-        <input
-          type="number"
-          min={0}
-          max={1e18}
-          step="any"
-          placeholder="값을 아는 경우에만 입력"
-          value={options.nonradiative_rate_s ?? ""}
-          onChange={(e) =>
             update({
               emission: {
                 ...options,
-                nonradiative_rate_s:
-                  e.target.value === "" ? undefined : Number(e.target.value),
+                vibronic: e.target.checked,
+                ...(!e.target.checked
+                  ? { internal_conversion_width_ev: null }
+                  : {}),
               },
             })
           }
         />
+        진동에 따른 흡수·방출선 추정
       </label>
-      <p className="settings-explanation">
-        직접 입력한 속도와 계산한 복사 속도로 단일 지수 감쇠 모형의 수명과 형광
-        양자수율을 구합니다.
-      </p>
+      <label className="check-field">
+        <input
+          type="checkbox"
+          checked={estimate}
+          disabled={!options.vibronic || options.state !== 1}
+          onChange={(e) =>
+            update({
+              emission: {
+                ...options,
+                internal_conversion_width_ev: e.target.checked ? 0.08 : null,
+                nonradiative_rate_s: null,
+              },
+            })
+          }
+        />
+        S₁ 내부전환 속도와 형광 수율 추정
+      </label>
+      {estimate ? (
+        <>
+          <label className="field">
+            가정한 가우스 표준편차 / eV
+            <input
+              type="number"
+              min={0.02}
+              max={0.3}
+              step="any"
+              value={options.internal_conversion_width_ev ?? ""}
+              onChange={(e) =>
+                update({
+                  emission: {
+                    ...options,
+                    internal_conversion_width_ev: e.target.valueAsNumber,
+                  },
+                })
+              }
+            />
+          </label>
+          <p className="settings-explanation">
+            0 K에서 복사와 S₁→S₀ 내부전환만 고려합니다. 선폭을 절반과 두 배로
+            바꾼 결과도 비교합니다. 계간 전이와 용매·충돌 소광은 제외합니다.
+          </p>
+        </>
+      ) : (
+        <>
+          <label className="field">
+            비복사 속도 / s⁻¹ (선택)
+            <input
+              type="number"
+              min={0}
+              max={1e18}
+              step="any"
+              placeholder="값을 아는 경우에만 입력"
+              value={options.nonradiative_rate_s ?? ""}
+              onChange={(e) =>
+                update({
+                  emission: {
+                    ...options,
+                    nonradiative_rate_s:
+                      e.target.value === ""
+                        ? undefined
+                        : Number(e.target.value),
+                  },
+                })
+              }
+            />
+          </label>
+          <p className="settings-explanation">
+            직접 입력한 속도와 계산한 복사 속도로 단일 지수 감쇠 모형의 수명과
+            형광 양자수율을 구합니다.
+          </p>
+        </>
+      )}
       <label className="check-field">
         <input
           type="checkbox"
@@ -293,27 +369,60 @@ export function EmissionResults({
         <p>
           진공에서 이 전이만 고려한 복사 수명은{" "}
           <strong>{radiative.lifetime_ns.toPrecision(5)} ns</strong>입니다. 자발
-          방출률은 {radiative.rate_per_second.toExponential(4)} s⁻¹입니다.
-          비복사 경로와 다른 전이를 제외했으므로 실제 형광 수명과 양자수율을
-          얻으려면 추가 계산이 필요합니다.
+          방출률은 {radiative.rate_per_second.toExponential(4)} s⁻¹입니다. 복사
+          수명에는 비복사 경로와 다른 전이의 기여가 빠져 있습니다.
         </p>
       ) : (
         <p>방출 구조의 전이 세기가 너무 작아 복사 수명을 추정할 수 없습니다.</p>
       )}
       {result.kinetics && (
         <p>
-          입력한 비복사 속도{" "}
-          {result.kinetics.supplied_nonradiative_rate_per_second.toExponential(
-            4,
-          )}{" "}
+          {result.internal_conversion
+            ? "0 K 모형으로 추정한 내부전환 속도"
+            : "입력한 비복사 속도"}{" "}
+          {(
+            result.kinetics.supplied_nonradiative_rate_per_second ??
+            result.kinetics.estimated_internal_conversion_per_second
+          )?.toExponential(4)}{" "}
           s⁻¹와 계산한 복사 속도를 합한 단일 지수 감쇠 모형에서 수명은{" "}
           <strong>{result.kinetics.lifetime_ns.toPrecision(5)} ns</strong>, 형광
-          양자수율은{" "}
-          <strong>
-            {(result.kinetics.quantum_yield * 100).toPrecision(5)}%
-          </strong>
+          양자수율은 <strong>{yieldText(result.kinetics.quantum_yield)}</strong>
           입니다.
         </p>
+      )}
+      {result.internal_conversion && (
+        <>
+          <h3>내부전환 속도의 선폭 의존성</h3>
+          <p>
+            가정한 표준편차 {result.internal_conversion.assumed_width_ev} eV · 0
+            K 조화 모형입니다. 계간 전이, 용매와 충돌에 의한 소광이 빠져 있어
+            실제 시료와 다를 수 있습니다.
+          </p>
+          <div className="table-wrap">
+            <table aria-label="선폭별 내부전환 추정">
+              <thead>
+                <tr>
+                  <th>표준편차 / eV</th>
+                  <th>내부전환 / s⁻¹</th>
+                  <th>형광 양자수율</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.internal_conversion.sensitivity.map((row) => (
+                  <tr key={row.width_ev}>
+                    <td>{row.width_ev.toPrecision(4)}</td>
+                    <td>{row.rate_per_second.toExponential(4)}</td>
+                    <td>
+                      {row.quantum_yield == null
+                        ? "판정 보류"
+                        : yieldText(row.quantum_yield)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       {vibronic && <VibronicLines spectrum={vibronic} />}
       {result.wavepacket && <Wavepacket packet={result.wavepacket} />}
@@ -356,4 +465,8 @@ export function EmissionResults({
       </details>
     </section>
   );
+}
+
+function yieldText(y: number) {
+  return y > 0.99999 ? ">99.999%" : (y * 100).toPrecision(5) + "%";
 }

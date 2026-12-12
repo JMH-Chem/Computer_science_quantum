@@ -5,6 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OMP_NUM_THREADS: '1'
+      QUANTUM_LAB_REAL_DMRG: '1'
       OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4

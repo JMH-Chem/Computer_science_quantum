@@ -1957,3 +1957,12 @@ td:not(:first-child) {
   font-family: "SFMono-Regular", Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
+.velocity-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.velocity-fields input {
+  width: 100%;
+  min-width: 0;
+}
