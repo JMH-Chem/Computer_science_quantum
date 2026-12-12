@@ -13,6 +13,8 @@
 | geomeTRIC | 구조 최적화와 거리·결합각·이면각 구속 최적화 | [공식 저장소](https://github.com/leeping/geomeTRIC), BSD-3-Clause |
 | RDKit | 분자 그래프·ETKDG·힘장 초기 구조 | [RDKit 소스와 라이선스](https://github.com/rdkit/rdkit), BSD-3-Clause |
 | s-dftd3 | 분자 단일점과 구조 최적화의 D3(BJ) 에너지·해석적 기울기 | [s-dftd3 소스와 라이선스](https://github.com/dftd3/simple-dftd3), LGPL-3.0-or-later |
+| block2 0.5.4 | 선택형 DMRG의 SU(2) 행렬곱 상태 계산 | [공식 저장소](https://github.com/block-hczhai/block2-preview), [PyPI 배포본](https://pypi.org/project/block2/0.5.4/), GPL-3.0-only |
+| Intel oneMKL, Intel OpenMP, Intel 컴파일러 런타임, TBB | Linux x86-64용 block2 바이너리의 실행 의존성 | [oneMKL](https://pypi.org/project/mkl/2024.2.2/)과 패키지별 라이선스·재배포 조건 확인 |
 | Basis Set Exchange | 기저 정의·메타데이터·참고문헌 | [공식 저장소](https://github.com/MolSSI-BSE/basis_set_exchange), BSD-3-Clause 코드; 개별 자료의 출처도 보존 |
 | FastAPI / Pydantic / Uvicorn | API·검증·서버 | [FastAPI](https://github.com/fastapi/fastapi), [Pydantic](https://github.com/pydantic/pydantic), [Uvicorn](https://github.com/encode/uvicorn), 각 저장소 LICENSE 확인 |
 | React / TypeScript / Vite | 브라우저 화면·빌드 | [React](https://github.com/facebook/react), [TypeScript](https://github.com/microsoft/TypeScript), [Vite](https://github.com/vitejs/vite), 각 저장소 LICENSE 확인 |
@@ -20,6 +22,8 @@
 | Plotly.js | 과학 차트 | [공식 저장소](https://github.com/plotly/plotly.js), MIT |
 
 PySCF의 Apache 라이선스만 확인하고 Libxc, libcint, BLAS 등 실제 바이너리에 들어 있는 구성요소의 조건을 생략하지 않는다. Python·npm 잠금 파일은 버전 재현성 자료이며 모든 저작권 고지를 대신하지 않는다.
+
+DMRG 그룹은 기본 설치에서 제외합니다. v0.9.0 ZIP에는 선택용 의존성 잠금 파일이 들어 있습니다. block2와 Intel 바이너리는 설치할 때 별도로 가져옵니다. 선택 구성을 포함한 결합 프로그램이나 바이너리를 재배포하려면 GPL-3.0-only와 각 제공자의 조건을 검토해야 합니다.
 
 ## 조사 대상의 배포 경계
 

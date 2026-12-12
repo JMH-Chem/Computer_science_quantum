@@ -1,6 +1,6 @@
 # 현재 완성 범위와 다음 검증
 
-작업 브랜치 v0.8.0에서 계산 조건 전환과 좌표 편집을 수정하고 분자·결정 계산을 확장했습니다. [소스 설치](../README.md#소스에서-실행) · [화면별 사용법](usage.md) · [이전 공개 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.7.0)
+작업 브랜치 v0.9.0에서 분자의 다체 계산과 시간 전파, 형광 수율 추정, QE 7.6 검증을 추가했습니다. [소스 설치](../README.md#소스에서-실행) · [화면별 사용법](usage.md) · [이전 공개 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.7.0)
 
 ## 처음 계획 대비
 
@@ -11,7 +11,7 @@
 | 분자·결정 통합 화면 | 구조 입력, 실제 수렴 그래프, 최종 상태, 기록·내보내기 구현·브라우저 검증 | 실제 사용자 관찰을 통한 사용성 검증 |
 | 전문 결과 탐색 | 최적화, TDDFT·NTO, 밀도·오비탈, 결정 밴드·PDOS·광학 응답, 포논 분산, 조건 비교 구현 | 지원된 방법·작업 조합에 한함 |
 | 학습과 자체 계산기 | 설치 없이 여는 수소 결합 거리 체험, 7종 조건 비교 실험, 한국어 해설, NumPy RHF 구현·검증 | 첫 계산과 결과 해석을 실제 초보자가 마치는지 확인 |
-| 설치·재현 | 이전 공개 ZIP을 새 Linux 환경과 16 GiB급 Windows Server 가상 머신의 WSL2에 설치하고 계산·브라우저 내보내기 확인 | 16GB 실물 Windows 10·11 PC의 첫 설치와 체감 성능 |
+| 설치·재현 | v0.9.0 ZIP을 새 Linux 환경과 [Windows Server 가상 머신의 WSL2](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/49000662696)에 설치하고 [기본 설치와 DMRG 선택 설치](validation.md#windows에서의-설치-범위)에서 실제 계산·내보내기·재접속을 확인 | 16GB 실물 Windows 10·11 PC의 첫 설치와 체감 성능 |
 
 추가로 MP2·CC·CI·CAS·NEVPT2, HF 응답·EOM-CCSD, 진동·IR·조건부 열화학을
 구현했다. 상관 계산은 주로 닫힌껍질 RHF 기준 단일점이며, EOM-CCSD는 여기
@@ -39,10 +39,11 @@ ECP 없는 닫힌껍질 분자의 HF·DFT 단일점과 구조 최적화에는 �
 
 - [정밀 분석](precision.md)에서 물 이합체 BSSE 보정을 Psi4와 대조했습니다. 기저·격자별 물성 수렴성, SCF 안정성, NMR, NEB와 고정 이온 탄성 행렬을 함께 제공합니다.
 - [컨포머 점유율](populations.md)은 후보별 최적화와 진동 계산을 거쳐 중복 구조와 축퇴도를 처리합니다. [열화학](thermochemistry.md)과 [반응 열역학](reaction-balance.md)에는 열린껍질 진단, 동위원소, 엔트로피·터널링·표준상태 보정이 있습니다.
-- [분광학](emission.md)에서 같은 들뜬상태를 추적해 방출 에너지를 계산합니다. 비단열 시간 전파는 LiH의 두 상태와 한 핵 좌표에 한정합니다. 비복사 속도가 필요한 발광 수명과 양자수율은 사용자가 그 값을 제공한 경우에만 구합니다.
+- [분광학](emission.md)에서 S₁의 미분 결합과 조화 진동으로 내부전환 속도·수명·수율을 추정합니다. 가우스 표준편차가 바뀔 때의 민감도를 함께 표시합니다. 계간 전이와 환경 소광은 제외됩니다.
+- [분자 다체 계산과 시간 전파](advanced-methods.md)에서 G₀W₀·단일항 BSE, 선택형 DMRG-CASCI, 고정 핵 실시간 TDHF·TDDFT와 다원자 FCI 에렌페스트를 실행합니다. 다원자계의 핵은 고전 궤적이며 핵을 양자화한 파동묶음은 LiH의 1차원 두 상태를 지원합니다.
 - [PySCF 결정의 PDOS와 광학 응답](periodic-response.md)에서 다이아몬드의 PDOS 합과 전체 DOS를 대조하고 독립입자 전자 유전 함수의 입방 대칭을 확인했습니다. 대각 성분만 지원하며 기저와 k점에 따라 유전율이 크게 달라집니다.
 - [Quantum ESPRESSO 포논 분산](dispersion.md)은 Si 16원자 초격자의 유한변위 결과를 독립 DFPT와 비교했습니다. Γ·X·L점의 최대 진동수 차이는 각각 0.476, 1.725, 2.769 cm⁻¹였습니다. 다른 q점의 보간 오차와 초격자 크기 수렴은 추가 검토가 필요합니다.
-- [DFT+U와 SOC](qe-relativistic.md)는 PWscf 6.7MaX에서 Ni의 U 적용과 Au의 비자성 SOC 활성화를 확인했습니다. QE 7.1 이상 실제 실행과 Au의 SOC 분열 검증이 남았습니다. [재료 에너지 비교](material-balance.md)에는 DFT+U와 SOC 작업을 포함할 수 없습니다.
+- [DFT+U와 SOC](qe-relativistic.md)는 PWscf 6.7MaX와 7.6에서 Ni의 U 적용과 Au의 비자성 SOC를 실행했습니다. 7.6에서 별도 스칼라 대조로 Γ점 깊은 준위의 분열을 확인했습니다. 원본 Au UPF에서 SOC만 끄는 계산은 수렴하지 않았습니다. [재료 에너지 비교](material-balance.md)에는 DFT+U와 SOC 작업을 포함할 수 없습니다.
 
 ## 기존 검증 항목
 

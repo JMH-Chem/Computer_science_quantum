@@ -2,7 +2,7 @@
 
 분자와 작은 결정의 양자화학 계산을 실행하고, 수렴 과정과 전자구조를 브라우저에서 탐색하는 로컬 연구·학습 프로그램입니다. Python/PySCF 계산부와 React 화면을 사용합니다. 외부 AI 서비스나 GPU가 필요하지 않습니다.
 
-**작업 브랜치 v0.8.0**의 새 계산과 화면은 [소스에서 실행](#소스에서-실행)할 수 있습니다. 아래 설치 ZIP은 이전 공개판 v0.7.0입니다.
+**작업 브랜치 v0.9.0**의 새 계산과 화면은 [소스에서 실행](#소스에서-실행)할 수 있습니다. 아래 설치 ZIP은 이전 공개판 v0.7.0입니다.
 
 **[화면으로 따라 하는 사용법](docs/usage.md)** · [설치 없이 수소 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/) · [Linux 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.7.0/quantum-lab-0.7.0-linux.zip)
 
@@ -32,18 +32,27 @@
 | 수렴한 전자 상태가 안정한가 | **늘인 H₂ · SCF 안정성** | [내부·외부 안정성과 MP2 자연 점유수](docs/precision.md) |
 | 기저를 바꿔도 물성이 유지되는가 | **물 · 쌍극자 수렴 검사** | [물성별 수렴 판정과 GIAO NMR](docs/precision.md) |
 | 온도에 따라 어느 분자 형태가 우세한가 | **분자 구조 만들기 → 점유율 계산 준비** | [중복 제거·축퇴도·자유에너지](docs/populations.md) |
+| 전자를 더하거나 뺄 때와 빛을 흡수할 때 필요한 에너지는 어떻게 다른가 | **물 · G₀W₀와 BSE** | [준입자 갭과 광학 여기 비교](docs/advanced-methods.md#물의-준입자-갭과-흡수) |
+| 여러 전자 배치를 다루려면 어떤 설정이 필요한가 | **물 · DMRG 활성 공간** | [선택 설치와 수렴 확인](docs/advanced-methods.md#물의-활성-공간-dmrg) |
+| 전기장 충격이나 핵 운동에 따라 전자가 어떻게 반응하는가 | **H₂ · 실시간 전자 응답**, **H₃⁺ · 비단열 핵 운동** | [시간 전파와 구조 탐색](docs/advanced-methods.md) |
 | 빛을 흡수한 뒤 방출 에너지가 달라지는 이유는 무엇인가 | **LiH · 흡수와 방출**, **LiH · 두 상태 파동묶음 이동** | [들뜬상태 최적화·진동 구조·1차원 핵 운동](docs/emission.md) |
 | 반응 경로와 속도를 어떻게 구하는가 | **암모니아 · 반응 경로 탐색**, **OH 라디칼 · 열린껍질 진동** | [CI-NEB](docs/precision.md) · [동위원소·qRRHO·Wigner 보정](docs/thermochemistry.md) |
 | 용액에서 반응 평형과 전극 전위는 어떻게 달라지는가 | **계산 비교**에서 저장한 구조 선택 | [반응 자유에너지·표준상태·이분자 속도·반쪽 반응](docs/reaction-balance.md) |
 | 결정의 진동·전자·광학 응답은 어떤가 | **Si · 포논 분산과 상태밀도**, **다이아몬드 · 결정과 밴드** | [포논 분산](docs/dispersion.md) · [PDOS·유전함수](docs/periodic-response.md) |
 | 변형·결함·표면·스핀의 영향은 어떤가 | **재료 → 정밀 분석**, **계산 비교**, **평면파 전자구조 보정** | [탄성 행렬](docs/precision.md) · [재료 에너지](docs/material-balance.md) · [DFT+U와 SOC](docs/qe-relativistic.md) |
 
-## 기능과 지원 범위 — v0.8.0
+[![물의 기준 갭과 준입자 갭, 첫 단일항 여기 에너지를 비교하는 실제 계산 화면](docs/images/usage/water-gw-bse.png)](docs/advanced-methods.md)
+
+*물의 PBE0/6-31G 예제에서 G₀W₀ 준입자 갭은 16.7823 eV이고, 전자와 정공의 상호작용을 고려한 BSE 첫 단일항 여기는 7.7666 eV입니다.*
+
+## 기능과 지원 범위 — v0.9.0
 
 | 대상 | 현재 계산과 탐색 |
 | --- | --- |
 | 분자 | RHF/UHF, RKS/UKS, 구조 최적화, 닫힌껍질 singlet TDA·TDDFT, SCF 이력, 밀도·오비탈, 여기 에너지·흡수 스펙트럼·NTO |
 | 전자 상관 | 닫힌껍질 RHF 기준 MP2·CCSD·CCSD(T)·CISD·FCI·CASCI·CASSCF·CASCI 기준 NEVPT2, 동결 궤도·활성 공간 설정 |
+| 다체 계산·시간 전파 | [분자 G₀W₀·BSE, 선택형 DMRG-CASCI, 실시간 TDHF·TDDFT, 다원자 FCI 에렌페스트](docs/advanced-methods.md) |
+| 발광 | [흡수·방출과 0 K 내부전환 모형](docs/emission.md), 외부 비복사 속도 또는 모형 추정에 따른 수율·수명, LiH 1차원 핵 파동묶음 |
 | 추가 응답·진동 | HF-TDA(CIS)·TDHF, singlet EOM-EE-CCSD 여기 에너지, 조화 진동·IR 세기·라만 활성도·정적 분극률·정상 모드 시각화·조건부 RRHO 열화학 |
 | 분자 물성·구조 | Mulliken·Löwdin 전하, 쌍극자, 스핀 진단, 3D에서 원자 간 거리·결합각·이면각 측정, 실제 최종 구조로 새 계산 |
 | 주기계 | 작은 중성 3차원 비금속 결정의 PBE, GTH 기저·가상퍼텐셜, k점, 가전자 밀도·밴드·DOS·표본 직접/간접 갭 |
@@ -103,6 +112,8 @@ npm --prefix frontend run build
 uv run quantum-lab serve
 ```
 
+**DMRG를 사용하는 Linux x86-64 사용자**는 위의 두 uv 명령을 각각 `uv sync --frozen --group dmrg`와 `uv run --frozen --group dmrg quantum-lab serve`로 바꾸세요. v0.9.0 ZIP을 직접 빌드한 경우에는 `bash install-linux.sh --dmrg`로 설치합니다. [설치 조건과 예제](docs/advanced-methods.md#물의-활성-공간-dmrg)
+
 같은 절차를 묶은 `./scripts/setup.sh`와 실행용 `./scripts/start.sh`도 제공합니다. 예를 들어 `./scripts/start.sh --port 8001 --data-dir /path/to/data`로 포트와 저장 위치를 지정할 수 있습니다.
 
 브라우저에서 로컬 서버의 8000 포트로 접속합니다. 계산과 데이터는 사용자 컴퓨터에 남습니다. 프런트엔드 자산도 로컬에서 제공하므로 매번 외부 CDN에서 시각화 코드를 가져오지 않습니다.
@@ -132,7 +143,7 @@ uv run quantum-lab serve
 
 3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 첫 화면을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에 실행할 때는 Ubuntu에서 `cd ~/quantum-lab-0.7.0` 후 마지막 서버 명령만 실행하면 같은 계산 기록을 다시 열 수 있습니다. [내 컴퓨터의 Quantum Lab 열기](http://127.0.0.1:8000/)
 
-공개 설치본은 GitHub의 Windows Server 가상 머신에서 Ubuntu WSL2에 설치하고 Windows용 Chrome으로 검사합니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [v0.7.0 Windows 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939791224) · [같은 검사를 다시 실행하는 방법](docs/validation.md#wsl2-확인표)
+v0.9.0은 GitHub의 Windows Server 가상 머신에서 Ubuntu WSL2에 설치하고 Windows용 Chrome으로 [기본 설치와 DMRG 선택 설치](docs/validation.md#windows에서의-설치-범위)를 검사했습니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [v0.7.0 Windows 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939791224) · [같은 검사를 다시 실행하는 방법](docs/validation.md#wsl2-확인표)
 
 ## 첫 계산
 
@@ -204,7 +215,7 @@ uv run python scripts/package_release.py
 ```bash
 uv venv --python 3.12 .venv
 uv pip sync --python .venv/bin/python --require-hashes requirements.lock.txt
-uv pip install --python .venv/bin/python --no-deps quantum_lab-0.8.0-py3-none-any.whl
+uv pip install --python .venv/bin/python --no-deps quantum_lab-0.9.0-py3-none-any.whl
 .venv/bin/quantum-lab serve
 ```
 

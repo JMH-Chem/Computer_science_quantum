@@ -21,8 +21,7 @@ uv run python scripts/cross_engine.py \
 
 이미 Psi4가 설치된 별도 환경이 있으면 해당 환경의 Python 경로를 지정할 수 있다.
 그 경우 엔진 버전은 결과에 기록되지만 이 잠금 환경과 같다고 가정하지 않는다.
-Windows WSL2에서도 Linux용 설치 절차를 사용할 수 있으나 **실제 WSL2 실행 검증은
-아직 하지 않았다.** 네이티브 Windows·ARM·macOS용 잠금 파일은 아니다.
+이 Psi4 전용 잠금 환경은 Linux x86-64에서 검증했다. Quantum Lab 본체에 대한 Windows WSL2 검증 범위는 [별도 기록](../docs/validation.md)에서 확인할 수 있다.
 
 ## 무엇을 비교하는가
 

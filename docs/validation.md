@@ -2,7 +2,52 @@
 
 이 파일은 실행한 검증과 앞으로 실행할 항목을 구분한다. 테스트 코드가 존재하거나 설치 명령이 성공했다는 사실만으로 수치 계산과 화면 동작을 검증했다고 표시하지 않는다.
 
-## v0.8.0 작업 브랜치
+## v0.9.0 분자 응답과 설치 검증
+
+[계산 설정과 실제 화면](advanced-methods.md) · [형광 수율 모형](emission.md) · [QE 7.6 검산](qe-relativistic.md)
+
+`47326ce`에서 빌드한 Linux x86-64 ZIP을 새 경로에 풀고 `bash install-linux.sh --dmrg`를 실행했다. Python 3.12 환경에서 `uv pip check`가 패키지 55개의 의존성을 확인했다. 소스의 전체 Python 검사 689개가 통과했다. 설치본을 Chromium에서 열어 새 분자 작업 다섯 가지, Si 포논과 Fe 자성 대조, DFT+U와 SOC 설정 전환을 검사했다. 별도로 Ni와 Au에서 PWscf 7.6을 실행해 브라우저와 HTML 보고서의 출력도 확인했다.
+
+| 대상 | 대조 방법과 확인한 범위 |
+| --- | --- |
+| 분자 G₀W₀·BSE | H₂/STO-3G의 단일 점유–비점유 쌍을 사용해 RPA 극, 선형화 준입자 갭과 BSE-TDA 해를 직접 계산했다. 프로그램과의 차이는 10⁻⁶ eV 이내였다. 물의 전체 BSE에서는 양의 단일항 여기 40개와 전이 세기를 확인했다. |
+| DMRG | 물의 (4전자, 4궤도) 결과와 같은 기저의 CASCI가 10⁻⁸ Eh 이내로 일치했다. 1.3 Å 등간격 직선 H₆/STO-3G의 (6전자, 6궤도)에서 최대 결합 차원 64와 10스윕을 쓰면 차이가 약 2.1×10⁻¹³ Eh였다. |
+| 고정 핵 실시간 전파 | H₂의 TDHF 피크를 선형응답 TDHF와 비교했다. PBE에서 충격을 두 배로 늘린 약한 장 응답과 직교축 응답도 검사했다. 아래 표는 추가 TDDFT 검산이다. |
+| 에렌페스트 | H₃⁺의 0.4 fs 전파에서 시간 간격을 절반으로 줄이면 총에너지 변동 폭이 기존의 40% 미만으로 감소했다. 모든 원자에 같은 속도를 더해도 상대 좌표가 유지되는지 검사했다. |
+| 내부전환 | 두 모드의 최종 진동 상태를 직접 열거한 황금률 계산과 교차항을 포함한 누적 계산을 대조했다. LiH에서 외부 속도 없이 수율과 선폭 의존성을 계산했다. 실제 형광 수율에 대한 정량 검증은 남아 있다. |
+
+### 짧은 충격과 선형응답의 비교
+
+H₂ 결합 길이 0.74 Å, STO-3G, 격자 수준 1, z축 충격 0.001 a.u., 시간 간격 0.1 a.u., 1024단계, 지수 감쇠 폭 0.5 eV를 사용했다. 선형응답은 같은 기저와 격자로 PySCF의 TDDFT 고유값 문제를 풀었다.
+
+| 함수형 | 실시간 스펙트럼 최고점 / eV | 선형응답 첫 여기 / eV | 절대 차이 / eV |
+| --- | ---: | ---: | ---: |
+| PBE | 25.566818 | 25.519404 | 0.047414 |
+| PBE0 | 25.566818 | 25.506745 | 0.060073 |
+| B3LYP | 25.358109 | 25.307749 | 0.050360 |
+
+이 최소 기저에는 하나의 허용 전이만 있다. 실제 시간 창의 분해능 h/T는 약 1.67 eV다. 푸리에 변환에서 영을 덧붙여 그래프 간격을 좁혀도 서로 가까운 두 피크를 분리하는 능력은 그대로다. 이 비교는 같은 모델의 수치 풀이를 확인하며 실험 스펙트럼의 예측 정확도를 보장하지 않는다.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+uv sync --frozen --group dmrg
+uv run --frozen --group dmrg pytest -q tests/test_many_body_dynamics.py tests/test_qe_relativistic.py
+uv run --frozen --group dmrg python validation/molecular_response.py
+```
+
+### Windows에서의 설치 범위
+
+GitHub의 [Windows Server 2025 기본 설치 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/48999976603)은 메모리 17,174,360,064바이트인 가상 머신에서 Ubuntu 24.04 WSL2와 Windows 브라우저를 사용했다. 기본 설치에서 분자 새 작업 네 가지를 포함해 Playwright 16개가 통과했다. 저장된 H₂ 계산과 중단된 작업의 복구도 확인했다.
+
+[DMRG 선택 설치 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/49000662696)에서는 `47326ce`에서 빌드한 ZIP에 block2 0.5.4를 설치했다. 같은 메모리 용량의 Windows Server 2025 가상 머신에서 WSL2 커널 6.18.58.1과 Windows Chrome 158을 사용했다. 의존성 검사와 실제 DMRG를 포함한 브라우저 검사 17개가 통과했다.
+
+16GB 실물 Windows 10·11 PC의 설치·메모리·그래픽 성능은 별도로 확인해야 한다. 같은 소스의 ZIP과 검증 폴더가 있는 Windows에서 PowerShell 7로 아래 명령을 실행할 수 있다. 설치 전 Ubuntu 24.04가 WSL2로 등록되어 있어야 한다. 검증은 임시 폴더에 별도 서버를 만들고 마지막에 제거한다. 기본 설치만 검사하려면 `-WithDmrg`를 생략한다.
+
+```powershell
+./validation/wsl2-smoke.ps1 -LocalZip ./quantum-lab-0.9.0-linux.zip -WithDmrg
+```
+
+## v0.8.0 검증 기록
 
 | 대상 | 확인한 값과 검증 범위 |
 | --- | --- |
@@ -10,7 +55,7 @@
 | [진동·열화학](thermochemistry.md) | PBE/STO-3G N₂에서 거친 격자의 이동에 따른 기울기와 에너지 곡률을 대조했다. NH₃의 진동과 반응속도 계산에 같은 대칭수 판정을 적용했다. |
 | [LiH 흡수와 방출](emission.md) | RHF/6-31G 단일항 TDA에서 4.09866 eV와 3.66177 eV를 얻었다. 별도의 두 상태 1차원 FCI 모형에서는 30 fs 동안 에너지 변동이 약 4 × 10⁻⁸ eV였다. |
 | [실리콘 포논](dispersion.md) | 2³ 초격자의 진동 DOS 적분은 셀당 6.000000 모드였다. 같은 가상퍼텐셜을 쓴 독립 DFPT와 비교한 최대 차이는 Γ 0.476, X 1.725, L 2.769 cm⁻¹였다. |
-| [상대론 및 Hubbard 보정](qe-relativistic.md) | PWscf 6.7MaX의 Ni 3d 유효 U와 Au 비자성 SOC 계산에서 출력 XML을 대조했다. QE 7.1 이상은 입력과 XML 예시를 이용한 검사만 수행했다. |
+| [상대론 및 Hubbard 보정](qe-relativistic.md) | PWscf 6.7MaX의 Ni 3d 유효 U와 Au 비자성 SOC 계산에서 출력 XML을 대조했다. v0.8.0 당시 QE 7.1 이상은 예시로만 검사했고, v0.9.0에서 7.6을 실제로 실행했다. |
 
 검증한 예제 외의 구조에는 계산 조건별 수렴 검사가 필요하다. 공개판 v0.7.0의 설치 및 Windows 검증은 아래에 별도로 기록했다.
 
