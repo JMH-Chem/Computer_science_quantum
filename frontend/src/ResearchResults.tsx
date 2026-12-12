@@ -1,4 +1,5 @@
 import { AnalysisResults } from "./Analysis";
+import { SpinDiagnostic, type SpinCheck } from "./PropertiesResults";
 import { EmissionResults } from "./Emission";
 import { PopulationResults } from "./Population";
 import { useMemo, useState } from "react";
@@ -15,7 +16,7 @@ import {
 import type { Atom, Result, Spec, TstResult } from "./types";
 import "./properties.css";
 
-type SaddleAnalysis = {
+type SaddleAnalysis = SpinCheck & {
   stationary: boolean;
   first_order_saddle: boolean;
   frequencies_cm1: number[];
@@ -31,7 +32,7 @@ type StructureFrame = StoredStructure & {
 type ReactionPath = {
   direction: "forward" | "backward";
   converged: boolean;
-  points: (StructureFrame & { relative_energy_hartree: number })[];
+  points: (StructureFrame & SpinCheck & { relative_energy_hartree: number })[];
   endpoint?:
     | (SaddleAnalysis &
         Partial<StoredStructure> & {
@@ -286,6 +287,62 @@ function IrcPaths({
   );
 }
 
+function PathSpinChecks({ paths }: { paths: ReactionPath[] }) {
+  const rows = paths
+    .flatMap((path) => {
+      const side = directionNames[path.direction];
+      return [
+        ...path.points.map((value) => ({
+          label: side + " 단계 " + value.step,
+          value,
+        })),
+        ...(path.endpoint
+          ? [{ label: side + " 끝점", value: path.endpoint }]
+          : []),
+      ];
+    })
+    .filter(
+      ({ value }) => value.expected_spin_square || value.spin_contaminated,
+    );
+  if (!rows.length) return null;
+  const flagged = rows.filter(({ value }) => value.spin_contaminated);
+  return (
+    <details className="scientific-details" open={flagged.length > 0}>
+      <summary>IRC 경로별 스핀 진단 · 기준 초과 {flagged.length}곳</summary>
+      <div className="table-wrap">
+        <table aria-label="IRC 경로별 스핀 진단">
+          <thead>
+            <tr>
+              <th>구조</th>
+              <th>⟨S²⟩</th>
+              <th>목표값</th>
+              <th>차이</th>
+              <th>스핀 오염</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ label, value }) => (
+              <tr key={label}>
+                <th>{label}</th>
+                <td>{number(value.spin_square)}</td>
+                <td>{number(value.expected_spin_square)}</td>
+                <td>{number(value.spin_contamination)}</td>
+                <td>
+                  {value.spin_contaminated == null
+                    ? "—"
+                    : value.spin_contaminated
+                      ? "기준 초과"
+                      : "기준 이내"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
 function ReactionResults({
   result,
   jobId,
@@ -350,7 +407,9 @@ function ReactionResults({
             ? " · 최적화 수렴"
             : " · 최적화 미수렴")}
       </p>
-      {reaction.frequencies_cm1.length > 0 && (
+      <SpinDiagnostic value={reaction} />
+      {reaction.paths && <PathSpinChecks paths={reaction.paths} />}
+      {reaction.frequencies_cm1?.length > 0 && (
         <details className="scientific-details">
           <summary>진동수 / cm⁻¹</summary>
           <p>

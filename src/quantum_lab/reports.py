@@ -67,6 +67,8 @@ def numeric_table(result: dict, kind: str) -> tuple[list[str], list[list]]:
         data = (result.get("reaction") or {}).get("tst") or {}
         columns = ["temperature_kelvin", "origin", "activation_gibbs_kj_mol", "reaction_gibbs_kj_mol",
                    "rate_s_inverse", "log_rate_s_inverse", "endpoint_gibbs_hartree", "ts_gibbs_hartree"]
+        if data.get("wigner"):
+            columns.extend(["wigner_factor", "wigner_rate_s_inverse", "wigner_log_rate_s_inverse", "wigner_below_crossover"])
         rows = [[row.get(key) for key in columns] for row in data.get("rows", [])] if data.get("computed") else []
     elif kind == "phonons":
         data = {} if result.get("converged") is False else (result.get("phonons") or {})
@@ -169,8 +171,9 @@ def _qe_sections(result) -> list[str]:
     ])
     pseudos = provenance.get("pseudopotentials") or {}
     if pseudos:
-        sections += ["<h3>사용한 UPF 가상퍼텐셜</h3>", _table(["원소", "파일", "SHA-256"], [
-            [symbol, item.get("file"), item.get("sha256")] for symbol, item in pseudos.items()
+        sections += ["<h3>사용한 UPF 가상퍼텐셜</h3>", _table(["입력 원소", "UPF 원소", "원자당 가전자 수", "파일", "SHA-256"], [
+            [symbol, item.get("element"), item.get("z_valence"), item.get("file"), item.get("sha256")]
+            for symbol, item in pseudos.items()
         ])]
     sections.append("<p>재실행하려면 동일한 PWscf 버전과 사용한 원소별 PBE UPF 파일을 준비하세요. 보관 묶음에는 UPF 본문을 포함하지 않습니다.</p>")
     if result.get("fermi_energy_ev") is not None or result.get("electron_count") is not None:
@@ -289,6 +292,8 @@ def _response_sections(result) -> list[str]:
     if tst:
         sections += _details("기체상 단분자 전이상태이론 (TST)", tst, [
             ("속도 계산 완료", "computed"), ("온도 / K", "temperatures_kelvin"), ("압력 / Pa", "pressure_pa"),
+            ("열화학 모형", "model"), ("qRRHO 기준 / cm⁻¹", "qrrho_cutoff_cm1"),
+            ("Wigner 보정", "wigner"), ("교차 온도 / K", "wigner_crossover_kelvin"),
             ("투과 계수 κ", "transmission_coefficient"), ("추가 경로 축퇴도", "additional_path_degeneracy"),
             ("제외한 반응좌표 진동수 / cm⁻¹", "excluded_imaginary_frequency_cm1"),
         ])
@@ -313,13 +318,117 @@ def _response_sections(result) -> list[str]:
             ("기준 구조 최대 힘 / eV·Å⁻¹", "reference_max_force_ev_angstrom"),
             ("음향 합 규칙 최대 보정 / eV·Å⁻²", "max_asr_correction_ev_angstrom2"),
         ])
-        sections.append("<p>음수는 허수 진동수입니다. 원래 스펙트럼과 음향 합 규칙을 적용한 스펙트럼을 각각 진동수 순으로 정렬했습니다. 안정성 판정 범위는 Γ점입니다.</p>")
+        sections.append("<p>음수는 허수 진동수입니다. 원래 스펙트럼과 음향 합 규칙을 적용한 스펙트럼을 각각 진동수 순으로 정렬했습니다.</p>")
+        finite = phonons.get("dispersion")
+        if finite:
+            sections += _details("초격자 포논 분산", finite, [
+                ("초격자 반복 수", "supercell_repeats"), ("변위 계산의 전자 k점 격자", "supercell_kmesh"),
+                ("고대칭 경로", "path"), ("보간 방법", "method"),
+                ("q점 격자의 최저 진동수 / cm⁻¹", "mesh_minimum_frequency_cm1"),
+                ("최저 모드의 분수 역격자 좌표 q", "mesh_minimum_q_fractional"),
+            ])
+            sections += _details("진동 상태 밀도", finite.get("dos") or {}, [
+                ("균일 q점 격자", "qmesh"), ("Gaussian 표준편차 / cm⁻¹", "width_cm1"),
+                ("적분한 모드 수 / 입력 셀", "integrated_modes_per_cell"),
+            ])
+            sections.append("<p>초격자에서 보간한 유한 q점 표본입니다. 초격자와 전자 k점의 수렴을 확인하세요. "
+                            "경로와 DOS는 보관 묶음의 phonon-dispersion.csv와 phonon-dos.csv에 있습니다.</p>")
+        else:
+            sections.append("<p>안정성 판정 범위는 Γ점입니다.</p>")
+    pdos = result.get("sampled_pdos")
+    if pdos:
+        sections += _details("원자·궤도별 전자 상태 밀도 (PDOS)", pdos, [
+            ("투영 방법", "method"), ("전체 DOS와 PDOS 합의 최대 차이 / states·eV⁻¹·cell⁻¹", "max_density_sum_error"),
+        ])
+        sections.append(_table(["원자 번호", "원소", "각운동량", "상태 수", "가전자 수"], [
+            [c["atom_index"] + 1, c.get("symbol"), c.get("angular_momentum"), c.get("state_integral"),
+             c.get("electron_count")] for c in pdos.get("channels", [])
+        ]))
+        sections.append("<p>SCF k점의 Löwdin 투영으로 기저에 따라 기여도가 달라집니다. 전체 곡선은 sampled-pdos.csv에 있습니다.</p>")
+    optical = result.get("optical_dielectric")
+    if optical:
+        sections += _details("독립입자 전자 유전 함수", optical, [
+            ("정적 전자 기여 εₓₓ, εᵧᵧ, εzz", "static_electronic"), ("SCF 표본 직접갭 / eV", "direct_gap_scf_ev"),
+            ("균일 SCF k점 수", "kpoint_count"), ("수직 전이 쌍 수", "interband_pairs"),
+            ("감쇠 계수 / eV", "damping_ev"), ("k점 차분 간격 / bohr⁻¹", "step_bohr_inverse"),
+            ("점유 부분공간 겹침의 최소 특잇값", "minimum_occupied_overlap"),
+        ])
+        sections.append("<p>직교축 대각 성분만 제공합니다. 엑시톤, 국소장과 이온 운동은 제외합니다. "
+                        "전체 실수부와 허수부는 optical-dielectric.csv에 있습니다.</p>")
     magnetism = result.get("magnetism") or {}
     if magnetism:
         sections += _details("공선 스핀 분극", magnetism, [
             ("스핀 채널 수", "nspin"), ("입력 원자 순서의 초기 자화 분율", "starting_fractions"),
         ])
         sections.append("<p>총 자기 모멘트는 셀의 부호 있는 스핀 밀도 적분입니다. 원자당 평균은 셀의 총 모멘트를 원자 수로 나눈 값입니다.</p>")
+    return sections
+
+
+def _workflow_sections(result):
+    sections = []
+    data = result.get("analysis") or {}
+    kind = data.get("kind")
+    if kind == "counterpoise":
+        sections += _details("Counterpoise · 고정 구조의 상호작용 에너지", data, [
+            ("보정 전 / kcal·mol⁻¹", "uncorrected_kcal_mol"), ("보정량 / kcal·mol⁻¹", "correction_kcal_mol"),
+            ("보정 후 / kcal·mol⁻¹", "corrected_kcal_mol"),
+        ])
+        sections.append(_table(["구조와 기저", "에너지 / Eh"], list(data["energies_hartree"].items())))
+    elif kind == "convergence":
+        sections += _details("물성별 수렴 검사", data, [
+            ("변경한 조건", "axis"), ("물성", "observable"), ("단위", "unit"), ("허용 차이", "tolerance"),
+            ("마지막 두 구간 통과 (두 점이면 한 구간)", "passed"),
+        ])
+        sections.append(_table(["설정", "전체 에너지 / Eh", "물성값", "직전과의 차이", "통과"],
+                               [[row.get(k) for k in ("setting", "energy_hartree", "value", "delta", "within_tolerance")]
+                                for row in data["rows"]]))
+    elif kind == "nmr":
+        sections += ["<h2>GIAO 자기 차폐와 화학적 이동</h2>",
+                     _table(["원자", "등방 차폐 / ppm", "기준 차폐 / ppm", "화학적 이동 / ppm"],
+                            [[f"{r['symbol']}{r['atom']}", r["isotropic_ppm"], r["reference_ppm"], r["shift_ppm"]]
+                             for r in data["rows"]])]
+    elif kind == "stability":
+        sections += _details("SCF 안정성", data, [
+            ("내부 안정", "internal_stable"), ("외부 안정", "external_stable"),
+            ("분자 궤도 차이 / eV", "orbital_gap_ev"), ("MP2 자연 궤도 점유수", "mp2_natural_occupations"),
+        ])
+    elif kind == "elastic":
+        sections += _details("고정 이온 탄성 행렬 / GPa", data, [
+            ("변형률", "strain"), ("잔류 응력 / GPa", "residual_stress_gpa"), ("양의 정부호", "positive_definite"),
+        ])
+        sections.append(_table(["xx", "yy", "zz", "yz", "xz", "xy"], data["stiffness_gpa"]))
+    elif kind == "neb":
+        sections += _details("Climbing-image NEB", data, [("경로 장벽 / kcal·mol⁻¹", "barrier_kcal_mol")])
+        sections.append(_table(["구조 번호", "전자 에너지 / Eh", "상대값 / kcal·mol⁻¹"], [
+            [r["image"], r["energy_hartree"], r["relative_kcal_mol"]] for r in data["rows"]]))
+    if pop := result.get("population"):
+        sections += _details("기체상 컨포머 점유율", pop, [
+            ("분자", "smiles"), ("고유 최소점", "unique_count"), ("압력 / Pa", "pressure_pa"),
+            ("qRRHO 기준 / cm⁻¹", "qrrho_cutoff_cm1"),
+        ])
+        sections.append(_table(["온도 / K", "후보", "축퇴도", "상대 G / kJ·mol⁻¹", "점유율 / %"], [
+            [r[k] for k in ("temperature_kelvin", "ordinal", "degeneracy", "relative_gibbs_kj_mol", "population_percent")]
+            for r in pop.get("rows", [])]))
+    if spectrum := result.get("emission"):
+        steps = spectrum["excited_steps"]
+        sections += ["<h2>분자 흡수와 방출 · singlet TDA</h2>",
+                     _table(["구조", "상태 번호", "수직 전이 / eV", "파장 / nm", "진동자 세기"], [
+                         [name, r["state"], r["energy_ev"], r["wavelength_nm"], r["oscillator_strength"]]
+                         for name, r in [("바닥상태 평형", steps[0]), ("들뜬상태 평형", steps[-1])]])]
+        sections += _details("구조 이완", spectrum, [
+            ("Stokes 이동 / eV", "stokes_shift_ev"), ("단열 전자 에너지 차 / eV", "adiabatic_electronic_ev"),
+            ("복사 과정 추정", "radiative"), ("입력한 비복사 속도로 계산한 값", "kinetics"),
+        ])
+        if packet := spectrum.get("wavepacket"):
+            sections += _details("LiH 두 상태 파동묶음 · 1차원 핵 운동", packet, [
+                ("모형", "model"), ("시간 간격 / fs", "time_step_fs"), ("오차 검사", "diagnostics"),
+            ])
+            sections.append("<p>두 상태 전파에는 광자 방출을 포함하지 않습니다. 수명은 이 궤적에서 얻지 않습니다.</p>")
+    if rel := result.get("qe_relativistic"):
+        sections += _details("평면파 전자구조 보정", rel, [
+            ("종류", "kind"), ("원소", "element"), ("입력 U / eV", "u_ev"),
+            ("출력에서 확인한 U / eV", "verified_u_ev"), ("스피너 밴드 수", "spinor_bands"),
+        ])
     return sections
 
 
@@ -334,6 +443,9 @@ def report_html(job: dict, events: list[dict]) -> str:
         "transition_state": ("전이상태 후보 에너지 / Eh", "전이상태 후보 구조"),
         "irc": ("IRC 시작 구조 에너지 / Eh", "IRC 시작 구조"),
         "pes_scan": ("단일 목표의 제약 최적화 에너지 / Eh", "마지막으로 좌표가 보관된 스캔 지점 구조"),
+        "population": ("개별 최소점의 에너지는 전용 표 참조", "대표 후보 구조"),
+        "emission": ("전이 에너지는 전용 표 참조", "들뜬상태의 최적 구조"),
+        "analysis": ("기준 구조 전자 에너지 / Eh", "입력 구조"),
         "phonons": ("기준 셀 전자 에너지 / Eh", "포논 기준 셀 구조"),
     }.get(task, ("전체 에너지 / Eh", "최종 보관 구조"))
     title = _escape(job["name"])
@@ -357,6 +469,7 @@ def report_html(job: dict, events: list[dict]) -> str:
                      "<p>반복 번호는 시간이 아닙니다. SCF 수렴과 기저·격자·k점 수렴은 별도로 판단합니다.</p>"]
     sections += _molecular_correction_sections(result)
     sections += _response_sections(result)
+    sections += _workflow_sections(result)
     for kind, label in [("correlation", "전자 상관"), ("charges", "원자 전하 · 정의와 기저에 의존"),
                         ("excitations", "수직 여기 상태"), ("eom", "EOM-EE-CCSD singlet 여기 에너지 · 전이 세기 미계산"),
                         ("frequencies", "조화 진동수 · 음수는 허수 모드"),
@@ -435,6 +548,10 @@ def _bundle_readme(job) -> str:
             "사용한 UPF 파일명·SHA-256은 job.json의 result.provenance.pseudopotentials에 기록됩니다.",
             "UPF 본문과 pw.x는 묶음에 포함되지 않습니다. 보관된 실행 자료는 artifacts/pw.in, pw.out, pw.schema.xml에서 확인하세요.",
         ]
+    if spec["task"] in {"emission", "population", "analysis"}:
+        task = spec["task"]
+        lines += ["", f"세부 결과와 단위는 job.json의 result.{task}와 artifacts/{task}.json에 있습니다.",
+                  "복합 작업의 각 단계와 개별 분자에 대한 SCF 에너지는 하나의 수렴 이력으로 해석하지 마세요."]
     if spec["task"] == "molecular_dynamics":
         lines += [
             "", "MD 구조와 에너지", "기본 결과의 좌표·격자·에너지는 마지막 SCF 평가 프레임입니다.",
@@ -474,6 +591,24 @@ def _bundle_readme(job) -> str:
         lines += [
             "", "Γ점 포논", "기본 구조와 에너지는 변위 전 기준 셀에 해당합니다.",
             "성공 시 artifacts/phonons.csv에 보정 전후 부호 있는 진동수(cm⁻¹), artifacts/phonon-forces.json에 기준 힘과 변위별 힘을 기록합니다.",
+        ]
+    if (result.get("phonons") or {}).get("dispersion"):
+        lines += [
+            "", "초격자 포논 분산과 진동 상태 밀도",
+            "artifacts/phonon-dispersion.csv는 고대칭 경로를, artifacts/phonon-dos.csv는 균일 q점의 진동 DOS를 담습니다.",
+            "artifacts/phonon-forces.json의 cell_translations와 real_space_force_constants_ev_angstrom2를 함께 사용하세요.",
+        ]
+    if result.get("sampled_pdos"):
+        lines += [
+            "", "원자·궤도별 전자 상태 밀도 (PDOS)",
+            "artifacts/sampled-pdos.csv는 1부터 센 원자 번호와 각운동량별 Löwdin 투영입니다.",
+            "에너지 기준과 Gaussian 표준편차는 job.json의 result.sampled_dos와 공유합니다.",
+        ]
+    if result.get("optical_dielectric"):
+        lines += [
+            "", "독립입자 전자 유전 함수",
+            "artifacts/optical-dielectric.csv에 광자 에너지(eV)별 실수부와 허수부의 xx, yy, zz 성분이 있습니다.",
+            "정적 전자 기여, 감쇠 계수와 계산 범위는 job.json의 result.optical_dielectric에서 확인하세요.",
         ]
     if spec.get("qe_starting_magnetizations") is not None:
         lines += [

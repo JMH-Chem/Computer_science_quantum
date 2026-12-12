@@ -104,6 +104,8 @@ def dispersion(atoms, factor, mesh, force_constants, workdir: Path):
     qpoints[qpoints >= .5] -= 1
     mesh_modes = _frequencies(qpoints, translations, weighted)
     dos = _density(mesh_modes)
+    if not np.isclose(dos["integrated_modes_per_cell"], 3 * len(atoms), rtol=0, atol=1e-8):
+        raise ValueError("진동 상태 밀도 적분이 입력 셀의 모드 수와 일치하지 않습니다.")
     minimum = int(mesh_modes[:, 0].argmin())
     with (workdir / "phonon-dispersion.csv").open("w", encoding="utf-8", newline="") as out:
         writer = csv.writer(out)

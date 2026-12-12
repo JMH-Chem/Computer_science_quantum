@@ -225,6 +225,24 @@ function espressoComparisonProblem(
   compareMagnetism: boolean,
 ): string | null {
   if (
+    JSON.stringify(reference.spec.qe_relativistic ?? null) !==
+    JSON.stringify(candidate.spec.qe_relativistic ?? null)
+  )
+    return "DFT+U 또는 스핀·궤도 조건이 다름";
+  for (const job of [reference, candidate]) {
+    const options = job.spec.qe_relativistic,
+      result = job.result?.qe_relativistic;
+    if (
+      options?.kind !== result?.kind ||
+      (options?.kind === "hubbard" &&
+        (result?.kind !== "hubbard" ||
+          result.element !== options.element ||
+          options.u_ev !== result.u_ev ||
+          options.syntax !== result.syntax))
+    )
+      return "입력과 일치하는 Hubbard U 또는 스핀·궤도 기록 없음";
+  }
+  if (
     reference.spec.qe_starting_magnetizations ||
     candidate.spec.qe_starting_magnetizations
   ) {

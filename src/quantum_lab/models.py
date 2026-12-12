@@ -177,9 +177,9 @@ class JobSpec(BaseModel):
         if not self.raman_activities and (self.raman_field_au is not None or self.raman_step_bohr_sqrt_amu is not None):
             raise ValueError("Raman 전기장과 변위 설정은 Raman 활성도 계산에 사용합니다.")
         if self.task == "phonons" and len(self.atoms) > 12:
-            raise ValueError("Γ점 유한변위 포논은 단위격자당 최대 12원자를 지원합니다.")
+            raise ValueError("유한변위 포논은 단위격자당 최대 12원자를 지원합니다.")
         if self.phonon_displacement_angstrom is not None and self.task != "phonons":
-            raise ValueError("포논 변위는 Γ점 포논 작업에 지정하세요.")
+            raise ValueError("포논 변위는 포논 작업에 지정하세요.")
         seeds = self.qe_starting_magnetizations
         if seeds is not None and (self.task != "single_point" or self.crystal_engine != "espresso"
                                   or self.qe_smearing_ev is None or len(seeds) != len(self.atoms) or not any(seeds)):
@@ -230,13 +230,13 @@ class JobSpec(BaseModel):
             raise ValueError("평면파 컷오프·스미어링·동역학 설정은 Quantum ESPRESSO 작업에서 사용하세요.")
         if espresso:
             if self.domain != "crystal" or self.task not in {"single_point", "cell_optimize", "molecular_dynamics", "phonons"}:
-                raise ValueError("Quantum ESPRESSO는 결정 단일점·격자 최적화·동역학·Γ점 포논을 지원합니다.")
+                raise ValueError("Quantum ESPRESSO는 결정 단일점·격자 최적화·동역학·포논을 지원합니다.")
             if (self.qe_ecutrho_ry or QE_DEFAULT_ECUTRHO_RY) < 4 * (self.qe_ecutwfc_ry or QE_DEFAULT_ECUTWFC_RY):
                 raise ValueError("밀도 컷오프는 파동함수 컷오프의 네 배 이상을 지정하세요.")
             if self.task != "molecular_dynamics" and (self.qe_md_steps is not None or self.qe_md_timestep_fs is not None):
                 raise ValueError("동역학 단계와 시간 간격은 결정 동역학 작업에만 사용합니다.")
         elif self.task in {"cell_optimize", "molecular_dynamics", "phonons"}:
-            raise ValueError("격자 최적화·결정 동역학·Γ점 포논에는 Quantum ESPRESSO를 선택하세요.")
+            raise ValueError("격자 최적화·결정 동역학·포논에는 Quantum ESPRESSO를 선택하세요.")
         if (self.solvent or self.dispersion) and (
             self.domain != "molecule" or self.task not in {"single_point", "optimize", "volume"}
             or not self.restricted or self.spin or self.ecp or self.method not in {"HF", "DFT"}

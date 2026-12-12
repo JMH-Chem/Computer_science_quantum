@@ -122,3 +122,59 @@ def test_elastic_all_components_and_engineering_shear():
     assert len(calls) == 43 and reference == -15
     np.testing.assert_allclose(actual, matrix, atol=1e-8)
     np.testing.assert_allclose(stress, np.ones(6), atol=1e-9)
+
+
+def test_neb_rejects_rigid_equivalents():
+    spec = example("h2_stability")
+    with pytest.raises(ValidationError, match="생성물"):
+        JobSpec(**{**spec, "analysis": {"kind": "neb", "product": [[1, 0, 0], [3, 0, 0]]}})
+
+
+@pytest.mark.science
+def test_dipole_difference_for_ion_invariant_under_translation(tmp_path):
+    differences = []
+    for i, dz in enumerate([0., -.60077385]):
+        atoms = [{"symbol": "He", "position": [0, 0, dz]}, {"symbol": "H", "position": [0, 0, .8 + dz]}]
+        jobs = []
+        result = run(
+            {**example("water_convergence"), "charge": 1, "atoms": atoms,
+             "analysis": dict(kind="convergence", axis="basis", observable="dipole", values=["sto-3g", "6-31g"],
+                              tolerance=.01)},
+            lambda event, data: jobs.append(event), tmp_path / str(i),
+        )
+        assert "scf_iteration" not in jobs
+        assert not result["analysis"]["passed"]
+        differences.append(result["analysis"]["rows"][1]["delta"])
+    assert differences[1] == pytest.approx(differences[0], abs=1e-7)
+
+
+def test_elastic_rank_must_be_consistent_and_basis_retained(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from quantum_lab.engines import periodic
+
+    ranks = iter([[8], [8], [7]])
+
+    def evaluate(spec, emit, path):
+        (Path(path) / "periodic_basis.json").write_text("{}")
+        emit("scf_iteration", {})
+        return {"converged": True, "energy_hartree": -5, "provenance": {
+            "overlap_rank": {"scf_retained_orbitals": next(ranks)},
+        }}
+
+    events = []
+    monkeypatch.setattr(periodic, "run", evaluate)
+    with pytest.raises(ValueError, match="독립 궤도"):
+        run({**example("diamond"), "task": "analysis", "analysis": {"kind": "elastic"}},
+            lambda event, data: events.append(event), tmp_path)
+    assert (tmp_path / "periodic_basis.json").exists()
+    assert "scf_iteration" not in events
+
+
+def test_report_distinguishes_analysis_completion_from_property_convergence(tmp_path):
+    from quantum_lab.reports import report_html
+    spec = example("water_convergence")
+    result = run(spec, lambda *_: None, tmp_path)
+    page = report_html(dict(id="test", created_at="2026-12-13", name="water", spec=spec, status="succeeded",
+                            result=result), [])
+    assert "물성별 수렴 검사" in page and "6-31g*" in page and "False" in page

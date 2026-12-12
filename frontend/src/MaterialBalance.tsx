@@ -4,6 +4,9 @@ import { finalEnergy } from "./jobComparison";
 import type { Job } from "./types";
 import "./materialBalance.css";
 
+// Same Hartree to eV conversion as ase.units.Hartree in the balance service.
+const ASE_HARTREE_EV = 27.211386024367243;
+
 const kinds = {
   surface: [
     "표면 에너지",
@@ -101,6 +104,7 @@ export default function MaterialBalance({ jobs }: { jobs: Job[] }) {
     (job) =>
       job.spec.domain === "crystal" &&
       job.spec.task === "single_point" &&
+      !job.spec.qe_relativistic &&
       job.result?.scf_converged &&
       finalEnergy(job) !== null,
   );
@@ -177,8 +181,8 @@ export default function MaterialBalance({ jobs }: { jobs: Job[] }) {
           <p>{kinds[kind][3]}</p>
           {available.length < labels.length ? (
             <p>
-              같은 엔진에서 수렴한 주기계 PBE 단일점 작업을 {labels.length}개
-              이상 저장하면 계산할 수 있습니다.
+              같은 엔진에서 수렴한 주기계 PBE 단일점 작업(Hubbard U·SOC 제외)을{" "}
+              {labels.length}개 이상 저장하면 계산할 수 있습니다.
             </p>
           ) : (
             <>
@@ -222,6 +226,28 @@ export default function MaterialBalance({ jobs }: { jobs: Job[] }) {
                   사용할 수 있습니다.
                 </p>
               )}
+              {reference &&
+                Object.keys(b).length === 1 &&
+                changes.includes(Object.keys(b)[0]) && (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => {
+                      const symbol = Object.keys(b)[0];
+                      const energy = finalEnergy(reference);
+                      if (energy !== null)
+                        setPotentials({
+                          ...potentials,
+                          [symbol]: String(
+                            (energy * ASE_HARTREE_EV) / b[symbol],
+                          ),
+                        });
+                      reset();
+                    }}
+                  >
+                    기준 셀의 원자당 에너지로 {Object.keys(b)[0]}의 μ 채우기
+                  </button>
+                )}
               {changes.map((s) => {
                 const delta = (a[s] ?? 0) - (b[s] ?? 0);
                 return (

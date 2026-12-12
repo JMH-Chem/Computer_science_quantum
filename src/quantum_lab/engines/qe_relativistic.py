@@ -99,6 +99,20 @@ def _spin_flags(output):
             raise ValueError("QE XML 출력에서 비공선 스핀·궤도 결합 계산을 확인할 수 없습니다.")
 
 
+def check_version(options, version):
+    version_pair = re.match(r"(\d+)\.(\d+)", version)
+    if not version_pair:
+        raise ValueError("DFT+U의 XML 단위 확인에 필요한 QE 버전을 읽을 수 없습니다.")
+    release = tuple(map(int, version_pair.groups()))
+    if release < (6, 7):
+        raise ValueError("DFT+U는 QE 6.7 이상을 지원합니다.")
+    modern = release >= (7, 1)
+    if modern != (options.syntax == "modern"):
+        form = "QE 7.1 이상 · HUBBARD 카드" if modern else "QE 6.7~7.0 · SYSTEM"
+        raise ValueError(f"검출한 QE {version}에 맞는 DFT+U 입력 형식({form})을 선택하세요.")
+    return modern
+
+
 def read_result(options, symbols, labels, version, output):
     if options.kind == "soc":
         _spin_flags(output)
@@ -109,12 +123,7 @@ def read_result(options, symbols, labels, version, output):
         except ValueError as error:
             raise ValueError("QE XML에서 스피너 밴드 수를 확인할 수 없습니다.") from error
         return {"kind": "soc", "spinor_bands": nbnd, "noncollinear": True, "spin_orbit": True}
-    version_pair = re.match(r"(\d+)\.(\d+)", version)
-    if not version_pair:
-        raise ValueError("DFT+U의 XML 단위 확인에 필요한 QE 버전을 읽을 수 없습니다.")
-    modern = tuple(map(int, version_pair.groups())) >= (7, 1)
-    if modern != (options.syntax == "modern"):
-        raise ValueError("QE 7.1부터 HUBBARD 카드를 사용합니다. 설치된 버전에 맞는 입력 형식을 선택하세요.")
+    modern = check_version(options, version)
     dft_u = output.find("dft/dftU")
     if (dft_u is None or dft_u.findtext("U_projection_type", "").strip().lower() != "atomic"
             or dft_u.findtext("lda_plus_u_kind", "").strip() != "0"):

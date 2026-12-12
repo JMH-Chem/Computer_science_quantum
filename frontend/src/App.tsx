@@ -1,3 +1,4 @@
+import WorkflowChart from "./WorkflowChart";
 import MaterialBalance from "./MaterialBalance";
 import ReactionBalance from "./ReactionBalance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +28,7 @@ import ResearchResults from "./ResearchResults";
 import QeConvergence from "./QeConvergence";
 import {
   finalStructureForReuse,
+  resultStructureLabel,
   singlePointFromStructure,
   type StoredStructure,
 } from "./researchFollowup";
@@ -103,12 +105,26 @@ const tabs: { id: Tab; label: string }[] = [
   { id: "compare", label: "계산 비교" },
   { id: "learn", label: "함께 배우기" },
 ];
+function jobStatusLabel(job: Job) {
+  if (job.status === "succeeded" && job.spec.task === "analysis") {
+    const data = job.result?.analysis;
+    if (data?.kind === "convergence")
+      return data.passed ? "허용 차이 이내" : "추가 세분 필요";
+    return "분석 완료";
+  }
+  return statusLabels[job.status] ?? job.status;
+}
 const isResearchSpec = (spec: Spec) =>
   spec.crystal_engine === "espresso" ||
   spec.task === "transition_state" ||
   spec.task === "irc" ||
   ["population", "analysis", "emission", "pes_scan"].includes(spec.task) ||
   Boolean(spec.solvent || spec.dispersion);
+
+function initialResultTab(spec?: Spec): Tab {
+  if (spec && isResearchSpec(spec)) return "research";
+  return spec?.raman_activities ? "vibrations" : "convergence";
+}
 
 export default function App() {
   const [view, setView] = useState<"workbench" | "lab" | "guide">(() => {
@@ -161,7 +177,7 @@ export default function App() {
       pendingJob ? null : localStorage.getItem("quantum-lab.job"),
     );
   const [events, setEvents] = useState<JobEvent[]>([]),
-    [tab, setTab] = useState<Tab>("convergence"),
+    [tabOverride, setTab] = useState<Tab | null>(null),
     [expert, setExpert] = useState(false),
     [error, setError] = useState(""),
     [connectionError, setConnectionError] = useState(""),
@@ -169,6 +185,8 @@ export default function App() {
     [online, setOnline] = useState(false),
     [submitting, setSubmitting] = useState(false),
     [historyOpen, setHistoryOpen] = useState(false);
+  // Resolve defaults after loading stored jobs without overwriting manual tab changes on refresh.
+  const tab = tabOverride ?? initialResultTab(job?.spec);
   const [qeSeriesDraft, setQeSeriesDraft] = useState<Spec | null>(null);
   const qeSeriesHeading = useRef<HTMLHeadingElement>(null);
   const focusQeSeriesHeading = useRef(false);
@@ -402,7 +420,7 @@ export default function App() {
     setSelectedId(null);
     setJob(null);
     setQeSeriesDraft(null);
-    setTab("convergence");
+    setTab(null);
     setError("");
   }
   function openSavedJob(id: string) {
@@ -410,7 +428,7 @@ export default function App() {
     if (pendingJob) forgetPendingJob();
     if (id !== selectedId) setJob(null);
     setSelectedId(id);
-    setTab("convergence");
+    setTab(null);
     setHistoryOpen(false);
     openView("workbench", "result");
   }
@@ -437,13 +455,7 @@ export default function App() {
       forgetPendingJob();
       setJob(created);
       setSelectedId(created.id);
-      setTab(
-        isResearchSpec(created.spec)
-          ? "research"
-          : created.spec.raman_activities
-            ? "vibrations"
-            : "convergence",
-      );
+      setTab(null);
     } catch (e) {
       if (draftRevision.current !== revision) return;
       if (
@@ -503,13 +515,14 @@ export default function App() {
   const canCompareQe =
     espresso &&
     activeSpec.task === "single_point" &&
-    !activeSpec.qe_starting_magnetizations;
+    !activeSpec.qe_starting_magnetizations &&
+    !activeSpec.qe_relativistic;
   const running = !!job && !TERMINAL.has(job.status);
   const loadingJob = !!selectedId && !job && !error;
   const learnerStatus = submitting
     ? "계산 요청을 보내는 중"
     : job
-      ? `${job.spec.name} · ${statusLabels[job.status] ?? job.status}`
+      ? `${job.spec.name} · ${jobStatusLabel(job)}`
       : loadingJob
         ? "계산 상태를 불러오는 중"
         : "";
@@ -845,13 +858,17 @@ export default function App() {
                   ) : (
                     <span className="status-dot" />
                   )}
-                  {job ? (statusLabels[job.status] ?? job.status) : "계산 준비"}
+                  {job ? jobStatusLabel(job) : "계산 준비"}
                 </div>
                 <span className="metric-detail">
                   {running
                     ? String(stage?.message ?? "계산을 수행하고 있습니다")
                     : job?.status === "succeeded"
-                      ? "수렴 기준 충족 · 결과 확인 가능"
+                      ? job.spec.task === "analysis"
+                        ? result?.analysis?.kind === "convergence"
+                          ? "SCF 계산 완료 · 물성 변화량 판정"
+                          : "연구 계산 결과에서 세부 판정 확인"
+                        : "수렴 기준 충족 · 결과 확인 가능"
                       : job
                         ? "중간 결과와 진단을 확인하세요"
                         : "CPU 계산 · 클라우드 전송 없음"}
@@ -861,9 +878,9 @@ export default function App() {
             {!expert && job?.status === "succeeded" && (
               <section className="learner-result-note" aria-label="결과 읽기">
                 <p data-testid="learner-convergence-note">
-                  수렴은 반복 계산의 변화가 설정한 기준 안으로 작아졌다는
-                  뜻입니다. 실험값과 얼마나 맞는지는 계산 방법·기저·격자를 따로
-                  확인해야 합니다.
+                  {job.spec.task === "analysis"
+                    ? "연구 계산 결과에서 계산 조건과 물성별 판정을 확인하세요."
+                    : "수렴은 반복 계산의 변화가 설정한 기준 안으로 작아졌다는 뜻입니다. 실험값과 얼마나 맞는지는 계산 방법·기저·격자를 따로 확인해야 합니다."}
                 </p>
                 {job.spec.atoms.length === 2 &&
                   job.spec.atoms.every((atom) => atom.symbol === "H") && (
@@ -921,11 +938,7 @@ export default function App() {
                     {geometry
                       ? `최적화 ${geometry.step}단계`
                       : result?.atoms
-                        ? activeSpec.task === "irc"
-                          ? "IRC 시작 구조"
-                          : activeSpec.task === "molecular_dynamics"
-                            ? "마지막 에너지 계산 구조"
-                            : "최종 구조"
+                        ? resultStructureLabel(activeSpec.task)
                         : "입력 구조"}
                   </span>
                 </div>
@@ -1134,24 +1147,29 @@ export default function App() {
                   )}
               </section>
               <section className="panel convergence-panel">
-                <Convergence
-                  draft={!selectedId ? spec : undefined}
-                  events={events}
-                  selected={selectedEvent}
-                  onSelect={selectedIteration}
-                />
+                {result?.analysis || result?.population || result?.emission ? (
+                  <WorkflowChart result={result} />
+                ) : (
+                  <Convergence
+                    draft={!selectedId ? spec : undefined}
+                    events={events}
+                    selected={selectedEvent}
+                    onSelect={selectedIteration}
+                  />
+                )}
                 {activeSpec.dispersion && (
                   <p className="science-note">
                     SCF 반복 에너지는 D3(BJ) 성분을 제외합니다. 구조 최적화
                     단계와 최종 총에너지에는 분산 보정이 포함됩니다.
                   </p>
                 )}
-                {CORRELATED_METHODS.includes(activeSpec.method) && (
-                  <p className="science-note">
-                    이 그래프는 RHF 기준 상태의 SCF입니다. 상관 풀이기의
-                    에너지와 수렴은 아래 전자 상관 탭에서 확인하세요.
-                  </p>
-                )}
+                {activeSpec.task !== "analysis" &&
+                  CORRELATED_METHODS.includes(activeSpec.method) && (
+                    <p className="science-note">
+                      이 그래프는 RHF 기준 상태의 SCF입니다. 상관 풀이기의
+                      에너지와 수렴은 아래 전자 상관 탭에서 확인하세요.
+                    </p>
+                  )}
                 {running && (
                   <div className="live-footer">
                     <span>
@@ -1172,7 +1190,7 @@ export default function App() {
                     <span>
                       <Cpu size={13} />
                       {result?.engine
-                        ? `${result.engine.name} ${result.engine.version}`
+                        ? `${result.engine.name} ${result.engine.version ?? ""}`
                         : espresso
                           ? "Quantum ESPRESSO"
                           : activeSpec.task === "educational_rhf"
@@ -1437,7 +1455,7 @@ export default function App() {
                     <MaterialBalance jobs={jobs} />
                   </>
                 ) : (
-                  <Learn catalog={catalog} result={result} />
+                  <Learn catalog={catalog} result={result} jobId={job?.id} />
                 )}
               </div>
             </section>
@@ -1516,7 +1534,7 @@ export default function App() {
                   setSelectedId(j.id);
                   setJob(j);
                   closeHistory();
-                  setTab("convergence");
+                  setTab(null);
                   setView("workbench");
                 }}
               >
@@ -1534,7 +1552,7 @@ export default function App() {
                       ? new Date(j.created_at).toLocaleString("ko-KR")
                       : "로컬 계산"}
                   </small>
-                  <em className={j.status}>{statusLabels[j.status]}</em>
+                  <em className={j.status}>{jobStatusLabel(j)}</em>
                 </span>
               </button>
             ))

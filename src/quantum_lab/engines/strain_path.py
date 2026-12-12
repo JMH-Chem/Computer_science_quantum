@@ -1,6 +1,7 @@
 """Clamped-ion elastic curvature and isolated-molecule climbing-image NEB."""
 from __future__ import annotations
 
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -10,6 +11,7 @@ from ase.mep import NEB
 from ase.optimize import FIRE
 from ase.units import Bohr, GPa, Hartree
 
+from ..analysis_options import align_product
 from . import molecular, periodic
 from .properties import nuclear_gradient
 
@@ -39,18 +41,34 @@ def elastic(spec, emit, workdir):
     volume = abs(np.linalg.det(lattice))
     positions = np.array([a["position"] for a in spec["atoms"]])
     rows = []
+    messages = set()
+    reference_rank = None
     base = {**spec, "task": "single_point"}
     del base["analysis"]
 
+    def inner(event, data):
+        if event != "scf_iteration":
+            emit(event, data)
+
     def energy(f):
+        nonlocal reference_rank
         emit("stage", {"name": "elastic", "message": f"셀 변형 에너지 {len(rows)+1} / 43"})
         atoms = [{**a, "position": p.tolist()} for a, p in zip(spec["atoms"], positions @ f.T, strict=True)]
         current = {**base, "atoms": atoms, "lattice": (lattice @ f.T).tolist()}
         with TemporaryDirectory(dir=workdir) as path:
-            result = periodic.run(current, emit, path)
+            result = periodic.run(current, inner, path)
+            if not rows:
+                (Path(path) / "periodic_basis.json").replace(workdir / "periodic_basis.json")
         if not result["converged"]:
             raise ValueError("변형 구조의 SCF가 수렴하지 않아 탄성 상수를 계산할 수 없습니다.")
-        rows.append({"deformation": f.tolist(), "energy_hartree": result["energy_hartree"]})
+        rank = result["provenance"]["overlap_rank"]["scf_retained_orbitals"]
+        if reference_rank is None:
+            reference_rank = rank
+        elif rank != reference_rank:
+            raise ValueError("셀 변형에 따라 k점별 독립 궤도 수가 달라져 탄성 비교를 중단했습니다.")
+        messages.update(result.get("warnings", []))
+        rows.append({"deformation": f.tolist(), "energy_hartree": result["energy_hartree"],
+                     "retained_orbitals": rank})
         return result["energy_hartree"]
 
     h = spec["analysis"]["strain"]
@@ -59,11 +77,13 @@ def elastic(spec, emit, workdir):
     eigenvalues = np.linalg.eigvalsh(curvature * scale)
     stress = slope * scale
     warnings = ["분율 좌표를 고정한 전자 에너지 곡률입니다. 변형 크기와 k점·FFT 수렴, 무응력 기준 셀을 확인하세요."]
-    if np.max(np.abs(stress)) > 0.5:
+    warnings.extend(sorted(messages))
+    high_stress = np.max(np.abs(stress)) > 0.5
+    if high_stress:
         warnings.append("기준 셀의 잔류 응력이 0.5 GPa를 넘습니다. 무응력 안정성 판정을 보류합니다.")
     return dict(stiffness_gpa=(curvature * scale).tolist(), eigenvalues_gpa=eigenvalues.tolist(),
                 residual_stress_gpa=stress.tolist(), strain=h, rows=rows, energy_hartree=e0,
-                positive_definite=None if len(warnings) > 1 else bool(eigenvalues[0] > 0), warnings=warnings)
+                positive_definite=None if high_stress else bool(eigenvalues[0] > 0), warnings=warnings)
 
 
 def neb(spec, emit, workdir):
@@ -88,7 +108,7 @@ def neb(spec, emit, workdir):
 
     first = Atoms([a["symbol"] for a in spec["atoms"]], positions=mol.atom_coords(unit="Angstrom"))
     images = [first.copy() for _ in range(options["images"])]
-    images[-1].positions = options["product"]
+    images[-1].positions = align_product(first.positions, options["product"])
     for image in images:
         image.calc = MolecularForces()
     path = NEB(images, climb=True, method="improvedtangent")

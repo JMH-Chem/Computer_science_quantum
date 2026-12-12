@@ -61,6 +61,17 @@ export function readStructureDraft(spec: Spec, edits: DraftEdits) {
     error: basisError,
   } = readBasisDraft(spec, edits);
   const currentInput: Spec = { ...spec, atoms, lattice, basis, ecp };
+  if (currentInput.analysis?.kind === "nmr") {
+    const available = new Set(atoms.map((atom) => atom.symbol));
+    currentInput.analysis = {
+      ...currentInput.analysis,
+      reference_ppm: Object.fromEntries(
+        Object.entries(currentInput.analysis.reference_ppm).filter(([symbol]) =>
+          available.has(symbol),
+        ),
+      ),
+    };
+  }
   return {
     currentInput,
     coordinates,

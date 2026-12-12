@@ -53,6 +53,8 @@ def _source(job, pseudopotentials):
             or result.get("method") != "DFT" or spec["functional"].upper() != "PBE"
             or provenance.get("functional") != "PBE"):
         raise ValueError("중성 주기계의 PBE 단일점 작업만 비교할 수 있습니다.")
+    if any(record.get("qe_relativistic") is not None for record in (spec, result, provenance)):
+        raise ValueError("재료 에너지 비교는 Hubbard U와 스핀-궤도 결합(SOC)을 제외한 PBE만 지원합니다.")
     if units.get("energy") != "hartree" or units.get("coordinates") != "angstrom":
         raise ValueError("저장된 에너지와 구조의 단위가 Hartree 및 Å인지 확인할 수 없습니다.")
     if (not engine.get("version") or result.get("kmesh") != spec["kmesh"]

@@ -32,10 +32,29 @@ async function run(page: Page, task: "analysis" | "emission") {
     )
     .not.toMatch(/^(running|queued)$/);
   expect(job!.status, JSON.stringify(job!.error)).toBe("succeeded");
-  await expect(page.getByTestId("job-status")).toContainText("수렴 완료");
-  await page
-    .getByRole("button", { name: "연구 계산 결과", exact: true })
-    .click();
+  const analysis = job!.result?.analysis;
+  const expected =
+    task === "emission"
+      ? "수렴 완료"
+      : analysis?.kind === "convergence"
+        ? analysis.passed
+          ? "허용 차이 이내"
+          : "추가 세분 필요"
+        : "분석 완료";
+  await expect(page.getByTestId("job-status")).toContainText(expected);
+  await expect(page.getByText("PySCF undefined")).toHaveCount(0);
+  const structure = task === "analysis" ? "입력 구조" : "들뜬상태 최적 구조";
+  await expect(page.locator(".structure-panel .small-tag")).toHaveText(
+    structure,
+  );
+  await expect(
+    page.getByRole("button", { name: structure + "로 새 계산", exact: true }),
+  ).toBeVisible();
+  const figure = page.getByTestId("workflow-chart");
+  await expect(figure.locator(".js-plotly-plot")).toBeVisible();
+  await expect(page.getByText("표시할 SCF 반복 기록이 없습니다.")).toHaveCount(
+    0,
+  );
   const panel = page.getByTestId(task + "-results");
   await expect(panel).toBeVisible();
   const link = await panel
@@ -62,6 +81,13 @@ test("water dimer counterpoise shows the five energies and ghost-basis correctio
     page.getByLabel("조각 A의 원자 번호", { exact: false }),
   ).toHaveValue("1, 2, 3");
   const { panel, data } = await analysis(page, "counterpoise");
+  const bars = await page
+    .getByTestId("workflow-chart")
+    .locator(".js-plotly-plot")
+    .evaluate(
+      (node) => (node as HTMLElement & { data: { y: number[] }[] }).data[0].y,
+    );
+  expect(bars).toEqual([data.uncorrected_kcal_mol, data.corrected_kcal_mol]);
   const e = data.energies_hartree;
   expect(data.corrected_kcal_mol).toBeCloseTo(
     (e.AB - e.A_AB - e.B_AB) * 627.509474,
@@ -89,6 +115,13 @@ test("stretched H2 reveals spin instability and MP2 occupations", async ({
   await expect(panel).toContainText(
     data.mp2_natural_occupations![0].toFixed(5),
   );
+  await page.reload();
+  await expect(panel).toContainText("외부 불안정");
+  await page.getByRole("button", { name: "수렴 과정", exact: true }).click();
+  await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: "계산 기록 열기" }).click();
+  await page.locator(".history-job.selected").click();
+  await expect(panel).toContainText("외부 불안정");
 });
 
 test("water GIAO shielding has equivalent hydrogens and uses the user reference for shifts", async ({
@@ -163,4 +196,30 @@ test("LiH absorption and emission show the Stokes shift and state-following reco
       .getByRole("table", { name: "전이밀도 상태 추적" })
       .locator("tbody tr"),
   ).toHaveCount(steps.length);
+});
+
+test("LiH wavepacket inspection follows the final time and populations from the saved result", async ({
+  page,
+}) => {
+  await page.getByLabel("예제 선택").selectOption("lih_wavepacket");
+  await expect(page.getByLabel("LiH의 두 상태 핵 파동묶음 계산")).toBeChecked();
+  const { panel, result } = await run(page, "emission");
+  const packet = (result as EmissionResult).wavepacket!;
+  const viewer = panel.getByTestId("wavepacket-results");
+  const slider = viewer.getByRole("slider");
+  await expect(slider).toHaveValue("0");
+  await slider.press("End");
+  const i = packet.time_fs.length - 1;
+  expect(packet.time_fs[i]).toBe(30);
+  expect(packet.lower_population[i] + packet.upper_population[i]).toBeCloseTo(
+    1,
+    8,
+  );
+  await expect(viewer).toContainText("30 fs");
+  await expect(viewer).toContainText(
+    packet.mean_r_angstrom[i].toFixed(3) + " Å",
+  );
+  await expect(viewer).toContainText(
+    "X " + (100 * packet.lower_population[i]).toFixed(5) + "%",
+  );
 });

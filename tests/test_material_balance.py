@@ -105,6 +105,8 @@ def test_adsorption_stoichiometry_and_per_molecule_normalization(client):
     lambda r: r["units"].update(energy="eV"),
     lambda r: r["units"].update(coordinates="bohr"),
     lambda r: r["provenance"].update(functional="PBE0"),
+    lambda r: r["provenance"].update(qe_relativistic={"kind": "hubbard"}),
+    lambda r: r.update(qe_relativistic={"kind": "soc"}),
     lambda r: r["provenance"].update(ecutwfc_ry=25),
     lambda r: r["provenance"].update(executable_sha256="d" * 64),
     lambda r: r["provenance"]["pseudopotentials"]["C"].update(sha256="f" * 64),

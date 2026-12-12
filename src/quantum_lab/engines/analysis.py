@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pyscf
 from pyscf import dft, gto, lib
 from scipy.constants import Avogadro, physical_constants
 
@@ -76,13 +77,18 @@ def _convergence(spec, emit, workdir):
     unit = {"energy": "meV/atom" if crystal else "kcal/mol", "gap": "eV", "dipole": "D"}[obs]
     rows = []
     warnings = []
+
+    def inner(event, data):
+        if event != "scf_iteration":
+            emit(event, data)
+
     for i, x in enumerate(options["values"]):
         emit("stage", {"name": "convergence", "message": f"{axis} = {x}"})
         step = {**spec, "task": "single_point", axis: [x] * 3 if axis in {"kmesh", "mesh"} else x}
         step.pop("analysis")
         step = JobSpec.model_validate(step).model_dump(mode="json")
         path = workdir / f"step-{i+1}"
-        result = (periodic if crystal else molecular).run(step, emit, path)
+        result = (periodic if crystal else molecular).run(step, inner, path)
         if not result["converged"]:
             raise ValueError(f"{axis} = {x}에서 SCF 미수렴으로 수렴성 판정을 중단했습니다.")
         warnings.extend(f"{x} · {w}" for w in result.get("warnings", []))
@@ -94,11 +100,20 @@ def _convergence(spec, emit, workdir):
         else:
             value = energy * (EH_EV * 1000 / len(spec["atoms"]) if crystal else EH_KCAL)
         delta = abs(value - rows[-1]["value"]) if rows else None
-        rows.append({"setting": x, "energy_hartree": energy, "value": value, "delta": delta,
+        extra = {}
+        if obs == "dipole":
+            # An origin shift changes each ionic dipole by the same vector.
+            vector = np.asarray(result["dipole_debye"])
+            extra["dipole_debye"] = vector.tolist()
+            if rows:
+                delta = float(np.linalg.norm(vector - rows[-1]["dipole_debye"]))
+        rows.append({"setting": x, **extra, "energy_hartree": energy, "value": value, "delta": delta,
                      "within_tolerance": None if delta is None else delta <= options["tolerance"]})
         for file in ("basis.json", "periodic_basis.json"):
             if (path / file).is_file():
                 (path / file).replace(workdir / f"step-{i+1}-{file}")
+    if obs == "dipole" and spec["charge"]:
+        warnings.append("이온의 쌍극자 크기는 좌표 원점에 따라 달라집니다. 수렴은 두 쌍극자 벡터 차이의 크기로 판정합니다.")
     return dict(axis=axis, observable=obs, unit=unit, rows=rows, tolerance=options["tolerance"],
                 passed=all(r["within_tolerance"] for r in rows[1:][-2:]), warnings=warnings)
 
@@ -184,6 +199,7 @@ def run(spec, emit, workdir):
             writer = csv.DictWriter(stream, fieldnames=list(data["rows"][0]))
             writer.writeheader()
             writer.writerows(data["rows"])
-    return dict(converged=data.get("converged", True), energy_hartree=data.get("energy_hartree"),
-                engine={"name": "PySCF", "workflow": kind}, atoms=spec["atoms"], lattice=spec.get("lattice"),
+    return dict(domain=spec["domain"], task="analysis", method=spec["method"],
+                converged=data.get("converged", True), energy_hartree=data.get("energy_hartree"),
+                engine={"name": "PySCF", "version": pyscf.__version__, "workflow": kind}, atoms=spec["atoms"], lattice=spec.get("lattice"),
                 analysis=data, warnings=warnings)

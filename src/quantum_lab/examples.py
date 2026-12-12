@@ -99,7 +99,7 @@ def examples():
               atoms=[_atom("O", -1.551007, -.114520, 0), _atom("H", -1.934259, .762503, 0),
                      _atom("H", -.599677, .040712, 0), _atom("O", 1.350625, .111469, 0),
                      _atom("H", 1.680398, -.373741, -.758561), _atom("H", 1.680398, -.373741, .758561)])),
-        ("water_convergence", "물 · 쌍극자 수렴 검사", "같은 구조에서 기저를 바꿔 쌍극자 크기 변화가 0.01 D 이하인지 확인합니다.",
+        ("water_convergence", "물 · 쌍극자 수렴 검사", "같은 구조에서 기저를 바꿔 쌍극자 벡터의 변화량이 0.01 D 이하인지 확인합니다.",
          dict(task="analysis", threads=1, atoms=water, analysis=dict(kind="convergence", axis="basis",
               observable="dipole", tolerance=.01, values=["sto-3g", "6-31g", "6-31g*"]))),
         ("water_nmr", "물 · NMR 자기 차폐", "GIAO 차폐 텐서에서 등방 평균을 구하고 두 수소의 값이 같은지 확인합니다.",

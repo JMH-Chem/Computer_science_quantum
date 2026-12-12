@@ -117,8 +117,15 @@ def check_dispersion(root, spec, directory, output, ph, gamma):
         native_modes = [float(v) for v in re.findall(r"freq\s*\(\s*\d+\).*?=\s*([-+\d.]+)\s*\[cm-1\]", log)]
         index = next(i for i, point in enumerate(data["q_fractional"]) if np.allclose(point, q))
         measured = data["frequencies_cm1"][index]
-        np.testing.assert_allclose(measured, native_modes, atol=2, rtol=0)
-        result[name] = {"q_fractional": q, "fd_cm1": measured, "dfpt_cm1": native_modes}
+        # Force errors perturb the eigenvalue (signed squared frequency).
+        # Use a common absolute eigenvalue tolerance across branches, about
+        # 1 cm^-1 for the 520 cm^-1 optical branch, and also cap soft-mode error.
+        fd, dfpt = np.asarray(measured), np.asarray(native_modes)
+        eigen_error = np.abs(fd * abs(fd) - dfpt * abs(dfpt))
+        np.testing.assert_array_less(eigen_error, 1050.)
+        np.testing.assert_allclose(measured, native_modes, atol=5, rtol=0)
+        result[name] = {"q_fractional": q, "fd_cm1": measured, "dfpt_cm1": native_modes,
+                        "max_eigenvalue_error_cm2": float(eigen_error.max())}
     return result
 
 

@@ -67,6 +67,23 @@ export function isTerminalMotionFrame(
   );
 }
 
+export function resultStructureLabel(task: Spec["task"]): string {
+  switch (task) {
+    case "analysis":
+      return "입력 구조";
+    case "population":
+      return "후보 1 구조";
+    case "emission":
+      return "들뜬상태 최적 구조";
+    case "irc":
+      return "IRC 시작 구조";
+    case "molecular_dynamics":
+      return "마지막 에너지 계산 구조";
+    default:
+      return "최종 구조";
+  }
+}
+
 export function finalStructureForReuse(job: Job): ReusableStructure | null {
   const result = job.result;
   if (job.status !== "succeeded" || !result) return null;
@@ -110,13 +127,14 @@ export function finalStructureForReuse(job: Job): ReusableStructure | null {
       : null;
   }
   if (!isStoredStructure(result)) return null;
-  return job.spec.task === "irc"
-    ? {
-        geometry: result,
-        label: "시작 전이 상태로 새 계산",
-        name: "IRC 시작 전이 상태",
-      }
-    : { geometry: result, label: "최종 구조로 새 계산", name: "최종 구조" };
+  if (job.spec.task === "irc")
+    return {
+      geometry: result,
+      label: "시작 전이 상태로 새 계산",
+      name: "IRC 시작 전이 상태",
+    };
+  const name = resultStructureLabel(job.spec.task);
+  return { geometry: result, label: `${name}로 새 계산`, name };
 }
 
 export function singlePointFromStructure(
@@ -134,6 +152,7 @@ export function singlePointFromStructure(
     task: "single_point",
     ...resetScience,
     qe_starting_magnetizations: spec.qe_starting_magnetizations,
+    qe_relativistic: spec.qe_relativistic,
     parent_job_id: null,
     volume: null,
     ir_intensities: false,

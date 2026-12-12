@@ -131,6 +131,10 @@ def run_gamma(spec, atoms, emit, workdir: Path, scratch: Path, calculate):
 
         phonons["dispersion"] = dispersion(atoms, factor, mesh, force_constants, workdir)
         result["analysis_artifacts"].extend(["phonon-dispersion.csv", "phonon-dos.csv"])
+        if min(mesh) == 1:
+            result["warnings"].append(
+                "변위 계산에서 전자 k점이 한 개인 축이 있습니다. 조밀한 k점 격자로 반복해 허수 모드와 진동수를 확인하세요."
+            )
         result["warnings"].append(
             "유한 초격자에서 얻은 조화 포논입니다. 음수는 허수 모드이며 초격자 크기와 변위에 대한 수렴을 확인하세요. "
             "극성 결정의 비해석적 LO–TO 분리는 포함하지 않습니다."

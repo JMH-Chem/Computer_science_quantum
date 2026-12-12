@@ -2,13 +2,15 @@
 
 분자와 작은 결정의 양자화학 계산을 실행하고, 수렴 과정과 전자구조를 브라우저에서 탐색하는 로컬 연구·학습 프로그램입니다. Python/PySCF 계산부와 React 화면을 사용합니다. 외부 AI 서비스나 GPU가 필요하지 않습니다.
 
+**작업 브랜치 v0.8.0**의 새 계산과 화면은 [소스에서 실행](#소스에서-실행)할 수 있습니다. 아래 설치 ZIP은 이전 공개판 v0.7.0입니다.
+
 **[화면으로 따라 하는 사용법](docs/usage.md)** · [설치 없이 수소 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/) · [Linux 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.7.0/quantum-lab-0.7.0-linux.zip)
 
 처음이라면 체험에서 두 수소 원자 사이의 거리를 바꿔 보세요. 원자 그림과 에너지 그래프가 함께 바뀝니다. 내 컴퓨터에서 같은 값을 직접 계산하려면 사용법의 **수소 분자 계산하기**부터 따라가세요.
 
 [![Quantum Lab에서 H₂ 계산을 마친 화면. 전체 에너지 −1.11675931 Eh와 수렴 완료 상태, 분자 구조와 수렴 그래프가 보인다.](docs/images/usage/molecule-result.png)](docs/usage.md#수소-분자-계산하기)
 
-*Linux v0.4.0에서 두 수소 원자를 0.74 Å 간격에 놓고 계산한 결과입니다.*
+*Linux v0.8.0에서 두 수소 원자를 0.74 Å 간격에 놓고 계산한 결과입니다.*
 
 [포름알데히드의 흡수 스펙트럼과 NTO](docs/images/workspace.png) · [작업 공간 화면](docs/images/workspace-redesign.png) · [화면 정리 내용](docs/design-refresh.md)
 
@@ -20,7 +22,23 @@
 
 **SCF 반복은 실제 시간이 아닙니다.** 화면은 계산 중 에너지 상승과 진동도 그대로 보여줍니다. TDDFT의 여기 에너지·전이 세기와 교육용 S1→S0 모식도는 실제 들뜬 상태 이완 궤적이나 수명 계산과 구분합니다.
 
-## 기능과 지원 범위 — v0.7.0
+## 새 계산 시작하기
+
+**전문가 → 계산 작업 → 예제 선택**에서 시작합니다. 예제는 각각 작은 입력에서 계산의 의미를 확인할 수 있게 구성했습니다.
+
+| 확인하고 싶은 것 | 시작할 예제 또는 메뉴 | 결과를 읽는 방법 |
+| --- | --- | --- |
+| 두 물 분자의 상호작용이 기저 크기에 얼마나 민감한가 | **물 이합체 · BSSE 보정** | [다섯 에너지와 보정 전후의 차이](docs/precision.md) |
+| 수렴한 전자 상태가 안정한가 | **늘인 H₂ · SCF 안정성** | [내부·외부 안정성과 MP2 자연 점유수](docs/precision.md) |
+| 기저를 바꿔도 물성이 유지되는가 | **물 · 쌍극자 수렴 검사** | [물성별 수렴 판정과 GIAO NMR](docs/precision.md) |
+| 온도에 따라 어느 분자 형태가 우세한가 | **분자 구조 만들기 → 점유율 계산 준비** | [중복 제거·축퇴도·자유에너지](docs/populations.md) |
+| 빛을 흡수한 뒤 방출 에너지가 달라지는 이유는 무엇인가 | **LiH · 흡수와 방출**, **LiH · 두 상태 파동묶음 이동** | [들뜬상태 최적화·진동 구조·1차원 핵 운동](docs/emission.md) |
+| 반응 경로와 속도를 어떻게 구하는가 | **암모니아 · 반응 경로 탐색**, **OH 라디칼 · 열린껍질 진동** | [CI-NEB](docs/precision.md) · [동위원소·qRRHO·Wigner 보정](docs/thermochemistry.md) |
+| 용액에서 반응 평형과 전극 전위는 어떻게 달라지는가 | **계산 비교**에서 저장한 구조 선택 | [반응 자유에너지·표준상태·이분자 속도·반쪽 반응](docs/reaction-balance.md) |
+| 결정의 진동·전자·광학 응답은 어떤가 | **Si · 포논 분산과 상태밀도**, **다이아몬드 · 결정과 밴드** | [포논 분산](docs/dispersion.md) · [PDOS·유전함수](docs/periodic-response.md) |
+| 변형·결함·표면·스핀의 영향은 어떤가 | **재료 → 정밀 분석**, **계산 비교**, **평면파 전자구조 보정** | [탄성 행렬](docs/precision.md) · [재료 에너지](docs/material-balance.md) · [DFT+U와 SOC](docs/qe-relativistic.md) |
+
+## 기능과 지원 범위 — v0.8.0
 
 | 대상 | 현재 계산과 탐색 |
 | --- | --- |
@@ -33,7 +51,7 @@
 | 학습 실험 | 기저·DFT 격자·함수형·H₂ 결합 거리·결정 k점·FFT 격자·상관 방법의 7종 비교, 예측·그래프·해석·이력 |
 | 공통 | XYZ/CIF 입력, 학습·전문가 보기, 조건 비교, 실행·취소·재접속, HTML 보고서·CSV·재현용 ZIP·명령행 실행 |
 | 구조 준비 | 내장 분자 이름·SMILES·원자/결합 편집, RDKit 3D 후보 생성, SDF 컨포머 가져오기·계산 결과를 붙인 SDF 저장, 결정 표면·초격자·공공 구조 생성 |
-| 연구 작업 | ddCOSMO·D3(BJ) 단일점·구조 최적화, 구속 최적화·완화 PES 스캔, 전이상태·양방향 IRC·기체 단분자 TST, Quantum ESPRESSO 결정 단일점·셀 최적화·고정 셀 MD·Γ점 포논·공선 자성 |
+| 연구 작업 | ddCOSMO·D3(BJ) 단일점·구조 최적화, 구속 최적화·완화 PES 스캔, 전이상태·양방향 IRC·기체 단분자 TST, Quantum ESPRESSO 결정 단일점·셀 최적화·고정 셀 MD·포논 분산·공선 자성·DFT+U·SOC |
 
 첫 예제는 H₂, H₂O, 포름알데히드, 다이아몬드입니다. 기본 기저·격자·k점은 작은 예제를 빠르게 탐색하기 위한 값입니다. 연구에 사용할 때는 기저, 수치 격자, k점과 수렴 허용오차를 별도로 검증해야 합니다.
 
@@ -72,11 +90,13 @@ bash install-linux.sh
 
 ### 소스에서 실행
 
-저장소를 복제한 뒤 루트 폴더에서 아래 명령을 실행합니다. [공식 저장소](https://github.com/JMH-Chem/Computer_science_quantum)
+새 기능은 저장소의 `work` 브랜치에서 사용합니다. [공식 저장소](https://github.com/JMH-Chem/Computer_science_quantum)
 
 Python **3.12**, Node.js **24 LTS**, npm, [uv](https://docs.astral.sh/uv/)가 필요합니다. 저장소 루트에서 실행합니다.
 
 ```bash
+git clone --branch work https://github.com/JMH-Chem/Computer_science_quantum.git
+cd Computer_science_quantum
 uv sync --frozen
 npm --prefix frontend ci
 npm --prefix frontend run build
@@ -184,7 +204,7 @@ uv run python scripts/package_release.py
 ```bash
 uv venv --python 3.12 .venv
 uv pip sync --python .venv/bin/python --require-hashes requirements.lock.txt
-uv pip install --python .venv/bin/python --no-deps quantum_lab-0.7.0-py3-none-any.whl
+uv pip install --python .venv/bin/python --no-deps quantum_lab-0.8.0-py3-none-any.whl
 .venv/bin/quantum-lab serve
 ```
 

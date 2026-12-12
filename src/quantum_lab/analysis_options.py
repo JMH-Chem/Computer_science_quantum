@@ -91,6 +91,16 @@ class Elastic(Options):
     strain: float = Field(default=0.01, ge=.001, le=.03)
 
 
+def align_product(reactant, product):
+    """Least-squares alignment with proper rotations only and fixed atom ordering."""
+    ref, target = np.asarray(reactant), np.asarray(product)
+    centered = target - target.mean(axis=0)
+    u, _, vt = np.linalg.svd(centered.T @ (ref - ref.mean(axis=0)))
+    if np.linalg.det(u @ vt) < 0:
+        u[:, -1] *= -1
+    return centered @ u @ vt + ref.mean(axis=0)
+
+
 class Neb(Options):
     kind: Literal["neb"]
     product: list[tuple[float, float, float]] = Field(min_length=2, max_length=20)
@@ -99,7 +109,10 @@ class Neb(Options):
 
     def validate_spec(self, spec):
         super().validate_spec(spec)
-        if len(self.product) != len(spec.atoms) or np.allclose(self.product, [a.position for a in spec.atoms]):
+        reference = np.array([a.position for a in spec.atoms])
+        if len(self.product) != len(reference) or np.allclose(
+            align_product(reference, self.product), reference, atol=1e-6, rtol=0
+        ):
             raise ValueError("같은 원자 순서로 다른 생성물 좌표를 지정하세요.")
         if spec.method == "DFT" and spec.functional.upper() not in {"PBE", "PBE0", "B3LYP"}:
             raise ValueError("NEB는 RHF 또는 PBE, PBE0, B3LYP를 지원합니다.")

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { api, apiErrorText } from "./api";
 import type { Job } from "./types";
 
@@ -6,6 +7,8 @@ type Term = { job_id: string; coefficient: number; solution_job_id: string };
 type State = {
   job_id: string;
   name: string;
+  charge: number;
+  composition: Record<string, number>;
   coefficient: number;
   gas_gibbs_hartree: number;
   ddcosmo_difference_kj_mol: number;
@@ -14,7 +17,11 @@ type State = {
 interface Balance {
   terms: State[];
   saddle?: State;
-  inputs: { temperature_kelvin: number; pressure_pa: number };
+  inputs: {
+    temperature_kelvin: number;
+    pressure_pa: number;
+    electrons_consumed: number;
+  };
   solvent?: { solvent: string } | null;
   standard_shift_kj_mol: number;
   delta_g_kj_mol: number;
@@ -44,6 +51,43 @@ function saveJSON(result: Balance) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function formula(counts: Record<string, number>, charge: number) {
+  const text = Object.entries(counts)
+    .map(
+      ([symbol, count]) =>
+        (symbol.includes("-") ? "[" + symbol + "]" : symbol) +
+        (count === 1 ? "" : String(count)),
+    )
+    .join("");
+  return text + (charge ? ` (${charge > 0 ? "+" : ""}${charge})` : "");
+}
+
+function jobFormula(job: Job) {
+  const counts: Record<string, number> = {};
+  job.spec.atoms.forEach(({ symbol }, i) => {
+    const mass = job.spec.isotope_mass_numbers?.[i];
+    const key = mass ? `${symbol}-${mass}` : symbol;
+    counts[key] = (counts[key] ?? 0) + 1;
+  });
+  return formula(counts, job.spec.charge);
+}
+
+function equation(result: Balance, sign: number) {
+  const terms = result.terms
+    .filter((term) => term.coefficient * sign > 0)
+    .map((term) => {
+      const count = Math.abs(term.coefficient);
+      return (
+        (count === 1 ? "" : count + " ") +
+        formula(term.composition, term.charge)
+      );
+    });
+  const electrons = -sign * result.inputs.electrons_consumed;
+  if (electrons > 0)
+    terms.push((electrons === 1 ? "" : electrons + " ") + "e⁻");
+  return terms.join(" + ");
+}
+
 function JobChoice({
   label,
   choices,
@@ -68,7 +112,7 @@ function JobChoice({
         <option value="">{optional ? "사용 안 함" : "작업 선택"}</option>
         {choices.map((job) => (
           <option key={job.id} value={job.id}>
-            {job.spec.name} ·{" "}
+            {jobFormula(job)} · {job.spec.name} ·{" "}
             {job.spec.method === "DFT" ? job.spec.functional : job.spec.method}/
             {typeof job.spec.basis === "string" ? job.spec.basis : "원소별"}
             {job.spec.solvent && ` · ${job.spec.solvent}`} ·{" "}
@@ -88,14 +132,18 @@ function Summary({ result }: { result: Balance }) {
   return (
     <section
       aria-label="반응식 계산 결과"
+      style={{ marginTop: 16 }}
       data-testid="reaction-balance-result"
     >
       <h3>
+        {equation(result, -1)} → {equation(result, 1)}
+      </h3>
+      <p>
         {result.inputs.temperature_kelvin} K ·{" "}
         {result.solvent
           ? `${result.solvent.solvent} · 1 M`
           : `기체 · ${result.inputs.pressure_pa} Pa`}
-      </h3>
+      </p>
       <p>
         <strong>ΔG° {result.delta_g_kj_mol.toFixed(4)} kJ/mol</strong>
         {" · "}기체 ΔH° {result.gas_delta_h_kj_mol.toFixed(4)} kJ/mol
@@ -142,7 +190,8 @@ function Summary({ result }: { result: Balance }) {
               <tr key={state.job_id}>
                 <th>{state.coefficient || "TS"}</th>
                 <td>
-                  {state.name} · {state.job_id.slice(0, 8)}
+                  {formula(state.composition, state.charge)} · {state.name} ·{" "}
+                  {state.job_id.slice(0, 8)}
                 </td>
                 <td>{state.gas_gibbs_hartree.toFixed(9)}</td>
                 {result.solvent && (
@@ -248,8 +297,10 @@ export default function ReactionBalance({ jobs }: { jobs: Job[] }) {
   }
   return (
     <section className="advanced-results" aria-label="반응 열화학">
-      <details className="advanced">
-        <summary>반응식으로 ΔG·평형 상수·속도·환원 전위 계산</summary>
+      <details className="advanced" style={{ minWidth: 0 }}>
+        <summary>
+          반응식으로 ΔG·평형 상수·속도·환원 전위 계산 <ChevronDown size={14} />
+        </summary>
         <p>
           반응물과 생성물의 기체상 조화 진동 작업을 고르세요. 최적화한 구조의
           모든 진동수가 양수이고 열화학 값이 있어야 합니다. 같은 방법과 원소별

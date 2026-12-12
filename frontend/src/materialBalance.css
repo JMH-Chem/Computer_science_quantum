@@ -1,6 +1,7 @@
 .material-balance {
   border-block: 1px solid var(--border);
-  padding-block: 12px;
+  padding: 16px clamp(12px, 3vw, 22px);
+  font-size: 13px;
   margin-block: 14px;
   line-height: 1.55;
 }

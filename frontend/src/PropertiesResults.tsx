@@ -7,7 +7,13 @@ import { OpticalDielectricResults } from "./OpticalDielectric";
 import { RamanResults } from "./ScienceResults";
 import Viewer from "./Viewer";
 import { Empty } from "./Results";
-import type { Atom, CorrelationIteration, JobEvent, Result } from "./types";
+import type {
+  Atom,
+  CorrelationIteration,
+  JobEvent,
+  Result,
+  VibrationalResult,
+} from "./types";
 import "./properties.css";
 
 const EH_TO_KJ_MOL = 2625.4996394799;
@@ -15,6 +21,40 @@ const number = (value: unknown, digits = 5) =>
   typeof value === "number" && Number.isFinite(value)
     ? value.toFixed(digits)
     : "—";
+
+// Older saved jobs can have ⟨S²⟩ without a target or a threshold.
+export type SpinCheck = {
+  spin_square?: number;
+  expected_spin_square?: number;
+  spin_contamination?: number;
+  spin_contamination_threshold?: number;
+  spin_contaminated?: boolean;
+};
+
+export function SpinDiagnostic({ value }: { value: SpinCheck }) {
+  if (!(value.expected_spin_square || value.spin_contaminated)) return null;
+  return (
+    <p
+      data-testid="spin-diagnostic"
+      className={
+        value.spin_contaminated ? "science-note warning" : "science-note"
+      }
+    >
+      <strong>스핀 진단 · ⟨S²⟩ {number(value.spin_square, 6)}</strong> · 목표값{" "}
+      {number(value.expected_spin_square)} · 차이{" "}
+      {number(value.spin_contamination, 6)}
+      {value.spin_contamination_threshold != null && (
+        <>
+          <br />
+          목표값과의 차이가 클수록 다른 스핀 상태가 더 많이 섞였을 수 있습니다.{" "}
+          차이의 절댓값 기준은 {value.spin_contamination_threshold}입니다.
+        </>
+      )}
+      {value.spin_contaminated &&
+        " 기준을 초과했습니다. 전자 상태를 확인하세요."}
+    </p>
+  );
+}
 
 function CalculationNotes({ notes }: { notes: string[] }) {
   const unique = [...new Set(notes.filter(Boolean))];
@@ -331,7 +371,8 @@ export function VibrationalResults({
   atoms: Atom[];
   jobId?: string;
 }) {
-  const vibrations = result?.vibrations;
+  const vibrations: (VibrationalResult & SpinCheck) | undefined =
+    result?.vibrations;
   const [modeIndex, setModeIndex] = useState(0);
   const [animate, setAnimate] = useState(false);
   const [amplitude, setAmplitude] = useState(0.3);
@@ -411,6 +452,7 @@ export function VibrationalResults({
           <strong>{number(vibrations.zero_point_energy_hartree, 8)}</strong>
         </div>
       </div>
+      <SpinDiagnostic value={vibrations} />
       {!vibrations.stationary && (
         <p className="science-note warning">
           현재 구조는 기울기 기준을 만족하는 정상점이 아닙니다. 최적화 후 다시
@@ -651,8 +693,11 @@ export function VibrationalResults({
           </>
         ) : (
           <p className="science-note">
-            현재 구조·모드에서 유효한 열화학 값을 제공할 수 없습니다. 정상점과
-            양의 진동 모드가 확인되어야 합니다.
+            {vibrations.spin_contaminated
+              ? "스핀 오염이 허용 기준을 초과해 열화학 계산을 보류했습니다."
+              : vibrations.rotor_type === "near_linear"
+                ? "거의 직선인 구조에서 굽힘과 회전을 구분하기 어려워 열화학 계산을 보류했습니다."
+                : "현재 구조·모드에서 유효한 열화학 값을 제공할 수 없습니다. 정상점과 양의 진동 모드가 확인되어야 합니다."}
           </p>
         )}
       </div>

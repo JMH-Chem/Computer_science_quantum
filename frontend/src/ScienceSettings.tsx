@@ -1,3 +1,4 @@
+import { QeRelativisticSettings } from "./QeRelativistic";
 import { EmissionSettings } from "./Emission";
 import { AnalysisSettings } from "./Analysis";
 import { PhononDispersionSettings } from "./PhononDispersion";
@@ -15,6 +16,7 @@ export const resetScience = {
   emission: undefined,
   analysis: undefined,
   population: undefined,
+  qe_relativistic: undefined,
   optical_dielectric: undefined,
   phonon_supercell: undefined,
   qrrho_cutoff_cm1: undefined,
@@ -575,9 +577,11 @@ export default function ScienceSettings({
   if (spec.task !== "single_point") return null;
   return (
     <section className="method-settings" aria-label="결정 자성 설정">
+      <QeRelativisticSettings spec={{ ...spec, atoms }} update={update} />
       <label className="check-field">
         <input
           type="checkbox"
+          disabled={spec.qe_relativistic?.kind === "soc"}
           checked={spec.qe_starting_magnetizations != null}
           onChange={(e) =>
             update({

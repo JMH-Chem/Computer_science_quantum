@@ -65,6 +65,7 @@ export type AnalysisResult =
       kind: "neb";
       converged: boolean;
       barrier_kcal_mol: number | null;
+      trajectory?: { step: number; max_force_ev_angstrom: number }[];
       rows: {
         image: number;
         energy_hartree: number;
@@ -444,8 +445,8 @@ export function AnalysisSettings({
             0.005,
           )}
           <p>
-            방향과 중심을 맞춘 두 최소점이 필요합니다. 입력과 생성물 사이를 직선
-            보간한 뒤 내부 경로를 최적화합니다.
+            같은 원자 순서의 두 최소점을 넣으면 이동과 회전을 정렬합니다. 입력과
+            생성물 사이를 직선 보간한 뒤 내부 경로를 최적화합니다.
           </p>
         </>
       )}
@@ -503,9 +504,8 @@ export function AnalysisResults({
             {r.correction_kcal_mol.toFixed(5)} kcal/mol
           </p>
           <p>
-            음수이면 이 배치에서 서로 끌어당깁니다. A_AB와 B_AB는 상대의
-            기저함수만 빌려 쓴 조각입니다. 구조 이완과 열 보정은 포함하지
-            않습니다.
+            A_AB와 B_AB는 상대의 기저함수만 빌려 쓴 조각입니다. 구조 이완과 열
+            보정은 포함하지 않습니다.
           </p>
           <div className="table-wrap">
             <table>
@@ -538,6 +538,8 @@ export function AnalysisResults({
             {r.passed ? "허용 차이 이내" : "추가 세분 필요"}
           </h3>
           <p>
+            {r.observable === "dipole" &&
+              "쌍극자는 두 벡터의 차이 크기로 판정합니다. "}
             마지막 {Math.min(2, r.rows.length - 1)}개 구간의 절대 변화량을{" "}
             {r.tolerance} {r.unit}와 비교했습니다. 다른 물성이나 계산 조건의
             정확도는 별도로 확인하세요.

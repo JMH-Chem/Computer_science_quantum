@@ -388,10 +388,12 @@ def _run_pw(spec, atoms, workdir, emit, executable, scratch, filenames, frozen):
 
     log = log_file.read_text(encoding="utf-8")
     done = "JOB DONE." in log
-    if not done or not xml_file.is_file():
-        raise RuntimeError(f"Quantum ESPRESSO 작업이 완료되지 않았습니다 (종료 코드 {code}). pw.out을 확인하세요.")
     version_match = re.search(r"\bProgram PWSCF\s+v\.?\s*([\w.+-]+)", log)
     version = version_match[1] if version_match else "unknown"
+    if spec.qe_relativistic and spec.qe_relativistic.kind == "hubbard":
+        qe_relativistic.check_version(spec.qe_relativistic, version)
+    if not done or not xml_file.is_file():
+        raise RuntimeError(f"Quantum ESPRESSO 작업이 완료되지 않았습니다 (종료 코드 {code}). pw.out을 확인하세요.")
     result = _to_result(xml_file, spec, version, observations, provenance)
     if code and result["converged"]:
         raise RuntimeError(f"Quantum ESPRESSO가 종료 코드 {code}를 반환했습니다. pw.out을 확인하세요.")

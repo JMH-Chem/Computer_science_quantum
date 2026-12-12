@@ -1073,7 +1073,8 @@ export default function Settings({
                 축당 1~16, 전체 격자 최대 512개. 표면 예시 4 × 4 × 1.
               </small>
               {spec.task === "single_point" &&
-                !spec.qe_starting_magnetizations && (
+                !spec.qe_starting_magnetizations &&
+                !spec.qe_relativistic && (
                   <button
                     type="button"
                     className="secondary-button"

@@ -1,0 +1,205 @@
+import { useMemo } from "react";
+import { Info } from "lucide-react";
+import type { Data } from "plotly.js";
+import Chart from "./Chart";
+import type { Result } from "./types";
+
+interface Figure {
+  title: string;
+  unit: string;
+  labels: string[];
+  values: number[];
+  note: string;
+  line?: boolean;
+  threshold?: number;
+}
+
+// Each series shares one physical quantity and one set of units. Do not join
+// unrelated wavefunction optimizations into an apparent SCF history.
+function series(result: Result): Figure | undefined {
+  const a = result.analysis;
+  switch (a?.kind) {
+    case "counterpoise":
+      return {
+        title: "두 조각의 상호작용 에너지",
+        unit: "kcal/mol",
+        labels: ["보정 전", "보정 후"],
+        values: [a.uncorrected_kcal_mol, a.corrected_kcal_mol],
+        note: "보정 후에는 이합체와 두 조각에 같은 기저를 씁니다. 음수는 이합체의 에너지가 분리된 두 조각의 합보다 낮다는 뜻입니다.",
+      };
+    case "convergence": {
+      const intervals = a.rows.slice(1);
+      return {
+        title: "직전 조건과의 차이",
+        unit: a.unit,
+        labels: intervals.map((row) => String(row.setting)),
+        values: intervals.map((row) => row.delta!),
+        threshold: a.tolerance,
+        note: `점선은 허용 차이 ${a.tolerance} ${a.unit}입니다. 첫 조건 ${a.rows[0].setting}부터 순서대로 인접한 두 조건을 비교합니다.`,
+      };
+    }
+    case "stability":
+      if (a.mp2_natural_occupations) {
+        return {
+          title: "MP2 자연 궤도 점유수",
+          unit: "전자 수",
+          values: a.mp2_natural_occupations,
+          labels: a.mp2_natural_occupations.map((_, i) => String(i + 1)),
+          note: "점유수가 큰 궤도부터 표시합니다. 점유수가 2와 0에서 멀어지면 단일 전자 배치의 한계를 점검하세요.",
+        };
+      }
+      return;
+    case "nmr":
+      return {
+        title: "핵별 등방 자기 차폐",
+        unit: "ppm",
+        values: a.rows.map((r) => r.isotropic_ppm),
+        labels: a.rows.map((r) => r.symbol + r.atom),
+        note: "같은 원소의 핵끼리 비교하세요. 원소별 기준값을 입력한 경우 아래 표에서 화학 이동도 확인할 수 있습니다.",
+      };
+    case "elastic":
+      return {
+        title: "기준 셀의 잔류 응력",
+        unit: "GPa",
+        values: a.residual_stress_gpa,
+        labels: ["xx", "yy", "zz", "yz", "xz", "xy"],
+        note: "어느 한 성분이라도 절댓값이 0.5 GPa를 넘으면 무응력 조건의 안정성 판정을 보류합니다.",
+      };
+    case "neb":
+      if (!a.trajectory?.length) return;
+      return {
+        title: "반응 경로 최적화",
+        unit: "최대 힘 / eV·Å⁻¹",
+        values: a.trajectory.map((r) => r.max_force_ev_angstrom),
+        labels: a.trajectory.map((r) => String(r.step)),
+        line: true,
+        note: "가로축은 최적화 단계입니다. 각 단계에서 경로를 조정하는 힘 중 가장 큰 값을 표시합니다.",
+      };
+  }
+  const emission = result.emission;
+  if (emission?.excited_steps.length) {
+    return {
+      title: "들뜬상태 이완 중 수직 전이 에너지",
+      unit: "eV",
+      values: emission.excited_steps.map((r) => r.energy_ev),
+      labels: emission.excited_steps.map((r) => String(r.step)),
+      line: true,
+      note: "가로축은 구조 최적화 순서입니다. 시작점에서 흡수, 끝점에서 방출에 해당하는 전자 상태 간격을 읽을 수 있습니다.",
+    };
+  }
+  const p = result.population;
+  if (p?.converged && p.rows.length) {
+    const t = p.temperatures_kelvin[0];
+    const rows = p.rows.filter((r) => r.temperature_kelvin === t);
+    return {
+      title: `컨포머 점유율 · ${t} K`,
+      unit: "%",
+      values: rows.map((r) => r.population_percent),
+      labels: rows.map((r) => `후보 ${r.ordinal}`),
+      note: "중복을 제외한 최소점의 자유에너지와 축퇴도에서 구한 평형 분포입니다. 온도별 차이는 연구 계산 결과에서 확인하세요.",
+    };
+  }
+}
+
+export default function WorkflowChart({ result }: { result: Result }) {
+  const plot = useMemo(() => series(result), [result]);
+  if (!plot) {
+    const a = result.analysis;
+    return (
+      <>
+        <div className="panel-heading">
+          <h2>계산 진단</h2>
+        </div>
+        {a?.kind === "stability" ? (
+          <dl className="run-settings">
+            <div>
+              <dt>내부 안정성</dt>
+              <dd>{a.internal_stable ? "안정" : "불안정"}</dd>
+            </div>
+            <div>
+              <dt>외부 안정성</dt>
+              <dd>{a.external_stable ? "안정" : "불안정"}</dd>
+            </div>
+            <div>
+              <dt>궤도 에너지 차이</dt>
+              <dd>{a.orbital_gap_ev.toFixed(5)} eV</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="science-note">
+            연구 계산 결과에서 각 단계의 수치와 경고를 확인하세요.
+          </p>
+        )}
+      </>
+    );
+  }
+  const { labels, values, line, unit, threshold } = plot;
+  const data: Data[] = [
+    {
+      x: labels,
+      y: values,
+      type: line ? "scatter" : "bar",
+      ...(line
+        ? { mode: "lines+markers" as const }
+        : labels.length <= 6
+          ? {
+              text: values.map((v) => Number(v.toPrecision(5)).toString()),
+              textposition: "auto" as const,
+            }
+          : {}),
+      marker: {
+        color:
+          threshold == null
+            ? "#006e60"
+            : values.map((v) => (v > threshold ? "#995020" : "#006e60")),
+      },
+      hovertemplate: "%{x} · %{y:.7g} " + unit + "<extra></extra>",
+    },
+  ];
+  return (
+    <div data-testid="workflow-chart">
+      <div className="panel-heading">
+        <h2>{plot.title}</h2>
+        <span className="small-tag">{unit}</span>
+      </div>
+      <Chart
+        data={data}
+        yTitle={unit}
+        xTitle={plot.title}
+        height={242}
+        layout={{
+          xaxis: { type: "category", automargin: true, nticks: 7 },
+          ...(threshold == null
+            ? {}
+            : {
+                yaxis: {
+                  title: { text: unit },
+                  automargin: true,
+                  range: [0, Math.max(threshold, ...values) * 1.12],
+                  gridcolor: "#e4e7e7",
+                },
+              }),
+          bargap: 0.45,
+          shapes:
+            threshold == null
+              ? []
+              : [
+                  {
+                    type: "line",
+                    xref: "paper",
+                    x0: 0,
+                    x1: 1,
+                    y0: threshold,
+                    y1: threshold,
+                    line: { color: "#006e60", dash: "dot", width: 2 },
+                  },
+                ],
+        }}
+      />
+      <p className="science-note">
+        <Info size={14} />
+        {plot.note}
+      </p>
+    </div>
+  );
+}

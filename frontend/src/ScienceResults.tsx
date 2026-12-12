@@ -1,3 +1,4 @@
+import { QeRelativisticResults } from "./QeRelativistic";
 import { PhononDispersionResults } from "./PhononDispersion";
 import type { ReactNode } from "react";
 import Chart from "./Chart";
@@ -385,6 +386,9 @@ export function PeriodicResults({
       )}
       {p?.dispersion && (
         <PhononDispersionResults dispersion={p.dispersion} jobId={jobId} />
+      )}
+      {result.qe_relativistic && (
+        <QeRelativisticResults result={result.qe_relativistic} />
       )}
       {mag && (
         <section className="advanced-results" data-testid="magnetism-results">

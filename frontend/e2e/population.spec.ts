@@ -54,11 +54,20 @@ test("optimizes SDF candidates, merges the same minimum and exports populations"
   await expect(
     result.getByRole("table", { name: "컨포머 최소점 검사" }),
   ).toContainText("후보 1 중복");
+  await expect(page.getByTestId("workflow-chart")).toContainText(
+    "컨포머 점유율 · 250 K",
+  );
   const rows = result
     .getByRole("table", { name: "온도별 컨포머 점유율" })
     .locator("tbody tr");
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText("100.000");
+  await expect(page.locator(".structure-panel .small-tag")).toHaveText(
+    "후보 1 구조",
+  );
+  await expect(
+    page.getByRole("button", { name: "후보 1 구조로 새 계산", exact: true }),
+  ).toBeVisible();
   const href = await result
     .getByRole("link", { name: "점유율 CSV" })
     .getAttribute("href");

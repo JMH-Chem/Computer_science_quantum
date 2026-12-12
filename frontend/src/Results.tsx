@@ -1031,11 +1031,14 @@ export function Compare({
 export function Learn({
   catalog,
   result,
+  jobId,
 }: {
   catalog: Catalog;
   result: Result | null | undefined;
+  jobId?: string;
 }) {
-  const education = result?.education;
+  const { matrix_artifact, trace_artifact, ...diagnostics } =
+    result?.education ?? {};
   return (
     <>
       <div className="panel-heading">
@@ -1049,6 +1052,47 @@ export function Learn({
         하트리입니다. 음수는 선택한 에너지 기준에 따른 부호이므로 그 숫자만으로
         다른 분자의 안정성이나 다른 계산 방법의 정확도를 판단하지 않습니다.
       </p>
+      {result?.education && (
+        <section className="education-result" aria-label="자체 RHF 풀이 기록">
+          <h3>자체 RHF 풀이 기록</h3>
+          <p>
+            PySCF가 제공한 적분으로 자체 NumPy 풀이기가 SCF 반복을 수행합니다.
+            행렬 파일에서 원자 궤도 사이의 겹침을, 반복 기록에서 각 단계의
+            에너지와 밀도 행렬 변화를 확인하세요.
+          </p>
+          {!result.converged && (
+            <p>수렴하지 않은 계산입니다. 저장된 행렬은 중간값입니다.</p>
+          )}
+          {jobId && matrix_artifact === "education_matrices.json" && (
+            <a
+              className="secondary-button"
+              href={`/api/jobs/${jobId}/artifacts/${matrix_artifact}`}
+              download
+            >
+              RHF 행렬 저장 · JSON
+            </a>
+          )}{" "}
+          {jobId && trace_artifact === "education_trace.jsonl" && (
+            <a
+              className="secondary-button"
+              href={`/api/jobs/${jobId}/artifacts/${trace_artifact}`}
+              download
+            >
+              SCF 반복 기록 저장 · JSONL
+            </a>
+          )}
+          {Object.entries(diagnostics).map(([key, value]) => (
+            <details key={key}>
+              <summary>{key}</summary>
+              <pre>
+                {typeof value === "string"
+                  ? value
+                  : JSON.stringify(value, null, 2)}
+              </pre>
+            </details>
+          ))}
+        </section>
+      )}
       <div className="lesson-grid">
         {catalog.lessons.length ? (
           catalog.lessons.map((l, i) => {
@@ -1088,25 +1132,6 @@ export function Learn({
           </article>
         )}
       </div>
-      {education && (
-        <div className="education-result">
-          <h3>자체 RHF 풀이 기록</h3>
-          <p>
-            적분은 PySCF가 제공하며, 직교화·Fock 행렬·밀도 갱신·SCF 반복은 자체
-            NumPy 풀이기가 수행합니다.
-          </p>
-          {Object.entries(education).map(([key, value]) => (
-            <details key={key}>
-              <summary>{key}</summary>
-              <pre>
-                {typeof value === "string"
-                  ? value
-                  : JSON.stringify(value, null, 2)}
-              </pre>
-            </details>
-          ))}
-        </div>
-      )}
     </>
   );
 }

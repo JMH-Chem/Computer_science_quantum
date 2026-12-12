@@ -181,7 +181,8 @@ test("materials: actual diamond DOS has correct states, band-edge labels and CSV
     job.result.crystal_properties.volume_angstrom3.toFixed(4),
   );
   const trace = await page
-    .locator(".advanced-results .js-plotly-plot")
+    .getByTestId("material-results")
+    .locator(":scope > .js-plotly-plot")
     .evaluate((element) => {
       const data = (
         element as HTMLElement & { data: { x: number[]; y: number[] }[] }

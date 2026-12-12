@@ -7,6 +7,7 @@
 | 구성요소 | 역할 | 공식 출처·대표 라이선스 |
 | --- | --- | --- |
 | PySCF | 분자·주기계 전자구조, ddCOSMO 에너지·기울기, 진동·RRHO와 유한 전기장 계산 | [소스와 LICENSE](https://github.com/pyscf/pyscf), Apache-2.0 |
+| pyscf-properties 0.1.0 | GIAO 핵 자기 차폐 텐서 | [PySCF properties](https://github.com/pyscf/properties), Apache-2.0 |
 | NumPy / SciPy | 수치 배열·선형대수 | [NumPy](https://github.com/numpy/numpy), [SciPy](https://github.com/scipy/scipy), BSD 계열 |
 | ASE | 구조 입력·결정·밴드 경로 | [ASE 공식 저장소](https://gitlab.com/ase/ase), LGPL 계열; 설치 버전 확인 |
 | geomeTRIC | 구조 최적화와 거리·결합각·이면각 구속 최적화 | [공식 저장소](https://github.com/leeping/geomeTRIC), BSD-3-Clause |

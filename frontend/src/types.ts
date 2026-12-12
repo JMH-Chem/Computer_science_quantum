@@ -143,6 +143,7 @@ export interface Spec {
   qrrho_cutoff_cm1?: number;
   isotope_mass_numbers?: number[];
   tst_wigner?: boolean;
+  qe_relativistic?: import("./QeRelativistic").QeRelativisticOptions;
   optical_dielectric?: boolean;
   phonon_supercell?: number;
   pes_scan?: ScanInput | null;
@@ -250,6 +251,7 @@ export interface Result {
     nspin: number;
   };
   optical_dielectric?: import("./OpticalDielectric").OpticalDielectric;
+  qe_relativistic?: import("./QeRelativistic").QeRelativisticResult;
   sampled_pdos?: import("./ProjectedDOS").ProjectedDOS;
   sampled_dos?: SampledDOS;
   sampled_dos_unavailable_reason?: string;

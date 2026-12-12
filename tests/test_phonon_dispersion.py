@@ -55,6 +55,7 @@ def test_periodic_cubic_springs_dispersion_and_dos(tmp_path, factor):
     assert calls == [spec.kmesh] + [(2, 2, 2)] * 6
     data = result["phonons"]["dispersion"]
     assert data["supercell_kmesh"] == [2, 2, 2]
+    assert data["frequencies_cm1"][0] == result["phonons"]["frequencies_cm1"]
     q = np.array(data["q_fractional"])
     expected = 521.4709 * np.sqrt(4 * spring / atoms.get_masses()[0] * (np.sin(np.pi * q) ** 2).sum(axis=1))
     np.testing.assert_allclose(data["frequencies_cm1"], np.tile(expected[:, None], (1, 3)), rtol=1e-6, atol=1e-8)

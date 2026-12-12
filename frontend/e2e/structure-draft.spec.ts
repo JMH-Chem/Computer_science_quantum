@@ -256,6 +256,12 @@ test("OH radical keeps unrestricted spin through isotope substitution and qRRHO"
     .getByRole("button", { name: "진동·IR·열화학", exact: true })
     .click();
   const panel = page.getByTestId("vibrational-results");
+  await expect(panel.getByTestId("spin-diagnostic")).toContainText(
+    "목표값 0.75000",
+  );
+  await expect(panel.getByTestId("spin-diagnostic")).toContainText(
+    modes.spin_square.toFixed(6),
+  );
   await expect(panel).toContainText("qRRHO");
   await expect(panel).toContainText(
     modes.reference_frequencies_cm1[0].toFixed(2),
