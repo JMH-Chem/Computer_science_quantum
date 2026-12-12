@@ -6,7 +6,7 @@ on:
       source_build:
         description: Build and verify this commit in WSL2 without publishing a release
         type: boolean
-        default: false
+        default: true
       probe_only:
         description: Check only the WSL2 guest boot without running Quantum Lab
         type: boolean
@@ -142,6 +142,7 @@ jobs:
             $packages = @(Get-ChildItem -Path "$env:RUNNER_TEMP/test-package" -Recurse -Filter '*-linux.zip')
             if ($packages.Count -ne 1) { throw 'Expected exactly one Linux installer.' }
             $argsForTest.LocalZip = $packages[0].FullName
+            $argsForTest.WithDmrg = $true
           }
           ./validation/wsl2-smoke.ps1 -Distribution $env:WSL_DISTRO -WslUser quantumlab-validation -OutputDirectory $env:WSL_EVIDENCE @argsForTest
 

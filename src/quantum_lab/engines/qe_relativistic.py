@@ -113,6 +113,29 @@ def check_version(options, version):
     return modern
 
 
+def gamma_levels(output, nbnd):
+    """Return Γ eigenvalues relative to the Fermi energy only for converged metallic SCF output."""
+    if output.findtext("convergence_info/scf_conv/convergence_achieved", "").strip().lower() not in {"true", "1"}:
+        return None
+    fermi = output.findtext("band_structure/fermi_energy")
+    if not fermi:
+        return None
+
+    def numbers(text):
+        return [float(x.replace("D", "E").replace("d", "e")) for x in text.split()]
+
+    for point in output.findall("band_structure/ks_energies"):
+        k = numbers(point.findtext("k_point", ""))
+        if len(k) != 3 or not all(abs(v) < 1e-9 for v in k):
+            continue
+        levels = numbers(point.findtext("eigenvalues", ""))
+        ref = numbers(fermi)
+        if len(ref) != 1 or len(levels) != nbnd or not all(map(math.isfinite, levels+ref)):
+            raise ValueError("QE XML의 Γ점 고유값 수 또는 페르미 에너지가 잘못되었습니다.")
+        return [(value - ref[0]) * _UNITS["Hartree"] for value in levels]
+    return None
+
+
 def read_result(options, symbols, labels, version, output):
     if options.kind == "soc":
         _spin_flags(output)
@@ -122,7 +145,10 @@ def read_result(options, symbols, labels, version, output):
                 raise ValueError
         except ValueError as error:
             raise ValueError("QE XML에서 스피너 밴드 수를 확인할 수 없습니다.") from error
-        return {"kind": "soc", "spinor_bands": nbnd, "noncollinear": True, "spin_orbit": True}
+        result = {"kind": "soc", "spinor_bands": nbnd, "noncollinear": True, "spin_orbit": True}
+        if levels := gamma_levels(output, nbnd):
+            result["gamma_relative_fermi_ev"] = levels
+        return result
     modern = check_version(options, version)
     dft_u = output.find("dft/dftU")
     if (dft_u is None or dft_u.findtext("U_projection_type", "").strip().lower() != "atomic"

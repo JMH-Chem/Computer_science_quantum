@@ -62,7 +62,12 @@ fi
 check_sha256 "$asset_sha256" "$asset"
 mkdir -- "$workspace/release"
 unzip -q -- "$workspace/$asset" -d "$workspace/release"
-bash "$workspace/release/install-linux.sh"
+install_args=()
+if [[ ${QUANTUM_LAB_REAL_DMRG:-0} == 1 ]]; then
+    install_args+=(--dmrg)
+fi
+bash "$workspace/release/install-linux.sh" "${install_args[@]}"
+uv pip check --python "$workspace/release/.quantum-lab-venv/bin/python"
 
 installed="$workspace/release/.quantum-lab-venv/bin"
 "$installed/python" -I -c '

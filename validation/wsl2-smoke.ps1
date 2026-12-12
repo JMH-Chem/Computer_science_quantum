@@ -5,6 +5,7 @@ param(
     [string]$OutputDirectory = [IO.Path]::GetTempPath(),
     [ValidateRange(1024,65535)][int]$Port = 8126,
     [string]$LocalZip,
+    [switch]$WithDmrg,
     [string]$ChromiumPath
 )
 
@@ -20,6 +21,7 @@ $hostWork = (New-Item -Path (Join-Path ([IO.Path]::GetTempPath()) ('quantum-lab-
 $wsl = (Get-Command wsl.exe).Source
 $wslArgs = @('--distribution', $Distribution)
 if ($WslUser) { $wslArgs += @('--user', $WslUser) }
+$previousDmrg = $env:QUANTUM_LAB_REAL_DMRG
 $previousBrowser = $env:CHROMIUM_PATH
 $previousUrl = $env:QUANTUM_LAB_URL
 $previousNpmCache = $env:npm_config_cache
@@ -179,8 +181,11 @@ try {
     if ($LASTEXITCODE -ne 0 -or $linuxWork -notmatch '^/tmp/quantum-lab-wsl2\.[A-Za-z0-9]{8}$') {
         throw 'Unable to allocate an isolated directory in the guest Linux filesystem.'
     }
+    if ($WithDmrg -and !$LocalZip) { throw 'Use -WithDmrg with a v0.9.0 or newer -LocalZip.' }
+    $env:QUANTUM_LAB_REAL_DMRG = if ($WithDmrg) { '1' } else { '0' }
     $installer = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'wsl2/install-release.sh')
     $installArgs = $wslArgs + @('--exec', 'env', "UV_CACHE_DIR=$linuxWork/uv-cache",
+                                "QUANTUM_LAB_REAL_DMRG=$env:QUANTUM_LAB_REAL_DMRG",
                                 "UV_PYTHON_INSTALL_DIR=$linuxWork/uv-python", 'bash', '-s', '--', $linuxWork, $releaseVersion, $digest)
     if ($LocalZip) { $installArgs += @($guestZip) }
     if ((Invoke-GuestScript $installArgs $installer) -ne 0) { throw 'The checked release failed to install inside WSL2.' }
@@ -223,6 +228,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Unable to install the locked Windows browser test dependencies.' }
     $tests = 'actual H2 calculation|actual diamond bands|actual diamond DOS|real three-basis water run|group cancellation|uploads named SDF|downloads ranked SDF|measures molecular geometry|job recovery:'
     if ($LocalZip) { $tests += "|molecular GW and BSE|molecular real-time|molecular Ehrenfest|molecular internal conversion" }
+    if ($WithDmrg) { $tests += "|molecular DMRG" }
     & $npm --prefix $frontend run test:e2e -- e2e/workflows.spec.ts e2e/experiments.spec.ts e2e/advanced.spec.ts `
         e2e/sdf-conformer-batch.spec.ts e2e/geometry-measurement.spec.ts e2e/job-recovery.spec.ts e2e/analysis-emission.spec.ts `
         --grep $tests --output (Join-Path $evidence 'browser-artifacts')
@@ -293,6 +299,7 @@ try {
         ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
     }
 } finally {
+    $env:QUANTUM_LAB_REAL_DMRG = $previousDmrg
     $env:CHROMIUM_PATH = $previousBrowser
     $env:QUANTUM_LAB_URL = $previousUrl
     $env:npm_config_cache = $previousNpmCache

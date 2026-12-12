@@ -19,7 +19,15 @@ dependencies = [
 ]
 
 [dependency-groups]
-dmrg = ["block2==0.5.4; sys_platform == 'linux' and platform_machine == 'x86_64'", "mkl==2024.2.2; sys_platform == 'linux' and platform_machine == 'x86_64'", "mkl-include==2024.2.2; sys_platform == 'linux' and platform_machine == 'x86_64'", "intel-openmp==2024.2.1; sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# The Linux block2 wheel loads MKL, whose platform-specific wheel metadata
+# may include extra runtime requirements missing from the universal lock.
+dmrg = [
+  "block2==0.5.4; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "mkl==2024.2.2; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "mkl-include==2024.2.2; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "intel-openmp==2024.2.1; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "intel-cmplr-lib-ur==2024.2.1; sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
 dev = ["pytest>=8,<10", "httpx>=0.28,<1", "ruff>=0.11,<1"]
 
 [project.scripts]

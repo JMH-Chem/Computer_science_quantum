@@ -322,7 +322,7 @@ function Table({
   rows: (string | number)[][];
 }) {
   return (
-    <div className="table-wrap">
+    <div className="table-wrap advanced-method-table">
       <table aria-label={title}>
         <thead>
           <tr>
@@ -343,6 +343,11 @@ function Table({
       </table>
     </div>
   );
+}
+
+function population(p: number) {
+  if (p > 0.99999999 && p < 1) return ">99.999999%";
+  return Number((100 * Math.min(p, 1)).toPrecision(8)) + "%";
 }
 
 export function AdvancedResults({
@@ -492,8 +497,8 @@ export function AdvancedResults({
             }))}
           />
           <p>
-            바닥상태 점유율 {(100 * row.ground_probability).toPrecision(5)}% ·
-            들뜬상태 합 {(100 * row.excited_probability).toPrecision(5)}%
+            바닥상태 점유율 {population(row.ground_probability)} · 들뜬상태 합{" "}
+            {population(row.excited_probability)}
           </p>
           <p>
             총에너지 {row.total_hartree.toFixed(9)} Eh · 핵 운동에너지{" "}

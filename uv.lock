@@ -318,9 +318,20 @@ wheels = [
 ]
 
 [[package]]
+name = "intel-cmplr-lib-ur"
+version = "2024.2.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d4/d9/bfa66a5060f48d40c0698cfe19f1c803ea9f0e60ac4872463ba4dc96542b/intel_cmplr_lib_ur-2024.2.1-py2.py3-none-manylinux1_x86_64.whl", hash = "sha256:8b78d58ab501d6e5a582967be80fdbf7b03b33279135a303da36dbf11f481ed7", size = 5851804, upload-time = "2024-08-07T15:15:16.693Z" },
+]
+
+[[package]]
 name = "intel-openmp"
 version = "2024.2.1"
 source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "intel-cmplr-lib-ur" },
+]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/78/2d/64570ae938a8ee2337ed8ba28ae1d85d3555ee6e5faadabea9e8b43a900d/intel_openmp-2024.2.1-py2.py3-none-manylinux1_x86_64.whl", hash = "sha256:21892ea07a9c6e164707d2b44e6f396f9f2ab6cc7e108755011fad59b596182a", size = 29565156, upload-time = "2024-08-07T15:15:07.808Z" },
 ]
@@ -673,6 +684,7 @@ dev = [
 ]
 dmrg = [
     { name = "block2", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "intel-cmplr-lib-ur", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "intel-openmp", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "mkl", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "mkl-include", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -702,6 +714,7 @@ dev = [
 ]
 dmrg = [
     { name = "block2", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = "==0.5.4" },
+    { name = "intel-cmplr-lib-ur", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = "==2024.2.1" },
     { name = "intel-openmp", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = "==2024.2.1" },
     { name = "mkl", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = "==2024.2.2" },
     { name = "mkl-include", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = "==2024.2.2" },

@@ -8,7 +8,7 @@ type Hubbard = {
 };
 export type QeRelativisticOptions = { kind: "soc" } | Hubbard;
 export type QeRelativisticResult =
-  | { kind: "soc"; spinor_bands: number }
+  | { kind: "soc"; spinor_bands: number; gamma_relative_fermi_ev?: number[] }
   | (Hubbard & { verified_u_ev: Record<string, number> });
 
 export function QeRelativisticSettings({
@@ -156,6 +156,35 @@ export function QeRelativisticResults({
             같은 결정과 가상퍼텐셜로 SOC를 끈 대조 계산의 고유값을 함께
             확인하세요.
           </p>
+          {result.gamma_relative_fermi_ev && (
+            <details>
+              <summary>Γ점의 스피너 준위</summary>
+              <p>
+                페르미 에너지가 0 eV입니다. 인접 준위 차이에는 결정장의 영향도
+                포함됩니다.
+              </p>
+              <div className="table-wrap">
+                <table aria-label="Γ점의 스피너 준위">
+                  <thead>
+                    <tr>
+                      <th>밴드</th>
+                      <th>E − E_F / eV</th>
+                      <th>앞 준위와 차이 / eV</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.gamma_relative_fermi_ev.map((value, i, all) => (
+                      <tr key={i}>
+                        <td>{i + 1}</td>
+                        <td>{value.toFixed(6)}</td>
+                        <td>{i ? (value - all[i - 1]).toFixed(6) : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
         </>
       ) : (
         <>

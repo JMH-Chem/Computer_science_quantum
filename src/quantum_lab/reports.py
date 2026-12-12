@@ -470,6 +470,7 @@ def _workflow_sections(result):
         sections += _details("평면파 전자구조 보정", rel, [
             ("종류", "kind"), ("원소", "element"), ("입력 U / eV", "u_ev"),
             ("출력에서 확인한 U / eV", "verified_u_ev"), ("스피너 밴드 수", "spinor_bands"),
+            ("Γ점 준위 E − E_F / eV", "gamma_relative_fermi_ev"),
         ])
     return sections
 

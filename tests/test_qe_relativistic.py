@@ -131,3 +131,19 @@ def test_soc_writes_spinors_and_verifies_output(tmp_path):
     output.find("magnetization/spinorbit").text = "false"
     with pytest.raises(ValueError, match="비공선"):
         read_result(spec.qe_relativistic, ["Ni"], ["Ni"], "6.7", output)
+
+
+def test_gamma_levels_relative_to_fermi_require_converged_scf():
+    from quantum_lab.engines.qe_relativistic import gamma_levels
+
+    output = ET.fromstring("""<output><convergence_info><scf_conv>
+        <convergence_achieved>true</convergence_achieved></scf_conv></convergence_info>
+        <band_structure><fermi_energy>1D-1</fermi_energy>
+        <ks_energies><k_point>0.5 0 0</k_point><eigenvalues>0.3 0.4</eigenvalues></ks_energies>
+        <ks_energies><k_point>0 0 0</k_point><eigenvalues>0 0.2</eigenvalues></ks_energies>
+        </band_structure></output>""")
+    assert gamma_levels(output, 2) == pytest.approx([-2.72114, 2.72114], abs=1e-5)
+    with pytest.raises(ValueError, match="Γ점"):
+        gamma_levels(output, 3)
+    output.find("convergence_info/scf_conv/convergence_achieved").text = "false"
+    assert gamma_levels(output, 2) is None

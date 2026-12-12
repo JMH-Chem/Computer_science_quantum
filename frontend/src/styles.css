@@ -1966,3 +1966,11 @@ td:not(:first-child) {
   width: 100%;
   min-width: 0;
 }
+.advanced-method-table {
+  max-height: 420px;
+}
+.advanced-method-table thead {
+  position: sticky;
+  top: 0;
+  background: white;
+}
