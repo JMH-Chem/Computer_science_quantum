@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { RotateCcw, Ruler, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  Maximize,
+  Minimize,
+  RotateCcw,
+  Ruler,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { measureGeometry } from "./measureGeometry";
 import { xyzText } from "./types";
 import type { Atom } from "./types";
@@ -58,6 +65,27 @@ export default function Viewer({
     [reset, setReset] = useState(0),
     [ready, setReady] = useState(false);
   const [measureOpen, setMeasureOpen] = useState(false);
+  const shell = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  const [style, setStyle] = useState("ball");
+  const [screenError, setScreenError] = useState("");
+  useEffect(() => {
+    function updateScreen() {
+      setFull(document.fullscreenElement === shell.current);
+    }
+    document.addEventListener("fullscreenchange", updateScreen);
+    return () => document.removeEventListener("fullscreenchange", updateScreen);
+  }, []);
+  async function toggleScreen() {
+    try {
+      setScreenError("");
+      if (document.fullscreenElement === shell.current)
+        await document.exitFullscreen();
+      else await shell.current?.requestFullscreen();
+    } catch {
+      setScreenError("이 브라우저에서 전체 화면을 열 수 없습니다.");
+    }
+  }
   const [measurementScene, setMeasurementScene] =
     useState<MeasurementScene | null>(null);
   const canMeasure = !lattice && !animateMode && atoms.length >= 2;
@@ -169,10 +197,18 @@ export default function Viewer({
       } else pickableModel = viewer.addModel(xyzText(points), "xyz");
       viewer.setStyle(
         {},
-        {
-          stick: { radius: 0.15, colorscheme: "Jmol" },
-          sphere: { scale: 0.28, colorscheme: "Jmol" },
-        },
+        style === "space"
+          ? { sphere: { scale: 1, colorscheme: "Jmol" } }
+          : {
+              stick: {
+                radius: style === "thin" ? 0.09 : 0.15,
+                colorscheme: "Jmol",
+              },
+              sphere: {
+                scale: style === "thin" ? 0.12 : 0.28,
+                colorscheme: "Jmol",
+              },
+            },
       );
       if (lattice) {
         const vertex = (i: number, j: number, k: number) => ({
@@ -244,8 +280,11 @@ export default function Viewer({
         }
         // 3Dmol enforces a minimum scene extent, leaving small diatomics
         // barely visible. Keep the normal fit for long and periodic systems.
-        const smallPair = atomDistance !== null && atomDistance < 1.6;
-        viewer.zoom(smallPair ? 3.9 : parsed.atoms.length <= 3 ? 1.8 : 1.3);
+        const pairZoom =
+          atomDistance === null
+            ? null
+            : Math.min(4, Math.max(1.8, 6.75 / (atomDistance + 0.9)));
+        viewer.zoom(pairZoom ?? (parsed.atoms.length <= 3 ? 1.8 : 1.3));
       }
       if (!initialView.current) initialView.current = viewer.getView();
       lastReset.current = parsed.reset;
@@ -271,14 +310,50 @@ export default function Viewer({
     animateMode,
     modeAmplitude,
     atomDistance,
+    style,
   ]);
   return (
     <>
-      <div className="viewer-shell">
+      <div className="viewer-shell" ref={shell}>
         <div
           ref={host}
           className="molecule-viewer"
+          role="group"
+          tabIndex={0}
           aria-label="분자 및 결정 3D 구조"
+          aria-description="방향키로 회전, 더하기와 빼기 키로 크기 조절, Home 키로 시점 초기화"
+          onKeyDown={(e) => {
+            if (!view.current || e.ctrlKey || e.altKey || e.metaKey) return;
+            const viewer = view.current;
+            switch (e.key) {
+              case "ArrowLeft":
+                viewer.rotate(-12, "y");
+                break;
+              case "ArrowRight":
+                viewer.rotate(12, "y");
+                break;
+              case "ArrowUp":
+                viewer.rotate(-12, "x");
+                break;
+              case "ArrowDown":
+                viewer.rotate(12, "x");
+                break;
+              case "+":
+              case "=":
+                viewer.zoom(1.25);
+                break;
+              case "-":
+                viewer.zoom(0.8);
+                break;
+              case "Home":
+                setReset((n) => n + 1);
+                break;
+              default:
+                return;
+            }
+            e.preventDefault();
+            viewer.render();
+          }}
         />
         {atomDistance !== null && (
           <div className="viewer-distance">
@@ -287,14 +362,16 @@ export default function Viewer({
           </div>
         )}
         <div className="viewer-controls">
-          {canMeasure && (
+          {canMeasure && !full && (
             <button
               type="button"
               className="icon-button measure-toggle"
+              aria-label="측정"
               aria-expanded={measureOpen}
               onClick={() => setMeasureOpen(!measureOpen)}
             >
-              <Ruler size={15} aria-hidden /> 측정
+              <Ruler size={15} aria-hidden />
+              <span>측정</span>
             </button>
           )}
           {lattice && (
@@ -339,7 +416,34 @@ export default function Viewer({
             <ZoomIn size={16} />
           </button>
         </div>
-        <div className="viewer-caption">드래그하여 회전 · 스크롤하여 확대</div>
+        <div className="viewer-bottom">
+          <select
+            value={style}
+            aria-label="분자 모형 표시 방식"
+            onChange={(e) => setStyle(e.target.value)}
+          >
+            <option value="ball">공과 막대</option>
+            <option value="thin">가는 막대</option>
+            <option value="space">공간 채움</option>
+          </select>
+          <span className="viewer-caption">드래그 또는 방향키로 회전</span>
+          {document.fullscreenEnabled && (
+            <button
+              type="button"
+              className="icon-button"
+              title={full ? "전체 화면 종료" : "구조 전체 화면"}
+              aria-label={full ? "전체 화면 종료" : "구조 전체 화면"}
+              onClick={() => void toggleScreen()}
+            >
+              {full ? <Minimize size={16} /> : <Maximize size={16} />}
+            </button>
+          )}
+        </div>
+        {screenError && (
+          <p className="screen-error" role="alert">
+            {screenError}
+          </p>
+        )}
         {error && (
           <div className="viewer-error" role="alert">
             {error}

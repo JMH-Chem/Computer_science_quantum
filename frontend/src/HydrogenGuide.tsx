@@ -28,6 +28,10 @@ export default function HydrogenGuide({
 }) {
   const id = useId();
   const standalone = !onOpenLiveExperiment;
+  const embedded =
+    standalone &&
+    window.parent !== window &&
+    new URLSearchParams(location.search).get("embed") === "1";
   const [tab, setTab] = useState(standalone ? fromHash : 0);
   const publicSite =
     location.pathname.endsWith("/") ||
@@ -49,7 +53,7 @@ export default function HydrogenGuide({
   }
   return (
     <>
-      {standalone && (
+      {standalone && !embedded && (
         <header className="trial-bar">
           <div>
             <a href={intro} className="trial-brand">
@@ -113,7 +117,7 @@ export default function HydrogenGuide({
             {panel}
           </div>
         ))}
-        {standalone && (
+        {standalone && !embedded && (
           <div className="trial-footer">
             <p>
               더 큰 분자, 구조 최적화, 결정 계산은 설치판에서 이어갈 수
