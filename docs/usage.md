@@ -42,7 +42,7 @@ Windows에서는 Ubuntu에 설치하고 Windows 브라우저에서 엽니다. �
 
 ### Linux에서 설치하고 열기
 
-1. 최신 버전은 [Linux 소스 설치](https://jmh-chem.github.io/Computer_science_quantum/intro/#linux)를 따라 실행하세요. 이미 v0.10.0 Linux 설치 ZIP이 있으면 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 준비한 뒤 다음 단계를 따르세요.
+1. [v0.10.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 준비한 뒤 다음 단계를 따르세요.
 2. `install-linux.sh`가 있는 폴더에서 터미널을 열고 다음 두 명령을 차례로 실행합니다.
 
    ```bash

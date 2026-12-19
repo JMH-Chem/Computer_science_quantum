@@ -1,6 +1,6 @@
 # 현재 완성 범위와 다음 검증
 
-작업 브랜치 v0.10.0에서 학습·전문가 화면을 정리하고 [브라우저에서 계산하는 체험 세 가지](hydrogen-guide.md)를 추가했습니다. [소스 설치](../README.md#소스에서-실행) · [화면별 사용법](usage.md) · [이전 공개 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.7.0)
+정식 릴리즈 v0.10.0에서 학습·전문가 화면을 정리하고 [브라우저에서 계산하는 체험 세 가지](hydrogen-guide.md)를 추가했습니다. [소스 설치](../README.md#소스에서-실행) · [화면별 사용법](usage.md) · [최신 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.10.0)
 
 ## 처음 계획 대비
 

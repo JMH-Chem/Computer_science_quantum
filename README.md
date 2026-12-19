@@ -4,7 +4,7 @@
 
 **[프로그램 소개와 사용법](https://jmh-chem.github.io/Computer_science_quantum/intro/)** · **[설치 없이 계산하기](https://jmh-chem.github.io/Computer_science_quantum/)** · [내 컴퓨터에 설치하기](#소스에서-실행) · [실제 화면으로 따라 하기](docs/usage.md)
 
-**v0.10.0**의 설치판은 `work` 브랜치에서 빌드합니다. Linux x86-64와 Windows WSL2의 Ubuntu에서 사용할 수 있습니다. GitHub Releases의 v0.7.0 ZIP은 이전 버전입니다.
+**[v0.10.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip)** · [오프라인 계산 체험](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/hydrogen-guide.zip) · [릴리즈와 체크섬](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.10.0)
 
 처음이라면 [수소 분자](https://jmh-chem.github.io/Computer_science_quantum/#hydrogen)의 거리를 **0.95 Å**로 바꿔 보세요. [분자 계산](https://jmh-chem.github.io/Computer_science_quantum/#molecule)에서는 XYZ 좌표를 입력해 전체 에너지와 쌍극자 모멘트를 구할 수 있습니다. [빛과 파장](https://jmh-chem.github.io/Computer_science_quantum/#spectrum)에서는 수소 원자가 방출하는 빛을 계산합니다. 세 체험은 모두 브라우저에서 실행됩니다. [계산 범위와 오프라인 사용법](docs/hydrogen-guide.md)
 
@@ -97,9 +97,7 @@ v0.3.1에서는 낮은 여기 상태가 누락될 수 있는 응답 계산을 �
 
 ## 설치와 실행
 
-최신 화면을 사용하려면 [소스에서 실행](#소스에서-실행)하세요. [이전 공개 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.7.0)에는 v0.7.0 화면과 당시의 수소 체험이 들어 있습니다.
-
-직접 [빌드한 Linux x86-64용 설치 ZIP](#화면을-포함한-설치-패키지)이 있다면 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 해당 폴더에서 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
+Linux x86-64와 Windows WSL2 Ubuntu에서 [설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 해당 폴더에서 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
 
 ```bash
 bash install-linux.sh
@@ -141,8 +139,8 @@ uv run quantum-lab serve
 ### Windows WSL2
 
 1. Windows PowerShell에서 `wsl -l -v`를 실행해 Ubuntu 행의 `VERSION`이 `2`인지 확인합니다. 처음 설치한다면 관리자 PowerShell에서 `wsl --install -d Ubuntu-24.04`를 실행하고 Windows의 안내에 따라 재시작한 뒤 Ubuntu 사용자 계정을 만듭니다. [Microsoft WSL 설치 안내](https://learn.microsoft.com/ko-kr/windows/wsl/install)
-2. **Ubuntu 터미널**에서 홈 폴더로 이동한 뒤(`cd ~`) Linux용 [uv](https://docs.astral.sh/uv/getting-started/installation/), Git, Node.js 24와 npm을 준비하고 [소스에서 실행](#소스에서-실행)의 명령을 차례로 실행합니다. [복사할 수 있는 설치 명령 보기](https://jmh-chem.github.io/Computer_science_quantum/intro/#windows)
-3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 [내 컴퓨터의 Quantum Lab](http://127.0.0.1:8000/)을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에는 Ubuntu에서 `cd ~/Computer_science_quantum` 후 같은 서버 명령을 실행하면 기존 기록을 다시 열 수 있습니다.
+2. Ubuntu 홈 폴더에 ZIP을 풀고 **Ubuntu 터미널**에서 [설치와 실행](#설치와-실행)을 따라 하세요.
+3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 [내 컴퓨터의 Quantum Lab](http://127.0.0.1:8000/)을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에는 Ubuntu에서 설치 폴더로 이동한 후 같은 서버 명령을 실행하면 기존 기록을 다시 열 수 있습니다.
 
 GitHub의 Windows Server 가상 머신에서 Ubuntu WSL2와 Windows용 Chrome으로 [v0.10.0 DMRG 선택 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/50520421283)와 [v0.9.0 기본·선택 설치](docs/validation.md#windows에서의-설치-범위)를 검사했습니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [v0.7.0 Windows 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939791224) · [같은 검사를 다시 실행하는 방법](docs/validation.md#wsl2-확인표)
 

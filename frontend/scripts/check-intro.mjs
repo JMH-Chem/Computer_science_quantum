@@ -205,10 +205,16 @@ try {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
     origin,
   });
+  for (const section of [".lead", "#windows", "#linux"]) {
+    await expect(page.locator(section + " a[download]")).toHaveAttribute(
+      "href",
+      "https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip",
+    );
+  }
   await page.locator("#linux [data-copy]").click();
   await expect(page.locator("#copy-status")).toContainText("복사했습니다");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    "uv run quantum-lab serve",
+    "bash install-linux.sh\n.quantum-lab-venv/bin/quantum-lab serve",
   );
   await page.locator("#tab-browser").click();
   const download = page.waitForEvent("download");
