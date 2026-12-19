@@ -178,6 +178,9 @@
 .app-shell .status-value.succeeded {
   color: #007957;
 }
+.app-shell .status-value.review {
+  color: #95510a;
+}
 .app-shell .status-value.running {
   color: #204eca;
 }
@@ -1190,4 +1193,20 @@ body:has(.resource-dialog[open]) {
     left: 0;
     z-index: 2;
   }
+}
+
+.app-shell .spin-advisory {
+  padding: 12px 14px;
+  margin: 6px 0 14px;
+  border-inline-start: 3px solid #b66a10;
+  border-radius: 5px;
+  background: #fff5e2;
+  color: #743805;
+  font-size: 14px;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.spin-advisory p {
+  margin: 4px 0 8px;
 }

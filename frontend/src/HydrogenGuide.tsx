@@ -23,10 +23,12 @@ function fromHash() {
 export default function HydrogenGuide({
   initialHydrogen,
   onOpenLiveExperiment,
+  onOpenWaterExperiment,
   onUseMolecule,
 }: {
   initialHydrogen?: HydrogenInput;
   onOpenLiveExperiment?: () => void;
+  onOpenWaterExperiment?: () => void;
   onUseMolecule?: (atoms: Center[], method?: Method) => void;
 }) {
   const id = useId();
@@ -111,7 +113,7 @@ export default function HydrogenGuide({
             onUse={onUseMolecule}
             onOpen={onOpenLiveExperiment}
           />,
-          <MoleculeLab onUse={onUseMolecule} />,
+          <MoleculeLab onUse={onUseMolecule} onOpen={onOpenWaterExperiment} />,
           <SpectrumLab />,
         ].map((panel, i) => (
           <div

@@ -69,6 +69,16 @@ def _counterpoise(spec, emit, workdir):
                 energy_hartree=energies["AB"])
 
 
+def _resolved_basis(path, crystal):
+    """Compare only the actual orbital and core definitions for these elements."""
+    filename = "periodic_basis.json" if crystal else "basis.json"
+    keys = ("basis", "pseudo") if crystal else ("resolved_pyscf_basis", "resolved_pyscf_ecp")
+    data = json.loads((path / filename).read_text(encoding="utf-8"))
+    if not data.get(keys[0]) or not isinstance(data.get(keys[1]), dict):
+        raise ValueError("실제 기저와 핵심 전자 정의를 확인할 수 없어 수렴 판정을 중단했습니다.")
+    return data[keys[0]], data[keys[1]]
+
+
 def _convergence(spec, emit, workdir):
     from . import periodic
     options = spec["analysis"]
@@ -77,6 +87,8 @@ def _convergence(spec, emit, workdir):
     unit = {"energy": "meV/atom" if crystal else "kcal/mol", "gap": "eV", "dipole": "D"}[obs]
     rows = []
     warnings = []
+    definitions = []
+    distinct = []
 
     def inner(event, data):
         if event != "scf_iteration":
@@ -99,23 +111,44 @@ def _convergence(spec, emit, workdir):
             value = result["sampled_scf_gap_ev"]
         else:
             value = energy * (EH_EV * 1000 / len(spec["atoms"]) if crystal else EH_KCAL)
-        delta = abs(value - rows[-1]["value"]) if rows else None
+        # A different basis name can resolve to exactly the same functions
+        # (e.g. 6-31G and 6-31G* for H). Keep its result, never count it as
+        # a refinement, even when it repeats a non-adjacent condition.
+        duplicate = None
+        if axis == "basis":
+            definition = _resolved_basis(path, crystal)
+            if definition in definitions:
+                duplicate = distinct[definitions.index(definition)]["setting"]
+                warnings.append(f"{x}와 {duplicate}의 실제 기저 정의가 같아 {x}를 판정에서 제외했습니다.")
+            else:
+                definitions.append(definition)
+        previous = distinct[-1] if distinct and duplicate is None else None
+        delta = abs(value - previous["value"]) if previous else None
         extra = {}
         if obs == "dipole":
             # An origin shift changes each ionic dipole by the same vector.
             vector = np.asarray(result["dipole_debye"])
             extra["dipole_debye"] = vector.tolist()
-            if rows:
-                delta = float(np.linalg.norm(vector - rows[-1]["dipole_debye"]))
+            if previous:
+                delta = float(np.linalg.norm(vector - previous["dipole_debye"]))
         rows.append({"setting": x, **extra, "energy_hartree": energy, "value": value, "delta": delta,
+                     "duplicate_of": duplicate, "compared_to": previous["setting"] if previous else None,
+                     "basis_functions": result.get("basis_functions"),
                      "within_tolerance": None if delta is None else delta <= options["tolerance"]})
+        if duplicate is None:
+            distinct.append(rows[-1])
         for file in ("basis.json", "periodic_basis.json"):
             if (path / file).is_file():
                 (path / file).replace(workdir / f"step-{i+1}-{file}")
     if obs == "dipole" and spec["charge"]:
         warnings.append("이온의 쌍극자 크기는 좌표 원점에 따라 달라집니다. 수렴은 두 쌍극자 벡터 차이의 크기로 판정합니다.")
+    intervals = distinct[1:][-2:]
+    if not intervals:
+        warnings.append("서로 다른 기저가 두 개 미만이므로 판정을 보류합니다. 다른 기저를 추가하세요.")
     return dict(axis=axis, observable=obs, unit=unit, rows=rows, tolerance=options["tolerance"],
-                passed=all(r["within_tolerance"] for r in rows[1:][-2:]), warnings=warnings)
+                distinct_settings=len(distinct), checked_intervals=len(intervals),
+                passed=all(r["within_tolerance"] for r in intervals) if intervals else None,
+                warnings=warnings)
 
 
 def _stability(spec, emit, workdir):
@@ -181,7 +214,7 @@ def _nmr(spec, emit, workdir):
     return dict(rows=rows, energy_hartree=float(mf.e_tot), gauge="GIAO", properties_version=version("pyscf-properties"))
 
 
-def run(spec, emit, workdir):
+def run(spec, emit, workdir, *, job_id=None):
     from .ehrenfest import ehrenfest
     from .many_body import dmrg, gw_bse
     from .realtime import real_time
@@ -205,7 +238,12 @@ def run(spec, emit, workdir):
             writer.writeheader()
             writer.writerows(rows)
 
-    if data.get("rows"):
+    if kind == "convergence":
+        context = {key: data[key] for key in ("axis", "observable", "unit", "tolerance",
+                                              "distinct_settings", "checked_intervals", "passed")}
+        context.update(job_id=job_id, method=spec["method"], engine="PySCF", engine_version=pyscf.__version__)
+        save_rows("analysis.csv", [{**row, **context} for row in data["rows"]])
+    elif data.get("rows"):
         save_rows("analysis.csv", data["rows"])
     if data.get("excitations"):
         save_rows("bse.csv", data["excitations"])

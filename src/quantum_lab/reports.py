@@ -82,6 +82,13 @@ def numeric_table(result: dict, kind: str) -> tuple[list[str], list[list]]:
         rows = [[data.get(key) for key in columns]] if (
             result.get("scf_converged") and any(data.get(key) is not None for key in columns[1:])
         ) else []
+    elif kind == "dipole":
+        vector = result.get("dipole_debye")
+        columns = ["dipole_x_debye", "dipole_y_debye", "dipole_z_debye", "magnitude_debye", "density_reference"]
+        rows = []
+        if (isinstance(vector, list) and len(vector) == 3
+                and all(type(x) in (int, float) and math.isfinite(x) for x in vector)):
+            rows.append([*vector, math.hypot(*vector), result.get("dipole_reference")])
     elif kind == "charges":
         data = result.get("properties") or {}
         columns = ["atom_index", "element", "mulliken_charge_e", "lowdin_charge_e", "density_reference"]
@@ -101,7 +108,7 @@ def numeric_table(result: dict, kind: str) -> tuple[list[str], list[list]]:
         rows = [[data.get(key) for key in columns]] if data else []
     else:
         raise ValueError("지원 데이터: excitations, eom, bands, dos, frequencies, polarizability, "
-                         "charges, optimization, correlation, pes_scan, tst, phonons, magnetism")
+                         "charges, dipole, optimization, correlation, pes_scan, tst, phonons, magnetism")
     if not rows:
         raise ValueError("이 작업에는 요청한 계산 데이터가 없습니다.")
     return columns, rows
@@ -377,11 +384,16 @@ def _workflow_sections(result):
     elif kind == "convergence":
         sections += _details("물성별 수렴 검사", data, [
             ("변경한 조건", "axis"), ("물성", "observable"), ("단위", "unit"), ("허용 차이", "tolerance"),
-            ("마지막 두 구간 통과 (두 점이면 한 구간)", "passed"),
+            ("서로 다른 조건 수", "distinct_settings"), ("판정에 사용한 구간 수", "checked_intervals"),
+            ("마지막 두 유효 구간 통과 (두 조건이면 한 구간)", "passed"),
         ])
-        sections.append(_table(["설정", "전체 에너지 / Eh", "물성값", "직전과의 차이", "통과"],
-                               [[row.get(k) for k in ("setting", "energy_hartree", "value", "delta", "within_tolerance")]
-                                for row in data["rows"]]))
+        if data.get("passed") is None:
+            sections.append("<p>판정 보류 · 서로 다른 기저가 두 개 이상 필요합니다.</p>")
+        elif data.get("axis") == "basis" and "distinct_settings" not in data:
+            sections.append("<p>이전 버전의 판정입니다. 기저 중복 여부를 다시 검사하세요.</p>")
+        sections.append(_table(["설정", "전체 에너지 / Eh", "물성값", "비교 대상", "차이", "통과", "중복 기저"],
+                               [[row.get(k) for k in ("setting", "energy_hartree", "value", "compared_to", "delta",
+                                                     "within_tolerance", "duplicate_of")] for row in data["rows"]]))
     elif kind == "nmr":
         sections += ["<h2>GIAO 자기 차폐와 화학적 이동</h2>",
                      _table(["원자", "등방 차폐 / ppm", "기준 차폐 / ppm", "화학적 이동 / ppm"],
@@ -496,6 +508,9 @@ def report_html(job: dict, events: list[dict]) -> str:
     if job["status"] != "succeeded" or not result.get("converged"):
         sections.append("<p class=warning>이 작업은 최종 수렴한 성공 결과가 아닙니다. 중간 데이터와 오류를 성공한 물성값으로 해석하지 마세요.</p>")
     basis = "평면파 (Quantum ESPRESSO)" if espresso else spec["basis"]
+    scan = spec.get("analysis") or {}
+    if scan.get("kind") == "convergence" and scan["axis"] == "basis":
+        basis = " → ".join(scan["values"])
     sections.append(_table(["항목", "값"], [
         ["대상 / 작업", f"{spec['domain']} / {task}"], ["방법", spec["method"]],
         ["기저 표현", basis], ["함수형 (DFT)", spec["functional"] if spec["method"] == "DFT" else None],
@@ -514,6 +529,7 @@ def report_html(job: dict, events: list[dict]) -> str:
     sections += _response_sections(result)
     sections += _workflow_sections(result)
     for kind, label in [("correlation", "전자 상관"), ("charges", "원자 전하 · 정의와 기저에 의존"),
+                        ("dipole", "쌍극자 모멘트 · 성분과 크기 / D"),
                         ("excitations", "수직 여기 상태"), ("eom", "EOM-EE-CCSD singlet 여기 에너지 · 전이 세기 미계산"),
                         ("frequencies", "조화 진동수 · 음수는 허수 모드"),
                         ("polarizability", "직교 좌표계의 정적 분극률 텐서 / a.u."),

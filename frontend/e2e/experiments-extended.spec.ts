@@ -112,7 +112,13 @@ test("extended experiments: actual H2 scan connects numeric samples to structure
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await selectTemplate(page, "hydrogen_dissociation_v1");
+  await page.getByRole("button", { name: "낮아졌다가 높아져요" }).click();
   const experiment = await runExperiment(page, 5);
+  expect(experiment.prediction).toBe("valley");
+  expect(experiment.analysis.prediction_matches).toBe(true);
+  await expect(page.locator(".lab-findings")).toContainText(
+    "낮아졌다가 높아졌습니다",
+  );
   const distances = [0.5, 0.74, 1, 1.5, 2];
   expect(experiment.definition.values).toEqual(distances);
   expect(experiment.rows.map((row: { value: number }) => row.value)).toEqual(
@@ -212,4 +218,60 @@ test("extended experiments: actual crystal FFT comparison preserves cell and per
     fullPage: true,
   });
   expect(errors).toEqual([]);
+});
+
+test("water angle exercise reports computed dipoles and a fixed 104.5 degree energy reference", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "빠른 체험", exact: true }).click();
+  await page.getByRole("tab", { name: "분자 계산" }).click();
+  await page.getByRole("button", { name: "물의 결합각 8개 비교하기" }).click();
+  await expect(page.getByLabel("학습 실험 주제", { exact: true })).toHaveValue(
+    "water_angle_v1",
+  );
+  await page.getByRole("button", { name: "낮아졌다가 높아져요" }).click();
+  const experiment = await runExperiment(page, 8);
+  expect(experiment.analysis.prediction_matches).toBe(true);
+  const angles = [90, 95, 100, 104.5, 110, 120, 150, 180];
+  expect(experiment.values).toEqual(angles);
+  expect(experiment.rows[3].dipole_magnitude_debye).toBeCloseTo(1.72593, 4);
+  expect(experiment.rows[7].dipole_magnitude_debye).toBeCloseTo(0, 5);
+  expect(experiment.rows[7].delta_vs_104_5_kj_mol).toBeCloseTo(294.161, 2);
+  await expect(page.locator(".lab-findings")).toContainText("100°");
+  await page.getByLabel("실험 그래프 지표").selectOption("dipole");
+  await expect
+    .poll(async () => (await plotValues(page)).y)
+    .toEqual(
+      experiment.rows.map(
+        (row: { dipole_magnitude_debye: number }) => row.dipole_magnitude_debye,
+      ),
+    );
+  expect((await plotValues(page)).x).toEqual(angles);
+  await page
+    .getByLabel("표시할 계산 구조", { exact: true })
+    .selectOption(experiment.rows[7].job_id);
+  await expect(page.getByTestId("scan-structure-caption")).toContainText(
+    "180°",
+  );
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("link", { name: "실험 CSV 저장" }).click();
+  const csv = await readFile(await (await downloaded).path(), "utf8");
+  expect(csv).toContain(
+    "dipole_magnitude_debye,angle_degrees,oh_length_angstrom,delta_vs_104_5_kj_mol",
+  );
+  expect(csv.trim().split(/\r?\n/)).toHaveLength(9);
+  expect(csv).toContain(",180,0.9572,294.16");
+});
+
+test("functional predictions compare dipole magnitudes without ranking by total energy", async ({
+  page,
+}) => {
+  await selectTemplate(page, "water_functional_v1");
+  await page.getByRole("button", { name: "PBE0", exact: true }).click();
+  const experiment = await runExperiment(page, 3);
+  expect(experiment.analysis.prediction_matches).toBe(true);
+  await expect(page.getByLabel("실험 그래프 지표")).toHaveValue("dipole");
+  await expect(page.locator(".lab-observations")).toContainText("정확도 순위");
+  expect(experiment.rows[1].dipole_magnitude_debye).toBeCloseTo(2.0109, 3);
 });

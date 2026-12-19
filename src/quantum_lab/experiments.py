@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .experiment_science import build_specs, summarize, templates
+from .experiment_science import build_specs, prediction_options, summarize, templates
 from .storage import ExperimentConflict, dumps, now
 
 router = APIRouter(prefix="/experiments", tags=["experiments"])
@@ -21,11 +21,12 @@ _BATCH_TEMPLATES = ("conformer_batch_v1", "qe_convergence_v1")
 class CreateExperiment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     template_id: Literal[
-        "water_basis_v1", "water_grid_v1", "water_functional_v1", "hydrogen_dissociation_v1",
+        "water_basis_v1", "water_grid_v1", "water_functional_v1", "water_angle_v1", "hydrogen_dissociation_v1",
         "diamond_kmesh_v1", "diamond_mesh_v1", "water_correlation_v1",
     ] = "water_basis_v1"
     name: str = Field(default="물의 기저 비교", min_length=1, max_length=80)
-    prediction: Literal["lower", "higher", "unsure"] = "unsure"
+    prediction: Literal["lower", "higher", "valley", "peak", "dipole_pbe", "dipole_pbe0", "dipole_b3lyp",
+                        "unsure"] = "unsure"
     request_id: UUID
 
     @field_validator("name")
@@ -58,6 +59,8 @@ def list_experiments(request: Request):
 
 @router.post("", status_code=201)
 def create_experiment(body: CreateExperiment, request: Request):
+    if body.prediction not in {item["id"] for item in prediction_options(body.template_id)}:
+        raise HTTPException(422, "선택한 실험의 예측 보기에서 다시 선택하세요.")
     payload = body.model_dump(mode="json")
     try:
         specs = build_specs(body.template_id, body.name)
@@ -129,7 +132,9 @@ def export_experiment(experiment_id: str, request: Request, format: str = "json"
         fields = ["ordinal", "job_id", "label", "value", "basis", "status", "comparable", "energy_hartree",
                   "delta_previous_hartree", "energy_per_atom_hartree", "delta_previous_per_atom_hartree",
                   "basis_functions", "iteration_count", "elapsed_seconds", "peak_memory_mb",
-                  "error", "comparison_note"]
+                  "error", "comparison_note", "dipole_magnitude_debye"]
+        if detail["variable"] == "bond_angle":
+            fields += ["angle_degrees", "oh_length_angstrom", "delta_vs_104_5_kj_mol"]
         output = io.StringIO()
         writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()

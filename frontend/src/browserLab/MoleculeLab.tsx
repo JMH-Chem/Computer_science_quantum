@@ -149,7 +149,9 @@ function Results({ run, atoms }: { run: RHFResult; atoms: Center[] }) {
 
 export default function MoleculeLab({
   onUse,
+  onOpen,
 }: {
+  onOpen?: () => void;
   onUse?: (atoms: Center[]) => void;
 }) {
   const id = useId();
@@ -461,6 +463,17 @@ export default function MoleculeLab({
           )}
         </section>
       </div>
+      {onOpen && index === 0 && (
+        <section className="trial-footer">
+          <p>
+            학습 실험에서는 두 O–H 길이를 0.9572 Å로 고정한 여덟 각도를 PySCF로
+            계산합니다.
+          </p>
+          <button type="button" className="trial-primary" onClick={onOpen}>
+            물의 결합각 8개 비교하기
+          </button>
+        </section>
+      )}
       <section className="trial-note">
         <h2>어떤 계산을 하나요?</h2>
         <p>

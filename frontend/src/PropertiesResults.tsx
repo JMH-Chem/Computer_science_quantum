@@ -300,7 +300,10 @@ export function MolecularPropertyResults({
             있습니다.
           </p>
         </div>
-        <DataDownload jobId={jobId} kind="charges" />
+        <div className="trial-actions">
+          <DataDownload jobId={jobId} kind="charges" label="전하 데이터 CSV" />
+          <DataDownload jobId={jobId} kind="dipole" label="쌍극자 CSV" />
+        </div>
       </div>
       <div className="property-cards">
         <div>

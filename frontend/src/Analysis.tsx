@@ -6,6 +6,7 @@ import {
 } from "./AdvancedMethods";
 import { useState } from "react";
 import Chart from "./Chart";
+import { convergenceLabel } from "./convergence";
 import type { Spec } from "./types";
 
 type Axis = "basis" | "grid_level" | "kmesh" | "mesh";
@@ -42,8 +43,13 @@ export type AnalysisResult =
       observable: Observable;
       unit: string;
       tolerance: number;
-      passed: boolean;
+      passed: boolean | null;
+      distinct_settings?: number;
+      checked_intervals?: number;
       rows: {
+        duplicate_of?: string | null;
+        compared_to?: string | number | null;
+        basis_functions?: number | null;
         setting: number | string;
         value: number;
         energy_hartree: number;
@@ -112,9 +118,17 @@ const labels = {
   gap: "SCF 표본 갭",
   dipole: "쌍극자 크기",
 };
-function defaults(axis: Axis, crystal: boolean) {
+function defaults(axis: Axis, spec: Spec) {
   if (axis === "basis")
-    return crystal ? ["gth-szv", "gth-dzvp"] : ["sto-3g", "6-31g", "6-31g*"];
+    return spec.domain === "crystal"
+      ? ["gth-szv", "gth-dzvp"]
+      : [
+          "sto-3g",
+          "6-31g",
+          spec.atoms.every((atom) => atom.symbol === "H")
+            ? "6-31g**"
+            : "6-31g*",
+        ];
   return { grid_level: [1, 2, 3], kmesh: [1, 2, 3], mesh: [15, 21, 27] }[axis];
 }
 export function initialAnalysis(
@@ -169,7 +183,7 @@ export function initialAnalysis(
       return {
         kind,
         axis,
-        values: defaults(axis, crystal),
+        values: defaults(axis, spec),
         observable: "energy",
         tolerance: crystal ? 1 : 0.1,
       };
@@ -300,7 +314,7 @@ export function AnalysisSettings({
               onChange={(e) => {
                 const axis = e.target.value as Axis;
                 update({
-                  analysis: { ...a, axis, values: defaults(axis, crystal) },
+                  analysis: { ...a, axis, values: defaults(axis, spec) },
                 });
               }}
             >
@@ -369,8 +383,13 @@ export function AnalysisSettings({
             "any",
           )}
           <p>
-            마지막 두 구간의 변화량을 검사합니다. 두 조건만 입력하면 한 구간을
-            검사합니다. {crystal && "격자 수준은 세 축에 동일하게 적용합니다."}
+            서로 다른 조건의 마지막 두 구간을 검사합니다. 두 조건이면 한 구간을
+            봅니다.{" "}
+            {a.axis === "basis" &&
+              "실제 기저가 같은 단계는 제외합니다. 수소에서 6-31G와 6-31G*는 같습니다. 수소의 편극 함수를 추가하려면 6-31G**를 쓰세요."}
+            {crystal &&
+              a.axis !== "basis" &&
+              "격자 수준은 세 축에 동일하게 적용합니다."}
           </p>
         </>
       )}
@@ -580,43 +599,50 @@ export function AnalysisResults({
       {r.kind === "convergence" && (
         <>
           <h3>
-            {labels[r.observable]} ·{" "}
-            {r.passed ? "허용 차이 이내" : "추가 세분 필요"}
+            {labels[r.observable]} · {convergenceLabel(r)}
           </h3>
           <p>
             {r.observable === "dipole" &&
               "쌍극자는 두 벡터의 차이 크기로 판정합니다. "}
-            마지막 {Math.min(2, r.rows.length - 1)}개 구간의 절대 변화량을{" "}
-            {r.tolerance} {r.unit}와 비교했습니다. 다른 물성이나 계산 조건의
-            정확도는 별도로 확인하세요.
+            {r.axis === "basis" && r.distinct_settings == null
+              ? "이전 버전으로 저장한 결과입니다. 실제 기저가 같아도 통과했을 수 있으니 다시 검사하세요."
+              : r.passed == null
+                ? "서로 다른 기저가 두 개 미만입니다. 다른 기저를 추가해 다시 계산하세요."
+                : `서로 다른 조건의 마지막 ${r.checked_intervals ?? Math.min(2, r.rows.length - 1)}개 구간에서 절대 변화량을 ${r.tolerance} ${r.unit}와 비교했습니다. 다른 물성이나 계산 조건의 정확도는 별도로 확인하세요.`}
           </p>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>{axes[r.axis]}</th>
+                  {r.axis === "basis" && <th>기저 함수 수</th>}
                   <th>에너지 / Eh</th>
                   {r.observable !== "energy" && (
                     <th>
                       {labels[r.observable]} / {r.unit}
                     </th>
                   )}
-                  <th>직전과의 차이 / {r.unit}</th>
+                  <th>이전 유효 조건과 차이 / {r.unit}</th>
                 </tr>
               </thead>
               <tbody>
                 {r.rows.map((x) => (
                   <tr key={x.setting}>
                     <th>{x.setting}</th>
+                    {r.axis === "basis" && <td>{x.basis_functions ?? "—"}</td>}
                     <td>{x.energy_hartree.toFixed(10)}</td>
                     {r.observable !== "energy" && <td>{x.value.toFixed(6)}</td>}
                     <td>
-                      {x.delta?.toPrecision(5) ?? "—"}{" "}
+                      {x.duplicate_of
+                        ? `${x.duplicate_of}와 동일한 기저 · 제외`
+                        : (x.delta?.toPrecision(5) ?? "—")}{" "}
                       {x.within_tolerance == null
                         ? ""
-                        : x.within_tolerance
-                          ? "통과"
-                          : "초과"}
+                        : r.axis === "basis" && r.distinct_settings == null
+                          ? "재확인"
+                          : x.within_tolerance
+                            ? "통과"
+                            : "초과"}
                     </td>
                   </tr>
                 ))}

@@ -1,3 +1,4 @@
+import { basisSummary } from "./convergence";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -495,9 +496,7 @@ export function GuidePanel({
             <dd>
               {spec.crystal_engine === "espresso"
                 ? (spec.qe_ecutwfc_ry ?? 40) + " Ry"
-                : typeof spec.basis === "string"
-                  ? spec.basis.toUpperCase()
-                  : "원소별 기저"}
+                : basisSummary(spec).toUpperCase()}
             </dd>
           </div>
         </dl>

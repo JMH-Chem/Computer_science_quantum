@@ -55,11 +55,20 @@ test("advanced molecule: actual MP2, reference properties, report and reproducib
       0,
     ),
   ).toBeCloseTo(0, 8);
-  const charges = await downloadText(page, "데이터 CSV");
+  const charges = await downloadText(page, "전하 데이터 CSV");
   expect(charges).toContain("mulliken");
+  const dipole = await downloadText(page, "쌍극자 CSV");
+  expect(dipole).toContain(
+    "dipole_x_debye,dipole_y_debye,dipole_z_debye,magnitude_debye",
+  );
+  const components = dipole.trim().split(/\r?\n/)[1].split(",").map(Number);
+  expect(Math.hypot(...components.slice(0, 3))).toBeCloseTo(components[3], 9);
   const popup = page.waitForEvent("popup");
   await page.getByRole("link", { name: "계산 보고서", exact: true }).click();
   const report = await popup;
+  await expect(
+    report.getByText("쌍극자 모멘트 · 성분과 크기 / D"),
+  ).toBeVisible();
   await expect(
     report.getByText("물 MP2 <보고서 검증>", { exact: false }).first(),
   ).toBeVisible();

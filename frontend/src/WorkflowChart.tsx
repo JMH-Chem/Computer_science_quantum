@@ -30,7 +30,14 @@ export function workflowMetric(result?: Result | null) {
       detail: `에너지 분해능 약 ${a.resolution_ev.toFixed(3)} eV`,
     };
   if (a?.kind === "convergence") {
-    const delta = a.rows.at(-1)?.delta;
+    const delta = a.rows.filter((row) => row.delta != null).at(-1)?.delta;
+    if (a.passed == null)
+      return {
+        label: "서로 다른 조건",
+        value: String(a.distinct_settings ?? 0),
+        unit: "개",
+        detail: "두 개 이상의 기저 정의가 필요합니다.",
+      };
     if (delta != null)
       return {
         label: "마지막 구간의 변화량",
@@ -135,14 +142,15 @@ function series(result: Result): Figure | undefined {
         note: "보정 후에는 이합체와 두 조각에 같은 기저를 씁니다. 음수는 이합체의 에너지가 분리된 두 조각의 합보다 낮다는 뜻입니다.",
       };
     case "convergence": {
-      const intervals = a.rows.slice(1);
+      const intervals = a.rows.filter((row) => row.delta != null);
+      if (!intervals.length) return undefined;
       return {
         title: "직전 조건과의 차이",
         unit: a.unit,
         labels: intervals.map((row) => String(row.setting)),
         values: intervals.map((row) => row.delta!),
         threshold: a.tolerance,
-        note: `점선은 허용 차이 ${a.tolerance} ${a.unit}입니다. 첫 조건 ${a.rows[0].setting}부터 순서대로 인접한 두 조건을 비교합니다.`,
+        note: `점선은 허용 차이 ${a.tolerance} ${a.unit}입니다. 첫 조건 ${a.rows[0].setting}부터 순서대로 비교합니다.${a.rows.some((row) => row.duplicate_of) ? " 중복 기저는 제외했습니다." : ""}`,
       };
     }
     case "stability":

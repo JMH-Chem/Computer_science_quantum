@@ -12,6 +12,18 @@ import traceback
 from .storage import Store, atomic_json
 
 
+def spin_advisory(spec: dict) -> str | None:
+    """A few common neutral triplet examples, never automatic state assignment."""
+    if spec["domain"] != "molecule" or spec["charge"] != 0 or spec["spin"] != 0:
+        return None
+    symbols = tuple(sorted(atom["symbol"] for atom in spec["atoms"]))
+    species = {("O", "O"): "O₂", ("B", "B"): "B₂", ("O",): "산소 원자", ("C",): "탄소 원자"}.get(symbols)
+    if species:
+        return (f"중성 {species}의 바닥상태는 삼중항입니다. 현재 스핀 0 계산만으로 바닥상태를 확인할 수 없습니다. "
+                "비제한 HF/DFT 단일점에서 스핀 Nα−Nβ = 2로 검토하세요.")
+    return None
+
+
 def main() -> int:
     # Linux/WSL2: do not leave expensive orphan numerics after a server crash.
     expected_parent = int(os.environ.get("QUANTUM_LAB_PARENT_PID", os.getppid()))
@@ -54,18 +66,25 @@ def main() -> int:
         def emit(kind, data):
             store.emit(job_id, kind, data)
         emit("stage", {"name": "initializing", "message": "Preparing the numerical engine."})
+        advisory = spin_advisory(spec)
+        if advisory:
+            emit("warning", {"message": advisory})
         if spec["task"] == "volume":
             parent_id = spec["parent_job_id"]
             parent = store.get(parent_id)
             if parent["status"] != "succeeded":
                 raise ValueError("Volume generation requires a converged parent calculation.")
             result = module.generate_volume(store.job_dir(parent_id), spec["volume"], directory)
+        elif adapter == "analysis":
+            result = module.run(spec, emit, directory, job_id=job_id)
         else:
             result = module.run(spec, emit, directory)
         if not isinstance(result, dict) or not isinstance(result.get("converged"), bool):
             raise TypeError("The engine did not return a boolean convergence status.")
         if result.get("energy_hartree") is not None and not math.isfinite(float(result["energy_hartree"])):
             raise ValueError("The engine returned a non-finite energy.")
+        if advisory:
+            result.setdefault("warnings", []).append(advisory)
         result["elapsed_seconds"] = time.monotonic() - started
         result["run_environment"] = environment
         import resource

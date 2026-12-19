@@ -20,6 +20,7 @@ TEMPLATES = {
     "water_grid_v1": ("grid_level", [1, 3, 5]),
     "water_functional_v1": ("functional", ["PBE", "PBE0", "B3LYP"]),
     "hydrogen_dissociation_v1": ("bond_distance", [0.5, 0.74, 1.0, 1.5, 2.0]),
+    "water_angle_v1": ("bond_angle", [90, 95, 100, 104.5, 110, 120, 150, 180]),
     "diamond_kmesh_v1": ("kmesh", [[1, 1, 1], [2, 2, 2], [3, 3, 3]]),
     "diamond_mesh_v1": ("mesh", [[15, 15, 15], [21, 21, 21], [27, 27, 27]]),
     "water_correlation_v1": ("method", ["HF", "MP2", "CCSD"]),
@@ -72,6 +73,14 @@ def test_template_changes_exactly_the_named_variable_and_freezes_inputs(template
             np.testing.assert_allclose(spec["atoms"][1]["position"], [0, 0, value])
             assert [atom["symbol"] for atom in spec["atoms"]] == ["H", "H"]
             spec["atoms"][1]["position"] = [0, 0, 0]
+        elif variable == "bond_angle":
+            assert [a["symbol"] for a in spec["atoms"]] == ["O", "H", "H"]
+            o, a, b = np.array([atom["position"] for atom in spec.pop("atoms")])
+            assert np.linalg.norm(o) == 0
+            np.testing.assert_allclose(np.linalg.norm([a, b], axis=1), 0.9572, atol=1e-8)
+            actual = np.degrees(np.arctan2(np.linalg.norm(np.cross(a, b)), np.dot(a, b)))
+            assert actual == pytest.approx(value, abs=1e-6)
+            assert spec["basis"] == "sto-3g" and spec["method"] == "HF" and spec["restricted"]
         else:
             assert spec.pop(variable) == value
         fixed.append(spec)
@@ -94,7 +103,7 @@ def test_each_variable_compares_only_its_frozen_inputs(template_id):
     assert report["rows"][0]["delta_previous_hartree"] is None
     assert report["rows"][1]["delta_previous_hartree"] == pytest.approx(-0.1)
     variable = TEMPLATES[template_id][0]
-    if variable == "bond_distance":
+    if variable in {"bond_distance", "bond_angle"}:
         jobs[1]["spec"]["atoms"][1]["position"][2] += 0.1
     elif variable in {"kmesh", "mesh"}:
         jobs[1]["spec"][variable][0] += 1
@@ -216,6 +225,7 @@ def test_api_serializes_frozen_template_order_and_periodic_artifacts(tmp_path, t
 @pytest.mark.parametrize("template_id,index", [
     ("water_grid_v1", 0), ("water_grid_v1", 2),
     ("water_functional_v1", 1), ("water_functional_v1", 2),
+    ("water_angle_v1", 3), ("water_angle_v1", 7),
     ("hydrogen_dissociation_v1", 0), ("hydrogen_dissociation_v1", 4),
 ])
 def test_real_extended_molecular_samples_match_exact_direct_engine(tmp_path, template_id, index):
@@ -285,3 +295,50 @@ def test_real_extended_experiment_completes_on_durable_queue(tmp_path, template_
         retried = client.post("/api/experiments", json=payload).json()
         assert retried["id"] == experiment_id
         assert len(client.get("/api/jobs").json()) == report["total_jobs"]
+
+
+@pytest.mark.parametrize("deltas,shape", [
+    ([-1, 1, 1, 1], "valley"), ([1, 1, -1, -1], "peak"),
+    ([-1, 1, -1, 1], None), ([-1, 0, 1, 1], None), ([1, 1, 1, 1], None),
+])
+def test_signed_turning_prediction_needs_one_strict_reversal_and_complete_samples(deltas, shape):
+    record, jobs = fixture("hydrogen_dissociation_v1")
+    for job, energy in zip(jobs, np.cumsum([0, *deltas]), strict=True):
+        job["result"]["energy_hartree"] = float(energy)
+    for prediction in ["valley", "peak"]:
+        report = summarize({**record, "prediction": prediction}, jobs)
+        assert report["analysis"]["turning_pattern"] == shape
+        assert report["analysis"]["prediction_matches"] is (prediction == shape)
+    jobs[1]["status"] = "unconverged"
+    analysis = summarize({**record, "prediction": "valley"}, jobs)["analysis"]
+    assert analysis["prediction_matches"] is None and analysis["turning_pattern"] is None
+
+
+def test_water_reference_deltas_and_dipoles_require_compatible_rows():
+    record, jobs = fixture("water_angle_v1")
+    for job in jobs:
+        job["result"]["dipole_debye"] = [0.0, 3.0, 4.0]
+    rows = summarize(record, jobs)["rows"]
+    assert rows[0]["dipole_magnitude_debye"] == 5.0
+    assert rows[3]["delta_vs_104_5_kj_mol"] == 0.0
+    assert rows[4]["delta_vs_104_5_kj_mol"] == pytest.approx(-262.55, abs=0.001)
+    jobs[3]["status"] = "cancelled"
+    partial = summarize(record, jobs)
+    assert all(row["delta_vs_104_5_kj_mol"] is None for row in partial["rows"])
+    assert partial["rows"][3]["dipole_magnitude_debye"] is None
+    jobs[2]["result"]["engine"]["version"] = "mismatch"
+    assert all(row["dipole_magnitude_debye"] is None for row in summarize(record, jobs)["rows"])
+
+
+def test_functional_prediction_compares_magnitudes_and_withholds_ties_or_missing_data():
+    record, jobs = fixture("water_functional_v1")
+    record["prediction"] = "dipole_pbe0"
+    for job, x in zip(jobs, [1.937, -2.0109, 1.9828], strict=True):
+        job["result"]["dipole_debye"] = [x, 0, 0]
+    report = summarize(record, jobs)
+    assert report["analysis"]["prediction_matches"] is True
+    assert "PBE0" in str(report["analysis"]["messages"])
+    assert summarize({**record, "prediction": "lower"}, jobs)["analysis"]["prediction_matches"] is None
+    for vector in [[2.0109, 0, 0], [np.nan, 0, 0], None]:
+        jobs[2]["result"]["dipole_debye"] = vector
+        assert summarize(record, jobs)["analysis"]["prediction_matches"] is None

@@ -6,6 +6,8 @@ import {
   ArrowUp,
   Check,
   CircleHelp,
+  ChevronDown,
+  ChevronUp,
   History,
   Info,
   Layers3,
@@ -43,6 +45,11 @@ const predictionDefaults: {
 }[] = [
   { id: "lower", label: "낮아질 것 같아요", icon: ArrowDown },
   { id: "higher", label: "높아질 것 같아요", icon: ArrowUp },
+  { id: "valley", label: "낮아졌다가 높아져요", icon: ChevronDown },
+  { id: "peak", label: "높아졌다가 낮아져요", icon: ChevronUp },
+  { id: "dipole_pbe", label: "PBE", icon: Layers3 },
+  { id: "dipole_pbe0", label: "PBE0", icon: Layers3 },
+  { id: "dipole_b3lyp", label: "B3LYP", icon: Layers3 },
   { id: "unsure", label: "아직 모르겠어요", icon: CircleHelp },
 ];
 const variableLabels: Record<ExperimentVariable, string> = {
@@ -50,6 +57,7 @@ const variableLabels: Record<ExperimentVariable, string> = {
   grid_level: "적분 격자",
   functional: "함수형",
   bond_distance: "결합 거리",
+  bond_angle: "결합각",
   kmesh: "k점 격자",
   mesh: "FFT 격자",
   method: "계산 방법",
@@ -60,12 +68,25 @@ const basisDescriptions: Record<string, string> = {
   "def2-tzvp": "삼중 제타 + 편극 함수",
 };
 type Metric =
-  "energy" | "delta" | "energy_per_atom" | "delta_per_atom" | "time" | "memory";
+  | "energy"
+  | "delta"
+  | "dipole"
+  | "relative"
+  | "energy_per_atom"
+  | "delta_per_atom"
+  | "time"
+  | "memory";
 const metricLabels: Record<
   Metric,
   { label: string; axis: string; unit: string }
 > = {
   energy: { label: "전체 에너지", axis: "전체 에너지 / Eh", unit: "Eh" },
+  dipole: { label: "쌍극자 크기", axis: "쌍극자 크기 / D", unit: "D" },
+  relative: {
+    label: "104.5° 기준 에너지 차이",
+    axis: "ΔE / kJ mol⁻¹",
+    unit: "kJ/mol",
+  },
   delta: {
     label: "이전 조건과의 차이",
     axis: "E현재 − E이전 / Eh",
@@ -212,6 +233,14 @@ export default function ExperimentLab({
     experiment?.variable ??
     presentation?.variable ??
     "basis";
+  const geometryScan =
+    variable === "bond_distance" || variable === "bond_angle";
+  const showDipoles = [
+    "basis",
+    "grid_level",
+    "functional",
+    "bond_angle",
+  ].includes(variable);
   const variableLabel =
     experiment?.definition?.variable_label ??
     experiment?.variable_label ??
@@ -253,14 +282,20 @@ export default function ExperimentLab({
     displayedJob?.status === "succeeded" && displayedJob.result?.atoms
       ? displayedJob.result.atoms
       : displayedSpec?.atoms;
-  const predictions = predictionDefaults.map((item) => ({
-    ...item,
-    label:
-      currentTemplateId === "water_basis_v1"
-        ? item.label
-        : (presentation?.predictions?.find((entry) => entry.id === item.id)
-            ?.label ?? item.label),
-  }));
+  const predictions = predictionDefaults
+    .filter(({ id }) =>
+      presentation?.predictions?.length
+        ? presentation.predictions.some((entry) => entry.id === id)
+        : ["lower", "higher", "unsure"].includes(id),
+    )
+    .map((item) => ({
+      ...item,
+      label:
+        currentTemplateId === "water_basis_v1"
+          ? item.label
+          : (presentation?.predictions?.find((entry) => entry.id === item.id)
+              ?.label ?? item.label),
+    }));
 
   const refreshHistory = useCallback(async () => {
     const answer = await api<Experiment[]>("/experiments");
@@ -348,8 +383,7 @@ export default function ExperimentLab({
     };
   }, [selectedId, reload, refreshHistory]);
   useEffect(() => {
-    if (!playing || variable !== "bond_distance" || !sequenceKey.includes(","))
-      return;
+    if (!playing || !geometryScan || !sequenceKey.includes(",")) return;
     const ids = sequenceKey.split(",");
     const timer = setInterval(
       () =>
@@ -359,7 +393,7 @@ export default function ExperimentLab({
       1200,
     );
     return () => clearInterval(timer);
-  }, [playing, variable, sequenceKey]);
+  }, [playing, geometryScan, sequenceKey]);
   useEffect(() => {
     if (busy) return;
     const target = focusAfterSubmit.current;
@@ -433,7 +467,7 @@ export default function ExperimentLab({
       setPending(null);
       setSelectedId(created.id);
       setExperiment(created);
-      setMetric("energy");
+      setMetric(created.variable === "functional" ? "dipole" : "energy");
       void refreshHistory().catch(() => {});
     } catch (reason) {
       if (mounted.current) {
@@ -495,6 +529,8 @@ export default function ExperimentLab({
       if (metric === "time") return finite(row.elapsed_seconds);
       if (metric === "memory") return finite(row.peak_memory_mb);
       if (!row.comparable) return null;
+      if (metric === "dipole") return finite(row.dipole_magnitude_debye);
+      if (metric === "relative") return finite(row.delta_vs_104_5_kj_mol);
       if (metric === "energy_per_atom")
         return finite(row.energy_per_atom_hartree);
       if (metric === "delta_per_atom")
@@ -506,13 +542,13 @@ export default function ExperimentLab({
     return [
       {
         x: rows.map((row) =>
-          variable === "bond_distance" && typeof row.value === "number"
+          geometryScan && typeof row.value === "number"
             ? row.value
             : rowLabel(row),
         ),
         y: values,
         type: "scatter",
-        mode: "lines+markers",
+        mode: variable === "functional" ? "markers" : "lines+markers",
         connectgaps: false,
         line: {
           color:
@@ -525,7 +561,7 @@ export default function ExperimentLab({
         hovertemplate: `%{x}<br>%{y:.8g} ${metricLabels[metric].unit}<extra></extra>`,
       },
     ];
-  }, [rows, metric, highlight, variable]);
+  }, [rows, metric, highlight, variable, geometryScan]);
   const selectRow = useCallback(
     (index: number) => {
       if (rows[index]) {
@@ -711,7 +747,7 @@ export default function ExperimentLab({
                     atoms={displayAtoms}
                     lattice={displayedSpec.lattice}
                   />
-                  {variable === "bond_distance" && rows.length > 0 && (
+                  {geometryScan && rows.length > 0 && (
                     <div className="lab-scan-controls">
                       <label className="field">
                         표시할 계산 구조
@@ -756,7 +792,9 @@ export default function ExperimentLab({
                       {baseSpec.atoms.length}개 원자 ·{" "}
                       {variable === "bond_distance"
                         ? "결합 거리 비교"
-                        : "동일 좌표"}
+                        : variable === "bond_angle"
+                          ? "O–H 0.9572 Å 고정"
+                          : "동일 좌표"}
                     </dd>
                   </div>
                   {variable !== "method" && (
@@ -827,7 +865,7 @@ export default function ExperimentLab({
                 </dl>
                 <details className="lab-coordinate-details">
                   <summary>
-                    {variable === "bond_distance"
+                    {geometryScan
                       ? "표시한 구조의 좌표"
                       : "고정된 원자 좌표 확인"}{" "}
                     · Å
@@ -935,8 +973,9 @@ export default function ExperimentLab({
                   `${variableLabel}를 바꾸면 에너지는 어떻게 달라질까요?`}
               </h2>
               <p>
-                예상한 방향을 기록한 뒤 계산값과 비교하세요. 변화가 한
-                방향이라는 보장은 없습니다.
+                {variable === "functional"
+                  ? "쌍극자는 전하의 치우침을 나타냅니다. 가장 큰 값이 실험에 가장 가깝다는 뜻은 아닙니다."
+                  : "예상한 방향을 기록한 뒤 계산값과 비교하세요. 변화가 한 방향이라는 보장은 없습니다."}
               </p>
               <div className="lab-prediction-options">
                 {predictions.map(({ id, label, icon: Icon }) => (
@@ -1098,7 +1137,12 @@ export default function ExperimentLab({
                 onChange={(event) => setMetric(event.target.value as Metric)}
               >
                 {Object.entries(metricLabels)
-                  .filter(([key]) => crystal || !key.includes("per_atom"))
+                  .filter(
+                    ([key]) =>
+                      (crystal || !key.includes("per_atom")) &&
+                      (key !== "dipole" || showDipoles) &&
+                      (key !== "relative" || variable === "bond_angle"),
+                  )
                   .map(([key, value]) => (
                     <option key={key} value={key}>
                       {crystal && key === "energy"
@@ -1129,7 +1173,11 @@ export default function ExperimentLab({
                     : metric === "time" || metric === "memory"
                       ? "이 실행에서 측정한 프로세스 비용입니다. 하드웨어와 실행 상황에 따라 달라지며, 메모리 예산과 실제 peak RSS는 다릅니다."
                       : "수렴하고 비교 조건이 일치하는 계산값을 표시합니다. 미완료·미수렴·비교 불가 항목을 0으로 표시하지 않습니다."}
-                  {variable === "bond_distance" &&
+                  {variable === "functional" &&
+                    " 함수형에는 정해진 순서가 없습니다. 전체 에너지로 정확도 순위를 매길 수 없습니다."}
+                  {variable === "bond_angle" &&
+                    " ΔE는 각 구조에서 104.5°의 에너지를 뺀 값입니다. 직선 구조는 비교를 위한 가정입니다."}
+                  {geometryScan &&
                     " 점이나 표의 조건을 선택하면 해당 입력 구조를 확인할 수 있습니다. 점 사이의 선은 눈금 안내이며 계산한 중간 구조가 아닙니다."}
                 </p>
                 <div
@@ -1143,6 +1191,10 @@ export default function ExperimentLab({
                       <tr>
                         <th>{variableLabel}</th>
                         <th>상태</th>
+                        {showDipoles && <th>쌍극자 / D</th>}
+                        {variable === "bond_angle" && (
+                          <th>104.5° 기준 ΔE / kJ mol⁻¹</th>
+                        )}
                         <th>기저 함수</th>
                         <th>SCF 반복</th>
                         <th>{crystal ? "셀 에너지 / Eh" : "에너지 / Eh"}</th>
@@ -1190,6 +1242,20 @@ export default function ExperimentLab({
                                 </details>
                               )}
                           </td>
+                          {showDipoles && (
+                            <td>
+                              {row.comparable
+                                ? fixed(row.dipole_magnitude_debye, 6)
+                                : "—"}
+                            </td>
+                          )}
+                          {variable === "bond_angle" && (
+                            <td>
+                              {row.comparable
+                                ? fixed(row.delta_vs_104_5_kj_mol, 3)
+                                : "—"}
+                            </td>
+                          )}
                           <td>{finite(row.basis_functions) ?? "—"}</td>
                           <td>{finite(row.iteration_count) ?? "—"}</td>
                           <td data-testid="experiment-energy">

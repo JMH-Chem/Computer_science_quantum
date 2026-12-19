@@ -9,7 +9,8 @@ import {
   Settings2,
 } from "lucide-react";
 import { ExampleFinder, SettingsLinks } from "./WorkbenchGuide";
-import { api } from "./api";
+import { api, apiErrorText } from "./api";
+import { spinAdvisory } from "./spinAdvisory";
 import { initialAnalysis } from "./Analysis";
 import { initialEmission } from "./Emission";
 import { PopulationSettings, validatePopulation } from "./Population";
@@ -134,6 +135,10 @@ export default function Settings({
     basisError,
   } = draft;
   const { basis, atoms } = currentInput;
+  const spinNote =
+    !coordinateError &&
+    spec.domain === "molecule" &&
+    spinAdvisory(atoms, spec.charge, spec.spin);
   const [basisSearch, setBasisSearch] = useState(""),
     [bases, setBases] = useState<CatalogItem[]>([]);
   const [importing, setImporting] = useState(false);
@@ -246,7 +251,11 @@ export default function Settings({
         kmesh: [1, 1, 1],
       });
     } catch (e) {
-      onError(String(e));
+      onError(
+        e instanceof SyntaxError
+          ? "JSON 파일을 읽을 수 없습니다. 저장한 입력이나 결과 파일을 확인해 주세요."
+          : apiErrorText(e),
+      );
     } finally {
       setImporting(false);
     }
@@ -772,6 +781,25 @@ export default function Settings({
                 </small>
               )}
             </label>
+          </div>
+        )}
+        {spinNote && (
+          <div className="spin-advisory" role="status">
+            <strong>전자 상태 확인</strong>
+            <p>{spinNote}</p>
+            {spec.task === "single_point" &&
+              ["HF", "DFT"].includes(spec.method) &&
+              !spec.solvent &&
+              !spec.dispersion && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => update({ spin: 2, restricted: false })}
+                >
+                  삼중항 예시 적용 · 스핀 2
+                </button>
+              )}
           </div>
         )}
         {spinResponse && (

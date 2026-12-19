@@ -1,4 +1,6 @@
 import WorkflowChart, { workflowMetric } from "./WorkflowChart";
+import { basisSummary, convergenceLabel } from "./convergence";
+import { spinAdvisory } from "./spinAdvisory";
 import MaterialBalance from "./MaterialBalance";
 import ReactionBalance from "./ReactionBalance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -115,8 +117,7 @@ const tabs: { id: Tab; label: string }[] = [
 function jobStatusLabel(job: Job) {
   if (job.status === "succeeded" && job.spec.task === "analysis") {
     const data = job.result?.analysis;
-    if (data?.kind === "convergence")
-      return data.passed ? "허용 차이 이내" : "추가 세분 필요";
+    if (data?.kind === "convergence") return convergenceLabel(data);
     return "분석 완료";
   }
   return statusLabels[job.status] ?? job.status;
@@ -138,7 +139,10 @@ export default function App() {
     const saved = localStorage.getItem("quantum-lab.view");
     return saved === "lab" || saved === "guide" ? saved : "workbench";
   });
-  const [openHydrogenExperiment, setOpenHydrogenExperiment] = useState(false);
+  const [guidedExperiment, setGuidedExperiment] = useState<{
+    id: string;
+    name: string;
+  }>();
   const [pristineDraft, setPristineDraft] = useState(true);
   const moveViewFocus = useRef<"top" | "result" | null>(null);
   const workbenchTitle = useRef<HTMLHeadingElement>(null);
@@ -602,7 +606,15 @@ export default function App() {
   const geometry = geometryStep >= 0 ? optimization[geometryStep] : undefined;
   const atoms = geometry?.atoms ?? result?.atoms ?? activeSpec.atoms,
     lattice = geometry?.lattice ?? result?.lattice ?? activeSpec.lattice;
+  const spinNote =
+    job?.spec.domain === "molecule" &&
+    spinAdvisory(job.spec.atoms, job.spec.charge, job.spec.spin);
   const headline = workflowMetric(result);
+  const checkConditions =
+    result?.analysis?.kind === "convergence" &&
+    (!result.analysis.passed ||
+      (result.analysis.axis === "basis" &&
+        result.analysis.distinct_settings == null));
   const energy =
     result?.energy_hartree ??
     (["population", "analysis", "emission", "pes_scan"].includes(
@@ -652,7 +664,7 @@ export default function App() {
             className={view === "lab" ? "active" : ""}
             aria-current={view === "lab" ? "page" : undefined}
             onClick={() => {
-              setOpenHydrogenExperiment(false);
+              setGuidedExperiment(undefined);
               openView("lab");
             }}
           >
@@ -744,20 +756,23 @@ export default function App() {
               : undefined
           }
           onOpenLiveExperiment={() => {
-            setOpenHydrogenExperiment(true);
+            setGuidedExperiment({
+              id: HYDROGEN_EXPERIMENT_ID,
+              name: "수소 분자의 결합 거리 비교",
+            });
+            openView("lab");
+          }}
+          onOpenWaterExperiment={() => {
+            setGuidedExperiment({
+              id: "water_angle_v1",
+              name: "물의 결합각과 쌍극자",
+            });
             openView("lab");
           }}
         />
       ) : view === "lab" ? (
         <ExperimentLab
-          initialTemplate={
-            openHydrogenExperiment
-              ? {
-                  id: HYDROGEN_EXPERIMENT_ID,
-                  name: "수소 분자의 결합 거리 비교",
-                }
-              : undefined
-          }
+          initialTemplate={guidedExperiment}
           onOpenJob={openSavedJob}
         />
       ) : (
@@ -940,9 +955,7 @@ export default function App() {
                   <span className="metric-detail">
                     {espresso
                       ? `평면파 · ${activeSpec.qe_ecutwfc_ry ?? 40} / ${activeSpec.qe_ecutrho_ry ?? 320} Ry`
-                      : typeof activeSpec.basis === "string"
-                        ? activeSpec.basis
-                        : "원소별 기저"}{" "}
+                      : basisSummary(activeSpec)}{" "}
                     · {taskLabels[activeSpec.task]}
                   </span>
                 </div>
@@ -951,12 +964,12 @@ export default function App() {
                     <Radio size={14} /> 실행 상태
                   </span>
                   <div
-                    className={`status-value ${job?.status ?? "idle"}`}
+                    className={`status-value ${checkConditions ? "review" : (job?.status ?? "idle")}`}
                     data-testid="job-status"
                   >
                     {running ? (
                       <LoaderCircle className="spin" size={17} />
-                    ) : job?.status === "succeeded" ? (
+                    ) : job?.status === "succeeded" && !checkConditions ? (
                       <Check size={17} />
                     ) : (
                       <span className="status-dot" />
@@ -1014,6 +1027,11 @@ export default function App() {
                 <strong>계산 진단</strong>
                 {job.error}
               </div>
+            )}
+            {spinNote && (
+              <aside className="spin-advisory" aria-label="전자 상태 확인">
+                {spinNote}
+              </aside>
             )}
             {!!result?.warnings?.length && (
               <details className="result-notes">

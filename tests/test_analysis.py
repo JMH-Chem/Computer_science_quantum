@@ -178,3 +178,43 @@ def test_report_distinguishes_analysis_completion_from_property_convergence(tmp_
     page = report_html(dict(id="test", created_at="2026-12-13", name="water", spec=spec, status="succeeded",
                             result=result), [])
     assert "물성별 수렴 검사" in page and "6-31g*" in page and "False" in page
+
+
+@pytest.mark.science
+@pytest.mark.parametrize("values,count,passed", [
+    (["6-31g", "6-31g*"], 1, None),
+    (["6-31g", "6-31g**"], 2, False),
+    (["6-31g", "6-31g**", "6-31g*", "def2-tzvp"], 3, False),
+])
+def test_hydrogen_convergence_uses_resolved_definitions(tmp_path, values, count, passed):
+    import csv
+
+    from quantum_lab.reports import report_html
+
+    job_id = "basis-review"
+    spec = {**example("h2"), "basis": "def2-svp", "task": "analysis",
+            "analysis": dict(kind="convergence", axis="basis", values=values, observable="energy", tolerance=0.1)}
+    result = run(spec, lambda *_: None, tmp_path, job_id=job_id)
+    data = result["analysis"]
+    assert data["distinct_settings"] == count
+    assert data["checked_intervals"] == count - 1
+    assert data["passed"] is passed
+    assert [r["setting"] for r in data["rows"]] == values
+    assert all(r["duplicate_of"] is None for r in data["rows"] if r["setting"] != "6-31g*")
+    if "6-31g*" in values:
+        duplicate = data["rows"][values.index("6-31g*")]
+        assert duplicate["duplicate_of"] == "6-31g"
+        assert duplicate["delta"] is None and duplicate["within_tolerance"] is None
+    if "6-31g**" in values:
+        assert data["rows"][1]["delta"] == pytest.approx(2.848, abs=0.001)
+    if count == 3:
+        assert data["rows"][-1]["compared_to"] == "6-31g**"
+        assert data["rows"][-1]["delta"] == abs(data["rows"][-1]["value"] - data["rows"][1]["value"])
+    page = report_html(dict(id=job_id, created_at="2026-12-20", name="H2", spec=spec, status="succeeded",
+                            result=result), [])
+    assert " → ".join(values) in page and "def2-svp" not in page.split("<h2>전체 입력</h2>")[0]
+    assert ("판정 보류" in page) == (passed is None)
+    with (tmp_path / "analysis.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len(values)
+    assert all(r["job_id"] == job_id and r["unit"] == "kcal/mol" and float(r["tolerance"]) == 0.1 for r in rows)

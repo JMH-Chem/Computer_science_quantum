@@ -9,6 +9,7 @@ import math
 from copy import deepcopy
 
 import numpy as np
+from scipy.constants import Avogadro, physical_constants
 
 from .examples import examples
 from .models import JobSpec
@@ -16,7 +17,11 @@ from .storage import TERMINAL
 
 TEMPLATE_ID = "water_basis_v1"
 BASES = ("sto-3g", "def2-svp", "def2-tzvp")
-INTERPRETATION_VERSION = "2"
+INTERPRETATION_VERSION = "3"
+WATER_ANGLES = (90, 95, 100, 104.5, 110, 120, 150, 180)
+WATER_BOND_ANGSTROM = 0.9572
+EH_KJ_MOL = physical_constants["Hartree energy"][0] * Avogadro / 1000
+DIPOLE_PREDICTIONS = {"dipole_pbe": "PBE", "dipole_pbe0": "PBE0", "dipole_b3lyp": "B3LYP"}
 PROVENANCE_KEYS = ("basis_provider", "basis_provider_version", "libxc_version", "numpy_version")
 
 
@@ -37,7 +42,7 @@ def _configs() -> list[dict]:
              next="에너지뿐 아니라 관심 물성에 필요한 허용오차를 정하고, 더 큰 격자와 기저의 영향을 각각 검토하세요."),
         dict(id="water_functional_v1", example="water", variable="functional", variable_label="교환·상관 함수형",
              values=["PBE", "PBE0", "B3LYP"], labels=["PBE", "PBE0", "B3LYP"],
-             title="함수형이 다르면 무엇이 달라질까?", question="구조와 기저가 같아도 교환·상관 근사가 다르면 어떤 결과를 얻을까요?",
+             title="함수형이 다르면 무엇이 달라질까?", question="같은 물 분자의 쌍극자 크기를 가장 크게 계산하는 함수형은 무엇일까요?",
              description="같은 물 구조, def2-SVP, 적분 격자 3에서 PBE·PBE0·B3LYP를 비교합니다.",
              limit="서로 다른 함수형은 서로 다른 에너지 근사입니다. 전체 에너지가 더 낮다는 이유로 더 정확하거나 우수한 함수형이라고 순위를 매길 수 없습니다. 관심 물성을 실험 또는 적절한 기준 계산과 비교해야 합니다.",
              next="함수형마다 dipole과 궤도 간격도 비교하고, 비교할 물리량과 신뢰할 기준값을 먼저 정하세요."),
@@ -47,6 +52,12 @@ def _configs() -> list[dict]:
              description="RHF/STO-3G를 고정하고 H–H 거리 5개에서 독립적인 단일점 계산을 실행합니다.",
              limit="이 곡선은 정해진 거리에서 계산한 점들의 연결이며 실제 시간 운동이나 구조 최적화가 아닙니다. 멀리 떨어진 H₂는 다중참조 성격이 커져 제한 HF의 해리 극한이 잘못될 수 있습니다.",
              next="최저 에너지 표본이 정확한 평형 결합 길이는 아닙니다. 최소점 주변을 더 촘촘히 계산하거나 구조 최적화와 상관 방법을 비교하세요."),
+        dict(id="water_angle_v1", example="water", variable="bond_angle", variable_label="H–O–H 결합각 / °",
+             values=list(WATER_ANGLES), labels=[f"{value}°" for value in WATER_ANGLES],
+             title="물을 일자로 펴면 극성은 어떻게 변할까?", question="두 O–H 길이를 고정하고 각도를 펼 때 전체 에너지는 어떻게 변할까요?",
+             description="두 O–H 길이를 0.9572 Å로 고정하고 RHF/STO-3G로 여덟 구조의 에너지와 쌍극자를 계산합니다.",
+             limit="180°는 대칭을 알아보기 위해 가정한 구조입니다. 결합 길이를 고정한 여덟 표본의 최저점만으로 실제 물의 평형각을 정할 수 없습니다.",
+             next="104.5°와 180°의 쌍극자와 에너지를 따로 비교해 보세요. 각 계산의 물성·전하에서 부분 전하도 확인할 수 있습니다."),
         dict(id="diamond_kmesh_v1", example="diamond", variable="kmesh", variable_label="k점 격자",
              values=[[1, 1, 1], [2, 2, 2], [3, 3, 3]], labels=["Γ · 1×1×1", "2×2×2", "3×3×3"],
              title="결정의 k점을 늘리면?", question="Brillouin zone을 더 많은 k점으로 적분하면 단위격자 에너지는 어떻게 달라질까요?",
@@ -79,13 +90,20 @@ def build_specs(template_id: str, name: str) -> list[dict]:
     config = _config(template_id)
     base = deepcopy(next(example["spec"] for example in examples() if example["id"] == config["example"]))
     base.update(grid_level=3, threads=1, conv_tol=1e-9, max_cycle=80, task="single_point")
-    if config["variable"] == "method":
+    if config["variable"] in {"method", "bond_angle"}:
         base.update(basis="sto-3g", method="HF", restricted=True, spin=0)
     specs = []
     for value, label in zip(config["values"], config["labels"], strict=True):
         spec = deepcopy(base)
         if config["variable"] == "bond_distance":
             spec["atoms"][1]["position"] = [0, 0, value]
+        elif config["variable"] == "bond_angle":
+            # Match the browser's waterGeometry coordinates, including XYZ rounding.
+            half = math.radians(value / 2)
+            x = round(WATER_BOND_ANGSTROM * math.sin(half), 8)
+            z = round(WATER_BOND_ANGSTROM * math.cos(half), 8)
+            spec["atoms"] = [{"symbol": "O", "position": [0, 0, 0]},
+                             {"symbol": "H", "position": [-x, 0, z]}, {"symbol": "H", "position": [x, 0, z]}]
         else:
             spec[config["variable"]] = deepcopy(value)
         spec["name"] = f"{name[:85]} · {label}"
@@ -93,10 +111,22 @@ def build_specs(template_id: str, name: str) -> list[dict]:
     return specs
 
 
+def prediction_options(template_id: str) -> list[dict]:
+    variable = _config(template_id)["variable"]
+    if variable == "functional":
+        choices = list(DIPOLE_PREDICTIONS.items())
+    else:
+        choices = [("lower", "에너지가 낮아질 것 같아요"), ("higher", "에너지가 높아질 것 같아요")]
+    if variable in {"bond_distance", "bond_angle"}:
+        choices.extend([("valley", "낮아졌다가 높아져요"), ("peak", "높아졌다가 낮아져요")])
+    return [{"id": key, "label": label} for key, label in [*choices, ("unsure", "아직 모르겠어요")]]
+
+
 def _presentation(config: dict, specs: list[dict]) -> dict:
     variable, domain = config["variable"], specs[0]["domain"]
     fixed = {"basis": "구조·전하·스핀·PBE·수치 격자·SCF 기준",
              "grid_level": "구조·기저·PBE·SCF 기준", "functional": "구조·기저·적분 격자·SCF 기준",
+             "bond_angle": "두 O–H 길이 0.9572 Å·전하·스핀·RHF·기저·SCF 기준",
              "bond_distance": "원소·전하·스핀·RHF·기저·SCF 기준", "kmesh": "구조·PBE·기저·가상퍼텐셜·FFT 격자·SCF 기준",
              "mesh": "구조·PBE·기저·가상퍼텐셜·k점·SCF 기준", "method": "구조·STO-3G 기저·전하·스핀·수렴 기준"}[variable]
     return {
@@ -105,11 +135,7 @@ def _presentation(config: dict, specs: list[dict]) -> dict:
         "variable": variable, "variable_label": config["variable_label"],
         "values": deepcopy(config["values"]), "labels": config["labels"].copy(),
         "bases": [deepcopy(spec["basis"]) for spec in specs], "fixed_spec": deepcopy(specs[0]),
-        "predictions": [
-            {"id": "lower", "label": "에너지가 낮아질 것 같아요"},
-            {"id": "higher", "label": "에너지가 높아질 것 같아요"},
-            {"id": "unsure", "label": "아직 모르겠어요"},
-        ],
+        "predictions": prediction_options(config["id"]),
         "lessons": [
             {"title": "01 · 예측하기", "body": config["question"] + " 예상은 계산값을 바꾸지 않습니다."},
             {"title": "02 · 한 가지 조건만 바꾸기", "body": f"{fixed}을 고정하고 {config['variable_label']}만 바꿉니다. 한 번에 한 작업씩 CPU에서 실행합니다."},
@@ -117,7 +143,7 @@ def _presentation(config: dict, specs: list[dict]) -> dict:
             {"title": "04 · 해석하기", "body": config["limit"]},
         ],
         "units": {"coordinates": "angstrom", "energy": "hartree", "delta_energy": "hartree",
-                  "energy_per_atom": "hartree/atom", "elapsed_seconds": "s", "peak_memory_mb": "MiB"},
+                  "energy_per_atom": "hartree/atom", "dipole": "debye", "angle": "degree", "elapsed_seconds": "s", "peak_memory_mb": "MiB"},
         "references": ["https://pyscf.org/user/pbc/scf.html"] if domain == "crystal" else
                       ["https://www.basissetexchange.org/", "https://pyscf.org/user/dft.html",
                        "https://pyscf.org/user/post_hf.html"],
@@ -181,6 +207,24 @@ def _signature(result: dict) -> tuple | None:
     return values if all(isinstance(value, str) and value for value in values) else None
 
 
+def _dipole_magnitude(result: dict):
+    vector = result.get("dipole_debye")
+    if isinstance(vector, list) and len(vector) == 3 and all(_finite(x) is not None for x in vector):
+        return _finite(math.hypot(*vector))
+    return None
+
+
+def _turning_pattern(deltas: list[float]) -> str | None:
+    # A single reversal is stronger evidence than a generic mixed sign.
+    # Flat intervals, repeated reversals and monotone runs do not qualify.
+    if not deltas or 0 in deltas:
+        return None
+    signs = [value > 0 for value in deltas]
+    if sum(a != b for a, b in zip(signs, signs[1:])) == 1:
+        return "peak" if signs[0] else "valley"
+    return None
+
+
 def summarize(experiment: dict, jobs: list[dict]) -> dict:
     """Report exactly the persisted ordered inputs; failed neighbors leave gaps."""
     record = {key: deepcopy(value) for key, value in experiment.items() if key != "request_payload"}
@@ -209,11 +253,14 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
         if reason is None:
             signatures.add(_signature(result))
         count = len(expected["atoms"])
+        dipole = _dipole_magnitude(result) if definition["variable"] in {
+            "bond_angle", "functional", "basis", "grid_level"
+        } else None
         rows.append({
             "ordinal": index, "job_id": job.get("id"), "basis": expected["basis"],
             "label": labels[index], "value": deepcopy(values[index]), "status": status,
             "comparable": reason is None, "energy_hartree": energy if reason is None else None,
-            "delta_previous_hartree": None,
+            "delta_previous_hartree": None, "dipole_magnitude_debye": dipole if reason is None else None,
             "energy_per_atom_hartree": energy / count if reason is None and count else None,
             "delta_previous_per_atom_hartree": None,
             "basis_functions": _positive(result.get("basis_functions"), integer=True),
@@ -225,13 +272,19 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
 
     if len(signatures) > 1:
         for row in rows:
-            row.update(comparable=False, energy_hartree=None, energy_per_atom_hartree=None,
+            row.update(comparable=False, energy_hartree=None, energy_per_atom_hartree=None, dipole_magnitude_debye=None,
                        comparison_note="엔진 또는 라이브러리 버전이 서로 달라 직접 비교에서 제외했습니다.")
     for index, row in enumerate(rows):
         if index and row["comparable"] and rows[index - 1]["comparable"]:
             row["delta_previous_hartree"] = row["energy_hartree"] - rows[index - 1]["energy_hartree"]
             row["delta_previous_per_atom_hartree"] = row["energy_per_atom_hartree"] - rows[index - 1]["energy_per_atom_hartree"]
 
+    if definition["variable"] == "bond_angle":
+        reference = next(row for row in rows if row["value"] == 104.5)
+        for row in rows:
+            row.update(angle_degrees=row["value"], oh_length_angstrom=WATER_BOND_ANGSTROM,
+                       delta_vs_104_5_kj_mol=(row["energy_hartree"] - reference["energy_hartree"]) * EH_KJ_MOL
+                       if row["comparable"] and reference["comparable"] else None)
     total = len(expected_specs)
     completed = sum(row["status"] in TERMINAL for row in rows)
     successful = sum(row["status"] == "succeeded" for row in rows)
@@ -243,19 +296,42 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
                   else "completed_with_issues")
     else:
         status = "running" if completed or any(row["status"] == "running" for row in rows) else "queued"
-    trend, total_change = None, None
+    trend, total_change, turning, matches = None, None, None, None
+    variable = definition["variable"]
+    prediction = record.get("prediction")
     if comparable:
         deltas = [row["delta_previous_hartree"] for row in rows[1:]]
         trend = ("unchanged" if all(d == 0 for d in deltas)
                  else "decreased" if all(d <= 0 for d in deltas)
                  else "increased" if all(d >= 0 for d in deltas) else "mixed")
         total_change = rows[-1]["energy_hartree"] - rows[0]["energy_hartree"]
+        if variable in {"bond_distance", "bond_angle"}:
+            turning = _turning_pattern(deltas)
 
     messages = []
     if comparable:
         trend_text = {"decreased": "순서대로 낮아졌습니다", "increased": "순서대로 높아졌습니다",
                       "mixed": "증가와 감소가 함께 나타났습니다", "unchanged": "동일하게 나타났습니다"}[trend]
-        messages.append({"kind": "observation", "text": f"이번 계산에서 {definition['variable_label']}을 바꿨을 때 전체 에너지는 {trend_text}."})
+        if variable == "functional":
+            messages.append({"kind": "observation", "text": (
+                "함수형은 표에 나열한 순서로 비교합니다. 전체 에너지로 함수형의 정확도 순위를 정할 수 없습니다.")})
+            if all(row["dipole_magnitude_debye"] is not None for row in rows):
+                ranked = sorted(rows, key=lambda row: row["dipole_magnitude_debye"], reverse=True)
+                largest = ranked[0]
+                if largest["dipole_magnitude_debye"] - ranked[1]["dipole_magnitude_debye"] > 1e-6:
+                    messages.append({"kind": "observation", "text": (
+                        f"쌍극자는 {largest['label']}에서 {largest['dipole_magnitude_debye']:.6f} D로 가장 큽니다. "
+                        "어느 값이 실험에 가까운지는 별도 자료로 확인하세요.")})
+                    if prediction in DIPOLE_PREDICTIONS:
+                        matches = DIPOLE_PREDICTIONS[prediction] == largest["value"]
+                else:
+                    messages.append({"kind": "observation", "text": "가장 큰 두 쌍극자의 차이가 0.000001 D 이하여서 예측 판정을 보류합니다."})
+            else:
+                messages.append({"kind": "observation", "text": "쌍극자 기록이 부족해 예측 판정을 보류합니다."})
+        else:
+            if turning:
+                trend_text = "낮아졌다가 높아졌습니다" if turning == "valley" else "높아졌다가 낮아졌습니다"
+            messages.append({"kind": "observation", "text": f"이번 계산에서 {definition['variable_label']} 조건을 바꾸자 전체 에너지는 {trend_text}."})
         if total > 1:
             messages.append({"kind": "observation", "text": (
                 f"{labels[-2]} → {labels[-1]}의 ΔE는 {rows[-1]['delta_previous_hartree']:+.9f} Eh입니다. "
@@ -267,13 +343,26 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
         if definition["variable"] == "bond_distance":
             lowest = min(rows, key=lambda row: row["energy_hartree"])
             messages.append({"kind": "observation", "text": f"계산한 표본 중 최저 에너지는 {lowest['label']}에서 나타났습니다. 표본 사이의 최소점이나 평형 결합 길이를 계산한 것은 아닙니다."})
-        if record.get("prediction") in {"lower", "higher"}:
-            matches = {"lower": "decreased", "higher": "increased"}[record["prediction"]] == trend
+        if variable == "bond_angle":
+            lowest = min(rows, key=lambda row: row["energy_hartree"])
+            messages.append({"kind": "observation", "text": (
+                f"O–H 길이를 고정한 표본 중 에너지가 가장 낮은 각도는 {lowest['label']}입니다. "
+                "실제 평형각을 구하려면 결합 길이도 함께 바꾸어 최적화해야 합니다.")})
+            bent, straight = (next(row for row in rows if row["value"] == angle) for angle in (104.5, 180))
+            if bent["dipole_magnitude_debye"] is not None and straight["dipole_magnitude_debye"] is not None:
+                messages.append({"kind": "observation", "text": (
+                    f"104.5°에서 180°로 펴면 쌍극자 크기는 {bent['dipole_magnitude_debye']:.4f} D에서 "
+                    f"{straight['dipole_magnitude_debye']:.4f} D로 변합니다. 직선에서는 두 O–H 결합의 극성이 반대 방향으로 상쇄됩니다.")})
+        if variable != "functional" and prediction in {"lower", "higher"}:
+            matches = {"lower": "decreased", "higher": "increased"}[prediction] == trend
+        elif prediction in {"valley", "peak"}:
+            matches = prediction == turning
+        if matches is not None:
             messages.append({"kind": "observation", "text": (
                 "이번 관찰은 선택한 예상 방향과 일치합니다." if matches
                 else "이번 관찰은 선택한 예상 방향과 일치하지 않습니다. 실제 결과를 기준으로 가정을 다시 살펴보세요.")})
     else:
-        messages.append({"kind": "observation", "text": f"{total}개 중 비교 가능한 최종 결과는 {valid}개입니다. 대기·미수렴·취소·조건 불일치 값은 비교에서 제외합니다."})
+        messages.append({"kind": "observation", "text": f"{total}개 중 비교 가능한 최종 결과는 {valid}개입니다. 대기·미수렴·취소·조건 불일치 값은 비교에서 제외합니다. 예측 판정은 보류합니다."})
     messages.extend([
         {"kind": "limit", "text": "SCF 수렴은 선택한 표현과 방법 안에서 수치 풀이가 수렴했다는 뜻입니다. 이 비교만으로 기저·격자·k점 수렴이나 실험값의 정확도를 인증하지 않습니다."},
         {"kind": "limit", "text": definition["limit"]},
@@ -287,7 +376,8 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
         active_job_id=next((row["job_id"] for row in rows if row["status"] == "running"), None),
         rows=rows, jobs=deepcopy(jobs),
         analysis={"valid_count": valid, "total_count": total, "complete": complete, "comparable": comparable,
-                  "energy_trend": trend, "last_step_delta_hartree": rows[-1]["delta_previous_hartree"] if rows else None,
+                  "energy_trend": trend, "turning_pattern": turning, "prediction_matches": matches,
+                  "last_step_delta_hartree": rows[-1]["delta_previous_hartree"] if rows else None,
                   "total_change_hartree": total_change, "messages": messages,
                   "interpretation_version": INTERPRETATION_VERSION},
     )

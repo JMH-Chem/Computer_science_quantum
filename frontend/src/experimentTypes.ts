@@ -1,11 +1,20 @@
 import type { Domain, Job, Spec } from "./types";
 
-export type Prediction = "lower" | "higher" | "unsure";
+export type Prediction =
+  | "lower"
+  | "higher"
+  | "valley"
+  | "peak"
+  | "dipole_pbe"
+  | "dipole_pbe0"
+  | "dipole_b3lyp"
+  | "unsure";
 export type ExperimentVariable =
   | "basis"
   | "grid_level"
   | "functional"
   | "bond_distance"
+  | "bond_angle"
   | "kmesh"
   | "mesh"
   | "method";
@@ -47,6 +56,8 @@ export interface ExperimentRow {
   comparable: boolean;
   comparison_note?: string | null;
   energy_hartree: number | null;
+  dipole_magnitude_debye?: number | null;
+  delta_vs_104_5_kj_mol?: number | null;
   delta_previous_hartree: number | null;
   energy_per_atom_hartree?: number | null;
   delta_previous_per_atom_hartree?: number | null;
