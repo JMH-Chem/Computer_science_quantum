@@ -18,7 +18,9 @@ async function finishedJob(page: Page) {
 }
 async function downloadText(page: Page, label: string) {
   const promise = page.waitForEvent("download");
-  await page.getByRole("link", { name: label, exact: true }).click();
+  if (label === "에너지 비교 CSV")
+    await page.getByRole("button", { name: label, exact: true }).click();
+  else await page.getByRole("link", { name: label, exact: true }).click();
   const download = await promise;
   return readFile((await download.path())!, "utf8");
 }
@@ -302,12 +304,15 @@ test("comparison diagnostics (UI fixtures): changed model, geometry and unconver
   const baseline = fixture("1", "기준 fixture", -1);
   const compatible = fixture("2", "다른 기저 fixture", -1.1);
   compatible.spec.basis = "def2-svp";
+  compatible.spec.conv_tol = 1e-3;
+  compatible.spec.max_cycle = 45;
   const geometry = fixture("3", "다른 구조 fixture", -1.2);
   geometry.spec.atoms[1].position[2] = 1.2;
   geometry.result.atoms[1].position[2] = 1.2;
   const method = fixture("4", "다른 방법 fixture", -1.3);
   method.spec.method = "DFT";
   const failed = fixture("5", "미수렴 fixture", -1.4);
+  failed.spec.name = "=미수렴 fixture";
   failed.status = "unconverged";
   failed.result.converged = false;
   const missingVersion = fixture("6", "버전 누락 fixture", -1.5);
@@ -337,20 +342,52 @@ test("comparison diagnostics (UI fixtures): changed model, geometry and unconver
   await openWorkbench(page);
   await expect(page.getByTestId("job-status")).toContainText("수렴 완료");
   await page.getByRole("button", { name: "계산 비교", exact: true }).click();
+  const comparison = page.getByRole("region", { name: "에너지 비교표" });
   const rows = page.getByTestId("job-comparison").locator("tbody tr");
   await expect(rows).toHaveCount(2);
+  await expect(rows.first()).not.toContainText("DFT grid");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect
+    .poll(() => comparison.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await expect(rows.filter({ hasText: "다른 기저 fixture" })).toContainText(
+    "SCF 1e-3 Eh · 최대 45회",
+  );
+  await expect(rows.first()).toContainText(baseline.id.slice(0, 8));
+  await page.getByRole("button", { name: "계산 기록 열기" }).click();
+  const history = page
+    .locator(".history-job")
+    .filter({ hasText: "다른 기저 fixture" });
+  await expect(history).toContainText(compatible.id.slice(0, 8));
+  await expect(history).toContainText("SCF 1e-3 Eh");
+  await page.getByRole("button", { name: "계산 기록 닫기" }).click();
+  const filtered = await downloadText(page, "에너지 비교 CSV");
+  expect(filtered.trim().split(/\r?\n/)).toHaveLength(3);
+  expect(filtered).toContain("scf_tolerance_hartree");
+  expect(filtered).toContain("reference_job_id");
+  expect(filtered).toContain(compatible.id);
+  expect(filtered).not.toContain(failed.id);
+  expect(filtered).toContain("0.001,45,");
+  expect(filtered).toContain("-0.10000000");
   await expect(
-    rows.filter({ hasText: "다른 기저 fixture" }).locator("td").nth(8),
+    rows
+      .filter({ hasText: "다른 기저 fixture" })
+      .getByTestId("comparison-delta"),
   ).toHaveText("-0.100000000");
   await page.getByLabel("비교 가능한 계산만 보기").uncheck();
   await expect(rows).toHaveCount(7);
+  const all = await downloadText(page, "에너지 비교 CSV");
+  expect(all.trim().split(/\r?\n/)).toHaveLength(8);
+  expect(all).toContain("'=미수렴 fixture");
+  expect(all).toContain(',"false","최종 수렴 에너지 없음"');
+  expect(all).toContain(',"false","최종 구조·원자 순서가 다름');
   for (const name of [
     "다른 구조 fixture",
     "다른 방법 fixture",
     "미수렴 fixture",
   ]) {
     await expect(
-      rows.filter({ hasText: name }).locator("td").nth(8),
+      rows.filter({ hasText: name }).getByTestId("comparison-delta"),
     ).toHaveText("—");
   }
 });

@@ -3,10 +3,14 @@
 import json
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from pyscf import fci, gto, lib, scf
 from scipy.optimize import minimize_scalar
+
+from quantum_lab.engines import molecular
+from quantum_lab.experiment_science import WATER_ANGLES, build_specs
 
 ROOT = Path(__file__).resolve().parents[1]
 DISTANCES = [0.3, 0.403, 0.5, 0.71223, 0.74, 0.9531, 1.246, 1.9, 2.15, 2.995, 3.0]
@@ -32,7 +36,7 @@ PROGRAM = r"""
 import {readFileSync} from "node:fs";
 import {runRHF} from "./frontend/src/browserLab/rhf.ts";
 import {hydrogen,hydrogenMinimum,emission} from "./frontend/src/browserLab/hydrogen.ts";
-import {readGeometry,toXYZ} from "./frontend/src/browserLab/geometry.ts";
+import {readGeometry,toXYZ,waterAngles,waterGeometry} from "./frontend/src/browserLab/geometry.ts";
 import assert from "node:assert/strict";
 const {distances,molecules} = JSON.parse(readFileSync(0,"utf8"));
 const runs = {};
@@ -50,6 +54,10 @@ for(const d of [0,-1,NaN,3.1]) assert.throws(()=>hydrogen(d));
 for(const [i,j] of [[3,3],[4,0],[0,2],[2.5,1],[13,3]])assert.throws(()=>emission(i,j));
 console.log(JSON.stringify({
   runs,points:distances.map(hydrogen),
+  water:waterAngles.map(angle=>{
+    const input=waterGeometry(angle,0.9572);
+    return {angle,atoms:readGeometry(input).atoms,...runRHF(input)};
+  }),
   minima:["rhf","fci"].map(hydrogenMinimum),
   spectrum:[emission(3,2),emission(2,1),emission(5,3)]
 }));
@@ -75,6 +83,28 @@ def curve(distance, method):
     return energy
 
 
+def check_water_series(rows):
+    """Use the installed BSE engine as well as the matched built-in PySCF basis."""
+    specs = build_specs("water_angle_v1", "Water cross-check")
+    energy, dipole, matched = [], [], []
+    with TemporaryDirectory() as root:
+        for row, angle, spec in zip(rows, WATER_ANGLES, specs, strict=True):
+            assert row["angle"] == angle and row["atoms"] == spec["atoms"]
+            installed = molecular.run(spec, lambda *_: None, Path(root) / str(angle))
+            assert installed["converged"] and row["residual"] < 1e-8
+            energy.append(abs(installed["energy_hartree"] - row["energy"]))
+            dipole.append(abs(np.linalg.norm(installed["dipole_debye"]) - row["dipoleDebye"]))
+            mf = reference([(a["symbol"], a["position"]) for a in spec["atoms"]])
+            matched.append(abs(mf.e_tot - row["energy"]))
+            assert abs(np.linalg.norm(mf.dip_moment(verbose=0)) - row["dipoleDebye"]) < 1e-6
+    print(f"Water (8 angles), PySCF built-in STO-3G: max |ΔE| {max(matched):.6g} Eh")
+    print(f"Water (8 angles), installed BSE STO-3G: max |ΔE| {max(energy):.6g} Eh, |Δμ| {max(dipole):.6g} D")
+    assert max(matched) < 1e-8 and max(energy) < 1e-7 and max(dipole) < 5e-6
+    assert min(rows, key=lambda row: row["energy"])["angle"] == 100
+    assert rows[-1]["dipoleDebye"] < 1e-8
+    assert all(a["dipoleDebye"] > b["dipoleDebye"] for a, b in zip(rows, rows[1:]))
+
+
 def check():
     lib.num_threads(1)
     result = json.loads(
@@ -97,6 +127,7 @@ def check():
         print(f"{name} |ΔE| = {deltas[-1]:.3g} Eh, |Δμ| = {dipoles[-1]:.3g} D")
         assert run["residual"] < 1e-8 and run["electrons"] == mf.mol.nelectron
     assert max(deltas) < 1e-8 and max(dipoles) < 1e-6 and max(orbitals) < 1e-6
+    check_water_series(result["water"])
 
     for method, minimum in zip(("rhf", "fci"), result["minima"], strict=True):
         errors = [

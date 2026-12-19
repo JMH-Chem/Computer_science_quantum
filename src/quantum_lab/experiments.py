@@ -28,6 +28,7 @@ class CreateExperiment(BaseModel):
     prediction: Literal["lower", "higher", "valley", "peak", "dipole_pbe", "dipole_pbe0", "dipole_b3lyp",
                         "unsure"] = "unsure"
     request_id: UUID
+    oh_length_angstrom: float | None = Field(default=None, ge=0.7, le=1.5, allow_inf_nan=False, strict=True)
 
     @field_validator("name")
     @classmethod
@@ -46,8 +47,11 @@ def _detail(request: Request, experiment_id: str) -> dict:
 
 
 @router.get("/templates")
-def experiment_templates():
-    return templates()
+def experiment_templates(oh_length_angstrom: float | None = None):
+    try:
+        return templates(oh_length_angstrom)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.get("")
@@ -61,9 +65,9 @@ def list_experiments(request: Request):
 def create_experiment(body: CreateExperiment, request: Request):
     if body.prediction not in {item["id"] for item in prediction_options(body.template_id)}:
         raise HTTPException(422, "선택한 실험의 예측 보기에서 다시 선택하세요.")
-    payload = body.model_dump(mode="json")
+    payload = body.model_dump(mode="json", exclude_none=True)
     try:
-        specs = build_specs(body.template_id, body.name)
+        specs = build_specs(body.template_id, body.name, oh_length_angstrom=body.oh_length_angstrom)
         record = request.app.state.manager.submit_experiment(payload, specs)
     except ExperimentConflict as exc:
         raise HTTPException(409, str(exc)) from exc
@@ -134,7 +138,7 @@ def export_experiment(experiment_id: str, request: Request, format: str = "json"
                   "basis_functions", "iteration_count", "elapsed_seconds", "peak_memory_mb",
                   "error", "comparison_note", "dipole_magnitude_debye"]
         if detail["variable"] == "bond_angle":
-            fields += ["angle_degrees", "oh_length_angstrom", "delta_vs_104_5_kj_mol"]
+            fields += ["angle_degrees", "oh_length_angstrom", "delta_vs_104_5_kj_mol", "basis_source"]
         output = io.StringIO()
         writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()

@@ -1210,3 +1210,64 @@ body:has(.resource-dialog[open]) {
 .spin-advisory p {
   margin: 4px 0 8px;
 }
+
+.comparison-summary {
+  color: #435a79;
+  margin: 8px 0 12px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.comparison-id {
+  display: block;
+  color: #4d627f;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 3px;
+}
+.app-shell .table-wrap.energy-table {
+  margin-inline: 0;
+}
+.app-shell .energy-table :is(th, td) {
+  padding: 10px 8px;
+  vertical-align: top;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.app-shell .energy-table .number-cell {
+  white-space: nowrap;
+  text-align: right;
+}
+.app-shell .energy-table :is(th:first-child, td:first-child) {
+  min-width: 94px;
+  max-width: 182px;
+}
+.energy-table td:nth-child(2) {
+  min-width: 120px;
+  max-width: 210px;
+}
+.energy-table .comparison-id {
+  white-space: normal;
+  font-family: inherit;
+}
+.energy-table .comparison-id a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.comparison-settings {
+  min-width: 82px;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-diagnosis {
+  min-width: 82px;
+}
+.history-job .history-conditions {
+  color: #465d80;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

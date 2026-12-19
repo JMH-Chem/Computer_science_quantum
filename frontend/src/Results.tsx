@@ -10,6 +10,12 @@ import {
 import type { Data } from "plotly.js";
 import Chart from "./Chart";
 import { downloadCrystalGapCsv } from "./crystalGapCsv";
+import {
+  downloadEnergyCsv,
+  energyReading,
+  molecularDipole,
+} from "./energyComparisonCsv";
+import { basisSummary } from "./convergence";
 import type { Catalog, Job, JobEvent, Result, Spec } from "./types";
 import { taskLabels } from "./types";
 import {
@@ -663,6 +669,7 @@ export function Compare({
   const referenceGaps = gapMode && reference ? crystalGaps(reference) : null;
   const gapChange = (value: number | null, base: number | null | undefined) =>
     value === null || base == null ? null : value - base;
+  const referenceEnergy = reference && energyReading(reference);
   const rows = candidates
     .map((job) => {
       const problem = reference
@@ -682,10 +689,16 @@ export function Compare({
                 : "구조·전자 모델·버전 일치");
       const gaps = gapMode ? crystalGaps(job) : null;
       const base = problem ? null : referenceGaps;
+      const energy = energyReading(job);
       return {
         job,
         problem,
         diagnosis,
+        energy,
+        delta:
+          !gapMode && !problem && energy != null && referenceEnergy != null
+            ? energy - referenceEnergy
+            : null,
         gaps: gaps && {
           ...gaps,
           scfDelta: gapChange(gaps.scf, base?.scf),
@@ -698,10 +711,12 @@ export function Compare({
         !(gapMode ? gapCompatibleOnly : compatibleOnly) || row.problem === null,
     );
   const perAtom = reference?.spec.domain === "crystal";
-  const shownEnergy = (job: Job) =>
-    typeof job.result?.energy_hartree === "number"
-      ? job.result.energy_hartree / (perAtom ? job.spec.atoms.length : 1)
-      : NaN;
+  const mixedDomains = rows.some(
+    ({ job }) => (job.spec.domain === "crystal") !== perAtom,
+  );
+  const showDipole =
+    !gapMode && rows.some(({ job }) => molecularDipole(job) !== null);
+  const hiddenCount = candidates.length - rows.length;
   const fixed = (value: number | null | undefined, digits: number) =>
     typeof value === "number" && Number.isFinite(value)
       ? value.toFixed(digits)
@@ -763,7 +778,10 @@ export function Compare({
                 )}
                 {referenceChoices.map((job) => (
                   <option value={job.id} key={job.id}>
-                    {job.spec.name} · {job.id.slice(0, 6)}
+                    {job.spec.name} · {job.id.slice(0, 8)}
+                    {!gapMode &&
+                      job.spec.conv_tol != null &&
+                      ` · SCF ${job.spec.conv_tol.toExponential()}`}
                   </option>
                 ))}
               </select>
@@ -812,8 +830,31 @@ export function Compare({
                 밴드갭 비교 CSV
               </button>
             )}
+            {!gapMode && (
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={!rows.length}
+                onClick={() => downloadEnergyCsv(rows, reference)}
+              >
+                에너지 비교 CSV
+              </button>
+            )}
           </div>
-          <div className="table-wrap">
+          {!gapMode && (
+            <p className="comparison-summary" role="status">
+              {rows.length}건 표시 ·{" "}
+              {hiddenCount
+                ? `조건이 맞지 않는 ${hiddenCount}건 숨김. ‘비교 가능한 계산만 보기’를 해제하면 이유를 볼 수 있습니다.`
+                : "표에 보이는 계산을 CSV에 저장합니다."}
+            </p>
+          )}
+          <div
+            className={gapMode ? "table-wrap" : "table-wrap energy-table"}
+            role="region"
+            aria-label={gapMode ? "밴드갭 비교표" : "에너지 비교표"}
+            tabIndex={0}
+          >
             <table
               data-testid={
                 gapMode ? "crystal-gap-comparison" : "job-comparison"
@@ -822,20 +863,18 @@ export function Compare({
               <thead>
                 <tr>
                   <th>계산</th>
-                  {!gapMode && <th>방법 · 함수형</th>}
+                  {!gapMode && <th>방법 · 기저</th>}
                   {showMagnetism && <th>스핀 초기값 · 셀 모멘트 / μB</th>}
                   {showCorrectionColumn && <th>용매·분산</th>}
-                  <th>기저</th>
-                  {!gapMode && (
-                    <>
-                      <th>작업</th>
-                      <th>전하 / 스핀</th>
-                    </>
-                  )}
+                  {gapMode && <th>기저</th>}
                   <th>
-                    {showPlaneWaveSettings ? "격자·컷오프 / k점" : "격자 / k점"}
+                    {gapMode
+                      ? "격자 / k점"
+                      : showPlaneWaveSettings
+                        ? "격자·컷오프 / k점 · SCF"
+                        : "수치 조건 · SCF"}
                   </th>
-                  <th>전체 입력</th>
+                  {gapMode && <th>전체 입력</th>}
                   {gapMode ? (
                     <>
                       <th>SCF 격자 간접 갭 / eV</th>
@@ -849,7 +888,11 @@ export function Compare({
                     <>
                       <th>
                         {correctionMode ? "전자 총에너지" : "에너지"} /{" "}
-                        {perAtom ? "Eh atom⁻¹" : "Eh"}
+                        {mixedDomains
+                          ? "행별 단위"
+                          : perAtom
+                            ? "Eh atom⁻¹"
+                            : "Eh"}
                       </th>
                       <th>
                         {correctionMode
@@ -860,18 +903,36 @@ export function Compare({
                     </>
                   )}
                   <th>비교 진단</th>
+                  {showDipole && <th>쌍극자 / D</th>}
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ job, problem, diagnosis, gaps }) => {
+                {rows.map(({ job, energy, delta, diagnosis, gaps }) => {
                   const pw = usesEspresso(job) ? espressoSettings(job) : null;
                   const solvent = job.spec.solvent;
+                  const download = (
+                    <a
+                      href={`/api/jobs/${job.id}/export?format=json`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={job.id}
+                    >
+                      입력·결과
+                    </a>
+                  );
                   return (
                     <tr
                       key={job.id}
                       className={job.id === reference?.id ? "selected-row" : ""}
                     >
-                      <td>{job.spec.name}</td>
+                      <td>
+                        {job.spec.name}
+                        {!gapMode && (
+                          <small className="comparison-id" title={job.id}>
+                            {job.id.slice(0, 8)} · {download}
+                          </small>
+                        )}
+                      </td>
                       {!gapMode && (
                         <td>
                           {pw && "Quantum ESPRESSO · "}
@@ -879,6 +940,16 @@ export function Compare({
                           {job.spec.method === "DFT"
                             ? ` / ${job.spec.functional}`
                             : ""}
+                          {" · "}
+                          {pw ? "평면파" : basisSummary(job.spec)}
+                          <small className="comparison-id">
+                            {taskLabels[job.spec.task]} · 전하 {job.spec.charge}{" "}
+                            / 스핀 {job.spec.spin}
+                          </small>
+                          <small className="comparison-id">
+                            {job.result?.engine?.name}{" "}
+                            {job.result?.engine?.version}
+                          </small>
                         </td>
                       )}
                       {showMagnetism && (
@@ -904,20 +975,8 @@ export function Compare({
                           )}
                         </td>
                       )}
-                      <td>
-                        {pw
-                          ? "평면파"
-                          : typeof job.spec.basis === "string"
-                            ? job.spec.basis
-                            : "원소별 설정"}
-                      </td>
-                      {!gapMode && (
-                        <>
-                          <td>{taskLabels[job.spec.task]}</td>
-                          <td>
-                            {job.spec.charge} / {job.spec.spin}
-                          </td>
-                        </>
+                      {gapMode && (
+                        <td>{pw ? "평면파" : basisSummary(job.spec)}</td>
                       )}
                       <td>
                         {pw ? (
@@ -931,19 +990,17 @@ export function Compare({
                           </>
                         ) : job.spec.domain === "crystal" ? (
                           `${job.spec.mesh?.join("×") ?? "—"} / ${job.spec.kmesh?.join("×") ?? "—"}`
-                        ) : (
+                        ) : job.spec.method === "DFT" ? (
                           `DFT grid ${job.spec.grid_level}`
+                        ) : null}
+                        {!gapMode && (
+                          <div className="comparison-settings">
+                            SCF {job.spec.conv_tol?.toExponential() ?? "—"} Eh ·
+                            최대 {job.spec.max_cycle ?? "—"}회
+                          </div>
                         )}
                       </td>
-                      <td>
-                        <a
-                          href={`/api/jobs/${job.id}/export?format=json`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          입력·결과
-                        </a>
-                      </td>
+                      {gapMode && <td>{download}</td>}
                       {gaps ? (
                         <>
                           <td className="number-cell">{fixed(gaps.scf, 6)}</td>
@@ -966,19 +1023,34 @@ export function Compare({
                       ) : (
                         <>
                           <td className="number-cell">
-                            {shownEnergy(job).toFixed(9)}
-                            {job.status !== "succeeded" && " (미수렴)"}
+                            {fixed(energy, 9)}
+                            {mixedDomains &&
+                              (job.spec.domain === "crystal"
+                                ? " Eh atom⁻¹"
+                                : " Eh")}
+                            {(job.status !== "succeeded" ||
+                              job.result?.converged !== true) &&
+                              " (미수렴)"}
                           </td>
-                          <td>
-                            {!problem && reference
-                              ? (
-                                  shownEnergy(job) - shownEnergy(reference)
-                                ).toFixed(9)
-                              : "—"}
+                          <td
+                            className="number-cell"
+                            data-testid="comparison-delta"
+                          >
+                            {fixed(delta, 9)}
                           </td>
                         </>
                       )}
-                      <td>{diagnosis}</td>
+                      <td className="comparison-diagnosis">{diagnosis}</td>
+                      {showDipole && (
+                        <td className="number-cell">
+                          {fixed(molecularDipole(job), 6)}
+                          {job.result?.dipole_reference && (
+                            <small className="comparison-id">
+                              {job.result.dipole_reference}
+                            </small>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

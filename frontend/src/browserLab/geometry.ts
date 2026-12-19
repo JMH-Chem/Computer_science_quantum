@@ -91,6 +91,7 @@ export function toXYZ(atoms: Center[]) {
   );
 }
 
+export const waterAngles = [90, 95, 100, 104.5, 110, 120, 150, 180] as const;
 export function waterGeometry(angle: number, length: number) {
   const theta = (angle * Math.PI) / 360;
   const x = (length * Math.sin(theta)).toFixed(8),

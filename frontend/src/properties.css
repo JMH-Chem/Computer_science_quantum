@@ -222,8 +222,12 @@
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
+.comparison-controls label {
+  min-width: 0;
+  max-width: 100%;
+}
 .comparison-controls select {
-  max-width: 330px;
+  max-width: min(100%, 330px);
 }
 .result-content > .advanced-results {
   padding: 20px 22px;

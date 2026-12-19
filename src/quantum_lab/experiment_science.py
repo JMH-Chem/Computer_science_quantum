@@ -55,7 +55,7 @@ def _configs() -> list[dict]:
         dict(id="water_angle_v1", example="water", variable="bond_angle", variable_label="H–O–H 결합각 / °",
              values=list(WATER_ANGLES), labels=[f"{value}°" for value in WATER_ANGLES],
              title="물을 일자로 펴면 극성은 어떻게 변할까?", question="두 O–H 길이를 고정하고 각도를 펼 때 전체 에너지는 어떻게 변할까요?",
-             description="두 O–H 길이를 0.9572 Å로 고정하고 RHF/STO-3G로 여덟 구조의 에너지와 쌍극자를 계산합니다.",
+             description="두 O–H 길이를 {length:.4f} Å로 고정하고 RHF/STO-3G로 여덟 구조의 에너지와 쌍극자를 계산합니다. 설치판은 Basis Set Exchange 기저를 사용합니다. PySCF 내장 STO-3G에 맞춘 웹 계산과 끝자리가 다를 수 있습니다.",
              limit="180°는 대칭을 알아보기 위해 가정한 구조입니다. 결합 길이를 고정한 여덟 표본의 최저점만으로 실제 물의 평형각을 정할 수 없습니다.",
              next="104.5°와 180°의 쌍극자와 에너지를 따로 비교해 보세요. 각 계산의 물성·전하에서 부분 전하도 확인할 수 있습니다."),
         dict(id="diamond_kmesh_v1", example="diamond", variable="kmesh", variable_label="k점 격자",
@@ -86,8 +86,15 @@ def _config(template_id: str) -> dict:
     raise ValueError("지원하지 않는 학습 실험입니다.")
 
 
-def build_specs(template_id: str, name: str) -> list[dict]:
+def build_specs(template_id: str, name: str, *, oh_length_angstrom: float | None = None) -> list[dict]:
     config = _config(template_id)
+    length = WATER_BOND_ANGSTROM
+    if oh_length_angstrom is not None:
+        if config["variable"] != "bond_angle":
+            raise ValueError("O–H 길이는 물의 결합각 실험에만 지정할 수 있습니다.")
+        if not 0.7 <= oh_length_angstrom <= 1.5 or round(oh_length_angstrom, 4) != oh_length_angstrom:
+            raise ValueError("O–H 길이는 0.7000~1.5000 Å 범위에서 소수 넷째 자리까지 입력하세요.")
+        length = oh_length_angstrom
     base = deepcopy(next(example["spec"] for example in examples() if example["id"] == config["example"]))
     base.update(grid_level=3, threads=1, conv_tol=1e-9, max_cycle=80, task="single_point")
     if config["variable"] in {"method", "bond_angle"}:
@@ -100,8 +107,8 @@ def build_specs(template_id: str, name: str) -> list[dict]:
         elif config["variable"] == "bond_angle":
             # Match the browser's waterGeometry coordinates, including XYZ rounding.
             half = math.radians(value / 2)
-            x = round(WATER_BOND_ANGSTROM * math.sin(half), 8)
-            z = round(WATER_BOND_ANGSTROM * math.cos(half), 8)
+            x = round(length * math.sin(half), 8)
+            z = round(length * math.cos(half), 8)
             spec["atoms"] = [{"symbol": "O", "position": [0, 0, 0]},
                              {"symbol": "H", "position": [-x, 0, z]}, {"symbol": "H", "position": [x, 0, z]}]
         else:
@@ -124,14 +131,21 @@ def prediction_options(template_id: str) -> list[dict]:
 
 def _presentation(config: dict, specs: list[dict]) -> dict:
     variable, domain = config["variable"], specs[0]["domain"]
+    water = variable == "bond_angle"
+    length = WATER_BOND_ANGSTROM
+    if water:
+        # Freeze the actual fixed parameter alongside the rounded coordinates.
+        length = round(math.dist(specs[0]["atoms"][0]["position"], specs[0]["atoms"][1]["position"]), 4)
     fixed = {"basis": "구조·전하·스핀·PBE·수치 격자·SCF 기준",
              "grid_level": "구조·기저·PBE·SCF 기준", "functional": "구조·기저·적분 격자·SCF 기준",
-             "bond_angle": "두 O–H 길이 0.9572 Å·전하·스핀·RHF·기저·SCF 기준",
+             "bond_angle": f"두 O–H 길이 {length:.4f} Å·전하·스핀·RHF·기저·SCF 기준",
              "bond_distance": "원소·전하·스핀·RHF·기저·SCF 기준", "kmesh": "구조·PBE·기저·가상퍼텐셜·FFT 격자·SCF 기준",
              "mesh": "구조·PBE·기저·가상퍼텐셜·k점·SCF 기준", "method": "구조·STO-3G 기저·전하·스핀·수렴 기준"}[variable]
     return {
         "id": config["id"], "template_version": "1", "domain": domain,
-        "title": config["title"], "question": config["question"], "description": config["description"],
+        "title": config["title"], "question": config["question"],
+        "description": config["description"].format(length=length) if water else config["description"],
+        **({"oh_length_angstrom": length} if water else {}),
         "variable": variable, "variable_label": config["variable_label"],
         "values": deepcopy(config["values"]), "labels": config["labels"].copy(),
         "bases": [deepcopy(spec["basis"]) for spec in specs], "fixed_spec": deepcopy(specs[0]),
@@ -151,8 +165,13 @@ def _presentation(config: dict, specs: list[dict]) -> dict:
     }
 
 
-def templates() -> list[dict]:
-    return [_presentation(config, build_specs(config["id"], config["title"])) for config in _configs()]
+def templates(oh_length_angstrom: float | None = None) -> list[dict]:
+    result = []
+    for config in _configs():
+        length = oh_length_angstrom if config["variable"] == "bond_angle" else None
+        specs = build_specs(config["id"], config["title"], oh_length_angstrom=length)
+        result.append(_presentation(config, specs))
+    return result
 
 
 def freeze_definition(template_id: str, specs: list[dict]) -> dict:
@@ -282,7 +301,9 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
     if definition["variable"] == "bond_angle":
         reference = next(row for row in rows if row["value"] == 104.5)
         for row in rows:
-            row.update(angle_degrees=row["value"], oh_length_angstrom=WATER_BOND_ANGSTROM,
+            row.update(angle_degrees=row["value"],
+                       oh_length_angstrom=definition.get("oh_length_angstrom", WATER_BOND_ANGSTROM),
+                       basis_source="Basis Set Exchange",
                        delta_vs_104_5_kj_mol=(row["energy_hartree"] - reference["energy_hartree"]) * EH_KJ_MOL
                        if row["comparable"] and reference["comparable"] else None)
     total = len(expected_specs)

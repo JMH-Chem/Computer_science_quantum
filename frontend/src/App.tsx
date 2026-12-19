@@ -142,6 +142,7 @@ export default function App() {
   const [guidedExperiment, setGuidedExperiment] = useState<{
     id: string;
     name: string;
+    waterLength?: number;
   }>();
   const [pristineDraft, setPristineDraft] = useState(true);
   const moveViewFocus = useRef<"top" | "result" | null>(null);
@@ -168,6 +169,15 @@ export default function App() {
     if (next === view) return;
     moveViewFocus.current = destination;
     setView(next);
+  }
+  function prepareWaterSeries(waterLength: number) {
+    setError("");
+    setGuidedExperiment({
+      id: "water_angle_v1",
+      name: `물의 결합각과 쌍극자 · O–H ${waterLength.toFixed(4)} Å`,
+      waterLength,
+    });
+    openView("lab");
   }
   const [pendingJob, setPendingJob] = useState(readJobSubmission);
   const submissionInFlight = useRef(false);
@@ -762,13 +772,7 @@ export default function App() {
             });
             openView("lab");
           }}
-          onOpenWaterExperiment={() => {
-            setGuidedExperiment({
-              id: "water_angle_v1",
-              name: "물의 결합각과 쌍극자",
-            });
-            openView("lab");
-          }}
+          onOpenWaterExperiment={prepareWaterSeries}
         />
       ) : view === "lab" ? (
         <ExperimentLab
@@ -804,6 +808,7 @@ export default function App() {
               detachSelectedJob();
             }}
             onRun={(s) => void run(s)}
+            onPrepareWaterSeries={prepareWaterSeries}
             onPrepareQeConvergence={(s) => {
               detachSelectedJob();
               setQeSeriesDraft(s);
@@ -1685,6 +1690,16 @@ export default function App() {
                 </span>
                 <span>
                   <strong>{j.spec.name}</strong>
+                  <small className="history-conditions" title={j.id}>
+                    {j.id.slice(0, 8)} · {j.spec.method}
+                    {j.spec.method === "DFT" && `/${j.spec.functional}`}
+                    {" · "}
+                    {j.spec.crystal_engine === "espresso"
+                      ? "평면파"
+                      : basisSummary(j.spec)}
+                    {j.spec.conv_tol != null &&
+                      ` · SCF ${j.spec.conv_tol.toExponential()} Eh`}
+                  </small>
                   <small>
                     {j.created_at
                       ? new Date(j.created_at).toLocaleString("ko-KR")

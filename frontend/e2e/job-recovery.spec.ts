@@ -62,7 +62,7 @@ test("job recovery: restores examples and catalog after a startup outage", async
     mimeType: "application/json",
     buffer: Buffer.from("["),
   });
-  await expect(page.getByRole("alert")).toContainText("SyntaxError");
+  await expect(page.getByRole("alert")).toContainText("JSON 파일을 읽을 수 없습니다.");
   const metadata = page.waitForResponse(
     (r) => r.url().endsWith("/api/catalog") && r.ok(),
   );
@@ -72,7 +72,7 @@ test("job recovery: restores examples and catalog after a startup outage", async
   await expect(
     page.getByLabel("예제 선택").locator('option[value="h2"]'),
   ).toHaveCount(1);
-  await expect(page.getByRole("alert")).toContainText("SyntaxError");
+  await expect(page.getByRole("alert")).toContainText("JSON 파일을 읽을 수 없습니다.");
   await page.getByRole("button", { name: "알림 닫기" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

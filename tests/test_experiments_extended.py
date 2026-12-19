@@ -197,6 +197,41 @@ def test_v02_database_migration_preserves_original_jobs_and_reads_old_defaults(t
     assert report["definition"]["values"] == ["sto-3g", "def2-svp", "def2-tzvp"]
 
 
+def test_variable_water_length_previews_frozen_jobs_and_exports_match(tmp_path):
+    import csv
+    import io
+
+    app = create_app(tmp_path)
+    app.state.store = store = Store(tmp_path)
+    client = TestClient(app)
+    payload = {**request("water_angle_v1"), "oh_length_angstrom": 1.0234}
+    query = {"oh_length_angstrom": 1.0234}
+    preview = client.get("/api/experiments/templates", params=query).json()
+    angle = next(item for item in preview if item["variable"] == "bond_angle")
+    assert "1.0234 Å" in angle["description"] and "Basis Set Exchange" in angle["description"]
+    assert [item for item in preview if item["variable"] != "bond_angle"] == [
+        item for item in templates() if item["variable"] != "bond_angle"
+    ]
+    specs = build_specs("water_angle_v1", payload["name"], **query)
+    for spec in specs:
+        for atom in spec["atoms"][1:]:
+            assert np.linalg.norm(atom["position"]) == pytest.approx(1.0234, abs=1e-8)
+    group = store.create_experiment(payload, specs)
+    detail = client.get(f"/api/experiments/{group['id']}").json()
+    assert detail["definition"]["expected_specs"] == specs
+    assert detail["definition"]["oh_length_angstrom"] == 1.0234
+    assert detail["base_spec"]["atoms"] == angle["fixed_spec"]["atoms"]
+    content = client.get(f"/api/experiments/{group['id']}/export?format=csv").text
+    rows = list(csv.DictReader(io.StringIO(content)))
+    assert len(rows) == 8
+    assert all(row["oh_length_angstrom"] == "1.0234" and row["basis_source"] == "Basis Set Exchange"
+               for row in rows)
+    for invalid in [0, 0.69, 1.501, 1.12345]:
+        assert client.get("/api/experiments/templates", params={"oh_length_angstrom": invalid}).status_code == 422
+        assert client.post("/api/experiments", json={**payload, "oh_length_angstrom": invalid}).status_code == 422
+    assert client.post("/api/experiments", json={**request("water_basis_v1"), **query}).status_code == 422
+
+
 @pytest.mark.parametrize("template_id", TEMPLATES)
 def test_api_serializes_frozen_template_order_and_periodic_artifacts(tmp_path, template_id):
     # No worker is started in this API serialization test; numerical execution

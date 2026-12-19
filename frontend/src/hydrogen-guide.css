@@ -847,3 +847,213 @@
     min-height: 34px;
   }
 }
+
+.trial-angle-presets,
+.measurement-plots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hydrogen-guide .trial-angle-presets button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 5px;
+  line-height: 1.4;
+}
+.hydrogen-guide button .water-icon {
+  width: clamp(42px, 11vw, 68px);
+  height: auto;
+}
+.trial-angle-presets small {
+  display: block;
+  font-size: 13px;
+}
+.trial-angle-presets [aria-pressed="true"] {
+  color: #163fb7;
+  background: #eef4ff;
+  border-color: var(--guide-blue);
+}
+.hydrogen-guide .trial-caution {
+  background: #fff6e0;
+  color: #753f11;
+  border-inline-start: 3px solid #b36309;
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+.hydrogen-guide .trial-everyday {
+  line-height: 1.65;
+}
+.trial-everyday b {
+  color: #005f57;
+  display: block;
+}
+.hydrogen-guide .trial-observation,
+.hydrogen-guide .trial-baseline {
+  padding: 11px 14px;
+  color: #16467b;
+  background: #eff5ff;
+  border-radius: 10px;
+}
+.hydrogen-guide .trial-observation p {
+  margin: 2px 0 0;
+  color: #173e72;
+  font-weight: 610;
+}
+.trial-series {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--guide-line);
+  padding-top: 14px;
+}
+.hydrogen-guide .measurement-log {
+  margin: 20px 0;
+  scroll-margin-top: 85px;
+}
+.measurement-log .trial-line {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trial-history-scroll {
+  margin: 12px 0;
+  width: 100%;
+  overflow: auto;
+  border: 1px solid var(--guide-line);
+  border-radius: 10px;
+}
+.trial-history-scroll:focus-visible {
+  outline: 3px solid var(--guide-blue);
+  outline-offset: 3px;
+}
+.measurement-log table {
+  white-space: nowrap;
+  font-size: 15px;
+  margin: 0;
+}
+.measurement-log th label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.measurement-log th input[type="radio"] {
+  accent-color: var(--guide-blue);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.measurement-log tr[data-base="true"] {
+  background: #eef4ff;
+  color: #143fbd;
+}
+.measurement-log td,
+.measurement-log tbody th {
+  padding-block: 2px;
+}
+.measurement-log .measurement-clear {
+  margin-left: auto;
+}
+.measurement-plots {
+  margin: 20px 0;
+}
+.measurement-plots figure {
+  padding: 14px 0 0;
+  margin: 0;
+  background: #f7f9fd;
+  border-radius: 12px;
+}
+.measurement-plots figcaption {
+  text-align: center;
+  font-weight: 670;
+  font-size: 15px;
+}
+.measurement-plots svg {
+  display: block;
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .measurement-plots {
+    grid-template-columns: 1fr;
+  }
+  .measurement-log .measurement-clear {
+    margin-left: 0;
+  }
+  .measurement-log .trial-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .measurement-log table {
+    font-size: 14px;
+  }
+  .measurement-log :is(th, td) {
+    padding-inline: 7px;
+  }
+}
+.trial-pan-hint {
+  display: none;
+}
+@media (max-width: 550px) {
+  .measurement-log .trial-pan-hint {
+    display: block;
+    font-size: 13px;
+  }
+  .measurement-log tbody :is(th, td),
+  .measurement-log thead th {
+    padding-inline: 5px;
+  }
+  .measurement-log th label {
+    padding-inline: 1px;
+    gap: 4px;
+  }
+  /* The shared length is already displayed above the table. */
+  .measurement-log [data-fixed-length="true"] tr > :nth-child(3) {
+    display: none;
+  }
+  .measurement-log tr > th:first-child {
+    position: sticky;
+    left: 0;
+    background: #f6f9ff;
+    box-shadow: 1px 0 var(--guide-line);
+  }
+  .measurement-log [data-base="true"] th:first-child {
+    background: #e0ecff;
+  }
+}
+.trial-fixed [data-atom] {
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+.hydrogen-guide .trial-meaning {
+  font-size: 14px;
+  line-height: 1.55;
+  padding-left: 10px;
+  border-inline-start: 3px solid #5480e5;
+}
+.trial-meaning b {
+  color: #1745b3;
+}
+.trial-saved small {
+  display: block;
+  font-size: 14px;
+  margin-top: 3px;
+}
+
+.hydrogen-guide .trial-all-lengths {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.trial-all-lengths input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  accent-color: #2454d5;
+}

@@ -21,6 +21,7 @@ export type ExperimentVariable =
 export type ExperimentValue = string | number | number[];
 export interface ExperimentTemplate {
   id: string;
+  oh_length_angstrom?: number;
   template_version?: string;
   title: string;
   question: string;
@@ -42,6 +43,7 @@ export interface ExperimentDefinition extends Partial<ExperimentTemplate> {
 }
 export interface ExperimentIntent {
   template_id: string;
+  oh_length_angstrom?: number;
   name: string;
   prediction: Prediction;
   request_id: string;

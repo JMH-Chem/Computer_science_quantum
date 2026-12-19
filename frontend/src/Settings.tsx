@@ -11,6 +11,8 @@ import {
 import { ExampleFinder, SettingsLinks } from "./WorkbenchGuide";
 import { api, apiErrorText } from "./api";
 import { spinAdvisory } from "./spinAdvisory";
+import { importedInput } from "./browserLab/moleculeRecord";
+import { readWaterSeries } from "./browserLab/waterSeries";
 import { initialAnalysis } from "./Analysis";
 import { initialEmission } from "./Emission";
 import { PopulationSettings, validatePopulation } from "./Population";
@@ -101,6 +103,7 @@ export default function Settings({
   onDraftChange,
   onRun,
   onPrepareQeConvergence,
+  onPrepareWaterSeries,
   busy,
   onError,
 }: {
@@ -121,6 +124,7 @@ export default function Settings({
   onDraftChange: () => void;
   onRun: (s: Spec) => void;
   onPrepareQeConvergence: (s: Spec) => void;
+  onPrepareWaterSeries: (length: number) => void;
   busy: boolean;
   onError: (s: string) => void;
 }) {
@@ -217,9 +221,14 @@ export default function Settings({
       }
       if (file.name.toLowerCase().endsWith(".json")) {
         const record = JSON.parse(await file.text());
+        const waterLength = readWaterSeries(record);
+        if (waterLength !== null) {
+          onPrepareWaterSeries(waterLength);
+          return;
+        }
         const imported = await api<Spec>("/inputs/validate", {
           method: "POST",
-          body: JSON.stringify(record?.spec ?? record),
+          body: JSON.stringify(importedInput(record)),
         });
         load(imported);
         return;

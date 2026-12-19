@@ -24,10 +24,39 @@ const color = (nm: number) =>
                 ? "#ffaa5c"
                 : "#ff6559";
 
+function wave(nm: number) {
+  // Same horizontal scale for every line. Draw a 1,600 nm interval.
+  return Array.from({ length: 241 }, (_, i) => {
+    const t = i / 240;
+    return (
+      (i ? "L" : "M") +
+      (205 + 183 * t).toFixed(2) +
+      " " +
+      (99 - 12 * Math.sin((2 * Math.PI * 1600 * t) / nm)).toFixed(2)
+    );
+  }).join(" ");
+}
+
+function colorName(nm: number) {
+  if (nm < 380 || nm > 780) return region(nm);
+  if (nm < 435) return "보랏빛";
+  if (nm < 475) return "파란빛";
+  if (nm < 500) return "청록빛";
+  if (nm < 565) return "초록빛";
+  if (nm < 590) return "노란빛";
+  if (nm < 630) return "주황빛";
+  return "붉은빛";
+}
+
 export default function SpectrumLab() {
   const id = useId();
   const [upper, setUpper] = useState(3);
   const [lower, setLower] = useState(2);
+  const [adjustment, setAdjustment] = useState("");
+  function selectUpper(n: number) {
+    setUpper(n);
+    setAdjustment("");
+  }
   const line = emission(upper, lower);
   const lines = levels.filter((n) => n > lower).map((n) => emission(n, lower));
   const x = (v: number) =>
@@ -55,7 +84,7 @@ export default function SpectrumLab() {
           type="button"
           onClick={() => {
             setLower(2);
-            setUpper(3);
+            selectUpper(3);
           }}
         >
           <RotateCcw />
@@ -70,7 +99,7 @@ export default function SpectrumLab() {
               처음 준위
               <select
                 value={upper}
-                onChange={(e) => setUpper(Number(e.target.value))}
+                onChange={(e) => selectUpper(Number(e.target.value))}
               >
                 {levels
                   .filter((n) => n > lower)
@@ -88,6 +117,11 @@ export default function SpectrumLab() {
                 onChange={(e) => {
                   const n = Number(e.target.value);
                   setLower(n);
+                  setAdjustment(
+                    upper <= n
+                      ? `빛을 내려면 처음 준위가 마지막 준위보다 높아야 해서 처음 준위를 ${upper}에서 ${n + 1}로 바꿨어요. 두 조건이 함께 바뀌었습니다.`
+                      : "",
+                  );
                   setUpper(Math.max(upper, n + 1));
                 }}
               >
@@ -99,6 +133,11 @@ export default function SpectrumLab() {
               </select>
             </label>
           </div>
+          {adjustment && (
+            <p className="trial-caution" role="status">
+              {adjustment}
+            </p>
+          )}
           <div className="trial-model trial-levels">
             <svg viewBox="0 0 440 218" aria-hidden="true">
               <defs>
@@ -137,26 +176,39 @@ export default function SpectrumLab() {
                 strokeWidth="4"
                 markerEnd={"url(#" + id + ")"}
               />
+              <rect
+                x="195"
+                y="78"
+                width="204"
+                height="42"
+                rx="9"
+                fill="#142947"
+              />
               <path
-                d="M200 106q9 -20 18 0t18 0t18 0t18 0t18 0t18 0t18 0t18 0t18 0"
+                data-testid="photon-wave"
+                d={wave(line.nm)}
                 fill="none"
-                stroke="#008073"
+                stroke={color(line.nm)}
+                strokeDasharray={
+                  region(line.nm) === "가시광선" ? undefined : "5 3"
+                }
                 strokeWidth="3"
               />
               <text
-                x="280"
-                y="139"
+                x="296"
+                y="143"
                 textAnchor="middle"
                 fill="#145e6b"
                 fontSize="17"
               >
-                광자 {line.eV.toFixed(3)} eV
+                {line.nm.toFixed(2)} nm · {colorName(line.nm)}
               </text>
             </svg>
           </div>
           <p>
-            그림은 두 준위의 순서를 보여 줍니다. 마지막 준위를 정한 뒤 처음
-            준위를 높이면 방출되는 빛의 파장이 어떻게 변할까요?
+            물결의 가로 폭은 항상 1,600 nm입니다. 물결이 촘촘할수록 파장이
+            짧아요. 화살표는 이동 방향만 보여 줍니다. 마지막 준위를 고정하고
+            처음 준위를 높여 보세요.
           </p>
         </section>
         <section className="trial-card">
@@ -167,7 +219,11 @@ export default function SpectrumLab() {
           <div className="trial-reading" aria-live="polite">
             <strong>{line.nm.toFixed(2)} nm</strong>
             <span>
-              {region(line.nm)} · {line.eV.toFixed(4)} eV
+              {upper} → {lower} · {region(line.nm)}
+              {region(line.nm) === "가시광선"
+                ? " (" + colorName(line.nm) + ")"
+                : ""}{" "}
+              · {line.eV.toFixed(4)} eV
             </span>
           </div>
           <svg
@@ -212,7 +268,7 @@ export default function SpectrumLab() {
                     <th scope="row">
                       <button
                         type="button"
-                        onClick={() => setUpper(l.upper)}
+                        onClick={() => selectUpper(l.upper)}
                         aria-pressed={upper === l.upper}
                       >
                         {l.upper} → {lower}

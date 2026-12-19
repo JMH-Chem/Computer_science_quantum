@@ -1,7 +1,7 @@
 import { crystalGaps } from "./jobComparison";
 import type { Job } from "./types";
 
-type CsvValue = string | number | null | undefined;
+import { saveCsv } from "./tableDownload";
 
 type CrystalGapRow = {
   job: Job;
@@ -38,16 +38,6 @@ const headers = [
   "reference_combined_gap_ev",
   "reference_job_export_path",
 ];
-
-function csvCell(value: CsvValue): string {
-  if (value == null) return "";
-  if (typeof value === "number")
-    return Number.isFinite(value) ? String(value) : "";
-  const safeText = /^[\t\r\n]|^\s*[=+\-@＝＋－＠]/u.test(value)
-    ? `'${value}`
-    : value;
-  return `"${safeText.replaceAll('"', '""')}"`;
-}
 
 function basis(job: Job | undefined) {
   const value = job?.spec.basis;
@@ -96,17 +86,5 @@ export function downloadCrystalGapCsv(
     exportPath(job),
     ...referenceFields,
   ]);
-  const csv = [headers, ...data]
-    .map((row) => row.map(csvCell).join(","))
-    .join("\r\n");
-  const url = URL.createObjectURL(
-    new Blob(["\uFEFF", csv, "\r\n"], { type: "text/csv;charset=utf-8" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "crystal-gap-comparison.csv";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveCsv("crystal-gap-comparison.csv", [headers, ...data]);
 }

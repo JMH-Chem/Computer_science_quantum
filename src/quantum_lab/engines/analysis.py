@@ -241,7 +241,13 @@ def run(spec, emit, workdir, *, job_id=None):
     if kind == "convergence":
         context = {key: data[key] for key in ("axis", "observable", "unit", "tolerance",
                                               "distinct_settings", "checked_intervals", "passed")}
-        context.update(job_id=job_id, method=spec["method"], engine="PySCF", engine_version=pyscf.__version__)
+        # Keep the complete series specification, including its ordered axis.
+        # A base basis/mesh alone would be misleading for the individual rows.
+        context.update(job_id=job_id, method=spec["method"], engine="PySCF", engine_version=pyscf.__version__,
+                       charge=spec["charge"], spin=spec["spin"], restricted=spec["restricted"],
+                       scf_tolerance_hartree=spec["conv_tol"], scf_max_cycle=spec["max_cycle"],
+                       atoms_angstrom_json=json.dumps(spec["atoms"], separators=(",", ":")),
+                       series_spec_json=json.dumps(spec, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
         save_rows("analysis.csv", [{**row, **context} for row in data["rows"]])
     elif data.get("rows"):
         save_rows("analysis.csv", data["rows"])

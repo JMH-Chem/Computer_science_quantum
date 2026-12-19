@@ -34,13 +34,20 @@ const highlights = [
 export function Model({
   atoms,
   bondLength,
+  onDistance,
 }: {
+  onDistance?: (distance: number) => void;
   atoms: Center[];
   bondLength?: number;
 }) {
   const id = useId();
   const [angle, setAngle] = useState([0.54, -0.32]);
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    distance?: number;
+    direction?: number;
+  } | null>(null);
   const center = axes.map(
     (k) => atoms.reduce((s, a) => s + a.position[k], 0) / atoms.length,
   );
@@ -79,20 +86,37 @@ export function Model({
         role="img"
         aria-label={
           fixed
-            ? "두 수소 원자의 간격을 나타낸 모식도"
+            ? "두 수소 원자의 간격을 나타낸 모식도. 원자를 옆으로 끌거나 아래 거리 조절기를 사용하세요."
             : "입력한 원자 " +
               atoms.length +
               "개의 모형. 드래그하거나 방향키로 회전합니다."
         }
         tabIndex={fixed ? undefined : 0}
         onPointerDown={(e) => {
-          if (!fixed) {
-            drag.current = { x: e.clientX, y: e.clientY };
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }
+          if (fixed) {
+            const atom = (e.target as Element).closest("[data-atom]");
+            if (!atom || !onDistance) return;
+            drag.current = {
+              x: e.clientX,
+              y: e.clientY,
+              distance: bondLength,
+              direction: atom.getAttribute("data-atom") === "0" ? -1 : 1,
+            };
+          } else drag.current = { x: e.clientX, y: e.clientY };
+          e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
           if (!drag.current) return;
+          if (drag.current.distance !== undefined) {
+            const scale = e.currentTarget.getScreenCTM()?.a;
+            if (scale)
+              onDistance?.(
+                drag.current.distance +
+                  ((e.clientX - drag.current.x) * drag.current.direction!) /
+                    (52 * scale),
+              );
+            return;
+          }
           turn(
             (e.clientX - drag.current.x) * 0.014,
             (e.clientY - drag.current.y) * 0.014,
@@ -172,7 +196,7 @@ export function Model({
           .slice()
           .sort((a, b) => a.depth - b.depth)
           .map((p) => (
-            <g key={p.i}>
+            <g key={p.i} data-atom={p.i}>
               <circle
                 cx={p.x}
                 cy={p.y}

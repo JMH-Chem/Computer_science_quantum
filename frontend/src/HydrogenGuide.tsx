@@ -28,7 +28,7 @@ export default function HydrogenGuide({
 }: {
   initialHydrogen?: HydrogenInput;
   onOpenLiveExperiment?: () => void;
-  onOpenWaterExperiment?: () => void;
+  onOpenWaterExperiment?: (length: number) => void;
   onUseMolecule?: (atoms: Center[], method?: Method) => void;
 }) {
   const id = useId();

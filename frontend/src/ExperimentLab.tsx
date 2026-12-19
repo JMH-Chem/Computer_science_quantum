@@ -168,7 +168,7 @@ export default function ExperimentLab({
   initialTemplate,
   onOpenJob,
 }: {
-  initialTemplate?: { id: string; name: string };
+  initialTemplate?: { id: string; name: string; waterLength?: number };
   onOpenJob: (id: string) => void;
 }) {
   const [templates, setTemplates] = useState<ExperimentTemplate[]>([]);
@@ -187,6 +187,12 @@ export default function ExperimentLab({
   );
   const [experiment, setExperiment] = useState<Experiment | null>(null);
   const [pending, setPending] = useState<ExperimentIntent | null>(readPending);
+  const [waterLength] = useState(() => {
+    const restored = readPending();
+    return restored
+      ? restored.oh_length_angstrom
+      : initialTemplate?.waterLength;
+  });
   const [name, setName] = useState(
     () => readPending()?.name ?? initialTemplate?.name ?? "물의 기저 비교",
   );
@@ -305,7 +311,11 @@ export default function ExperimentLab({
     mounted.current = true;
     let alive = true;
     void Promise.all([
-      api<ExperimentTemplate[]>("/experiments/templates"),
+      api<ExperimentTemplate[]>(
+        waterLength == null
+          ? "/experiments/templates"
+          : `/experiments/templates?oh_length_angstrom=${encodeURIComponent(waterLength)}`,
+      ),
       api<Experiment[]>("/experiments"),
     ])
       .then(([available, records]) => {
@@ -333,7 +343,7 @@ export default function ExperimentLab({
       alive = false;
       mounted.current = false;
     };
-  }, [reload]);
+  }, [reload, waterLength]);
   useEffect(() => {
     localStorage.setItem(TEMPLATE_KEY, draftTemplateId);
   }, [draftTemplateId]);
@@ -425,6 +435,9 @@ export default function ExperimentLab({
     }
     const intent = pending ?? {
       template_id: template!.id,
+      ...(template!.variable === "bond_angle" && waterLength != null
+        ? { oh_length_angstrom: waterLength }
+        : {}),
       name: trimmedName,
       prediction,
       request_id: crypto.randomUUID(),
@@ -663,6 +676,24 @@ export default function ExperimentLab({
             {crystal ? "주기계 · 결정" : "분자"} · {count}개 조건
           </span>
           <p>{presentation?.description ?? "선택한 계산 조건을 비교합니다."}</p>
+          {variable === "bond_angle" &&
+            !selectedId &&
+            waterLength != null &&
+            !pending && (
+              <p role="status">
+                브라우저의 8개 결합각과 O–H {waterLength.toFixed(4)} Å를
+                불러왔습니다. 예상을 선택하고 계산을 시작하면 설치판의 PySCF가
+                다시 계산합니다.
+              </p>
+            )}
+          {initialTemplate?.waterLength != null &&
+            pending &&
+            pending.oh_length_angstrom !== initialTemplate.waterLength && (
+              <p role="status">
+                이전에 요청한 실험이 있어 새 각도 조건을 적용하지 않았습니다.
+                이전 요청을 확인한 다음 입력 파일을 다시 열어 주세요.
+              </p>
+            )}
           {experiment && (
             <small>
               이 화면의 조건과 해설은 실험 생성 시 저장한 정의를 사용합니다.
@@ -793,7 +824,7 @@ export default function ExperimentLab({
                       {variable === "bond_distance"
                         ? "결합 거리 비교"
                         : variable === "bond_angle"
-                          ? "O–H 0.9572 Å 고정"
+                          ? `O–H ${(presentation?.oh_length_angstrom ?? 0.9572).toFixed(4)} Å 고정`
                           : "동일 좌표"}
                     </dd>
                   </div>

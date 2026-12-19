@@ -220,6 +220,87 @@ test("extended experiments: actual crystal FFT comparison preserves cell and per
   expect(errors).toEqual([]);
 });
 
+test("one browser JSON replays all eight water geometries at the chosen bond length without importing energies", async ({
+  page,
+}) => {
+  await page.goto("/guide.html#molecule");
+  const run = page.getByRole("button", { name: "분자 에너지 계산하기" });
+  await run.click();
+  await expect(page.getByTestId("molecule-energy")).toBeVisible();
+  await page.getByLabel("물 분자 결합 길이").press("ArrowRight");
+  await expect(page.getByLabel("물 분자 결합 길이")).toHaveValue("0.9573");
+  await run.click();
+  await page.getByRole("button", { name: "각도 8개 비교 계산" }).click();
+  const rows = page
+    .getByRole("region", { name: "구조별 계산 비교표" })
+    .locator("tbody tr");
+  await expect(rows).toHaveCount(8);
+  const mixed = page.getByRole("checkbox", { name: /다른 O–H 길이/ });
+  await mixed.check();
+  await expect(rows).toHaveCount(9);
+  await expect(page.locator(".measurement-plots")).toHaveCount(0);
+  await mixed.uncheck();
+  await expect(rows).toHaveCount(8);
+  const points = await rows.evaluateAll((list) =>
+    list.map((tr) =>
+      Array.from(tr.querySelectorAll("td"), (cell) => Number(cell.textContent)),
+    ),
+  );
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "각도 8개 입력 JSON 저장" }).click();
+  const saved = JSON.parse(
+    await readFile(await (await download).path(), "utf8"),
+  );
+  expect(saved.samples).toHaveLength(8);
+  expect(saved.oh_length_angstrom).toBe(0.9573);
+  await page.goto("/");
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && /\/api\/(jobs|experiments)$/.test(r.url()))
+      sent.push(r.url());
+  });
+  const upload = async (record: unknown) =>
+    page.getByLabel("구조 또는 계산 입력 파일").setInputFiles({
+      name: "water-angle.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(record)),
+    });
+  const invalid = structuredClone(saved);
+  invalid.samples[3].atoms[1].position[0] += 0.01;
+  await upload(invalid);
+  await expect(page.getByRole("alert")).toContainText("물 실험의 8개 각도");
+  expect(sent).toHaveLength(0);
+  await upload({ ...saved, energy_hartree: -1234 });
+  await expect(page.getByLabel("학습 실험 주제", { exact: true })).toHaveValue(
+    "water_angle_v1",
+  );
+  await expect(
+    page.getByText(/브라우저의 8개 결합각과 O–H 0.9573 Å/),
+  ).toBeVisible();
+  expect(sent).toHaveLength(0);
+  const experiment = await runExperiment(page, 8);
+  expect(sent).toHaveLength(1);
+  expect(experiment.definition.oh_length_angstrom).toBe(0.9573);
+  for (const [index, point] of points.entries()) {
+    const row = experiment.rows[index];
+    expect(row.comparable).toBe(true);
+    expect(row.angle_degrees).toBe(point[0]);
+    expect(row.oh_length_angstrom).toBe(point[1]);
+    expect(row.basis_source).toBe("Basis Set Exchange");
+    expect(Math.abs(row.dipole_magnitude_debye - point[2])).toBeLessThan(
+      0.000055,
+    );
+    expect(Math.abs(row.energy_hartree - point[4])).toBeLessThan(1e-7);
+    expect(experiment.definition.expected_specs[index].atoms).toEqual(
+      saved.samples[index].atoms,
+    );
+  }
+  await page.reload();
+  await expect(
+    page.getByText("O–H 0.9573 Å 고정", { exact: false }).first(),
+  ).toBeVisible();
+});
+
 test("water angle exercise reports computed dipoles and a fixed 104.5 degree energy reference", async ({
   page,
 }) => {

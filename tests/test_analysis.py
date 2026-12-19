@@ -218,3 +218,9 @@ def test_hydrogen_convergence_uses_resolved_definitions(tmp_path, values, count,
         rows = list(csv.DictReader(stream))
     assert len(rows) == len(values)
     assert all(r["job_id"] == job_id and r["unit"] == "kcal/mol" and float(r["tolerance"]) == 0.1 for r in rows)
+    for row in rows:
+        replay = JobSpec.model_validate_json(row["series_spec_json"])
+        assert replay == JobSpec.model_validate(spec)
+        assert float(row["scf_tolerance_hartree"]) == replay.conv_tol
+        assert int(row["scf_max_cycle"]) == replay.max_cycle
+        assert json.loads(row["atoms_angstrom_json"]) == replay.model_dump(mode="json")["atoms"]

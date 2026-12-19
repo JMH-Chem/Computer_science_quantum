@@ -28,6 +28,16 @@ async function checkLab(browser, url) {
     await expect(trial.getByTestId("molecule-energy")).toHaveText(
       "-74.96306313 Eh",
     );
+    await trial.getByLabel("분자 예시").selectOption({ label: "물 · H₂O" });
+    await trial.getByRole("button", { name: "분자 에너지 계산하기" }).click();
+    await trial.getByRole("button", { name: "180°로 펴서 비교 계산" }).click();
+    await expect(trial.getByTestId("measurement-change")).toContainText(
+      "1.7259 → 0.0000 D",
+    );
+    await trial.getByRole("button", { name: "각도 8개 비교 계산" }).click();
+    await expect(trial.locator(".measurement-plots svg")).toHaveCount(2, {
+      timeout: 20000,
+    });
     await trial.getByRole("tab", { name: "H₂ 에너지" }).click();
     await trial.getByLabel("결합 거리", { exact: true }).fill("0.95");
     await expect(trial.getByTestId("trial-energy")).toHaveText("-1.079637 Eh");
@@ -243,6 +253,19 @@ try {
   await expect(frame.getByTestId("molecule-energy")).toHaveText(
     "-1.07963693 Eh",
   );
+  const preset = frame.getByLabel("분자 예시");
+  await preset.selectOption({ label: "질소 · N₂" });
+  await page.locator("#nav a[href='#features']").click();
+  await page.locator("#tab-molecules").click();
+  await page.locator("a[href='#try-water']").click();
+  await expect(preset.locator("option:checked")).toHaveText("물 · H₂O");
+  await expect(page.locator("#separate")).toContainText(
+    "기본값으로 새 탭 열기",
+  );
+  await frame
+    .getByRole("button", { name: "이전 분자 입력으로 돌아가기" })
+    .click();
+  await expect(preset.locator("option:checked")).toHaveText("질소 · N₂");
   await frame.getByRole("tab", { name: "빛과 파장" }).click();
   await expect(page).toHaveURL(/#try-spectrum$/);
   await expect(page.locator("#separate")).toHaveAttribute(

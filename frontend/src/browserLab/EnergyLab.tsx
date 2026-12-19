@@ -137,8 +137,9 @@ function SampleCheck() {
       <section className="trial-card">
         <h2>저장된 실제 계산 · H₂</h2>
         <p>
-          설치판 PySCF {samples.pyscf_version}의 RHF/STO-3G 결과입니다. 위에서
-          같은 거리를 고르고 에너지를 대조해 보세요.
+          이 표는 위에서 선택한 방법과 관계없이 설치판 PySCF{" "}
+          {samples.pyscf_version}의 RHF/STO-3G 결과입니다. 위에서 RHF로 같은
+          거리를 고르고 에너지를 대조해 보세요.
         </p>
         <table>
           <thead>
@@ -241,8 +242,8 @@ export default function EnergyLab({
         <div>
           <h1 tabIndex={-1}>수소 분자의 결합 거리를 바꾸면?</h1>
           <p>
-            두 원자를 가까이 옮기거나 멀리 떼어 보세요. 입력한 거리에서
-            브라우저가 전체 에너지를 계산합니다.
+            H 표시를 옆으로 끌거나 아래 거리를 골라 보세요. 브라우저가 그
+            자리에서 에너지를 계산합니다.
           </p>
         </div>
         <button
@@ -264,7 +265,17 @@ export default function EnergyLab({
             <span className="trial-tag">H₂ · 중성</span>
           </div>
           {point ? (
-            <Model atoms={atoms} bondLength={point.distance} />
+            <Model
+              atoms={atoms}
+              bondLength={point.distance}
+              onDistance={(value) =>
+                choose(
+                  Math.round(
+                    Math.min(maxDistance, Math.max(minDistance, value)) * 1000,
+                  ) / 1000,
+                )
+              }
+            />
           ) : (
             <div className="trial-model trial-empty">
               유효한 거리를 입력해 주세요.
@@ -307,6 +318,24 @@ export default function EnergyLab({
             )}
             <span>3.00 Å</span>
           </div>
+          {point && (
+            <p className="trial-meaning">
+              {Math.abs(distance - minimum.distance) < 0.00001 ? (
+                "이 방법으로 찾은 최저점입니다."
+              ) : (
+                <>
+                  <b>
+                    {distance > minimum.distance
+                      ? "조금 더 가까이"
+                      : "조금 더 멀리"}
+                  </b>{" "}
+                  옮기면 에너지가 낮아져요.
+                </>
+              )}{" "}
+              같은 방법으로 계산한 수소 분자는 값이 더 낮을수록 안정해요. 예를
+              들어 −1.1은 −0.8보다 낮아요.
+            </p>
+          )}
           <fieldset className="trial-picks">
             <legend>거리 바로 선택</legend>
             <div>
@@ -330,7 +359,7 @@ export default function EnergyLab({
           >
             {!valid
               ? "0.30에서 3.00 사이의 거리를 입력하세요."
-              : "Å(옹스트롬)는 원자 사이의 거리를 나타내는 단위입니다. 1 Å은 0.1 나노미터예요."}
+              : "Å(옹스트롬)는 거리, Eh(하트리)는 에너지의 단위입니다. 1 Å은 0.1 나노미터예요."}
           </p>
         </section>
         <section className="trial-card">
@@ -430,6 +459,10 @@ export default function EnergyLab({
             <div className="trial-saved">
               <span>
                 기준 {saved.distance} Å · {saved[method].toFixed(6)} Eh
+                <small>
+                  고정한 것은 거리입니다. 방법을 바꾸면 기준 에너지도 그
+                  방법으로 다시 계산합니다.
+                </small>
                 {point && (
                   <b>
                     현재 − 기준 {(point[method] - saved[method]).toFixed(6)} Eh
@@ -458,7 +491,8 @@ export default function EnergyLab({
             : "거리와 에너지의 관계"}
         </h2>
         <p>
-          같은 방법으로 계산한 H₂는 에너지가 낮을수록 더 안정적입니다.{" "}
+          수소 원자들이 너무 가까우면 두 원자핵 사이의 반발이 커지고, 너무
+          멀어지면 결합에 의한 안정화가 줄어들어요.{" "}
           {point && (
             <>
               {method.toUpperCase()} 곡선의 최저점과의 차이는{" "}
@@ -468,7 +502,8 @@ export default function EnergyLab({
               입니다.{" "}
             </>
           )}
-          Eh는 에너지 단위 하트리입니다.
+          최저점은 선택한 방법과 기저에서 찾은 값입니다. 실제 평형 거리는 실험
+          자료와 따로 비교해야 합니다.
         </p>
         <details>
           <summary>RHF와 FCI 곡선이 갈라지는 이유</summary>

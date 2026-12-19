@@ -394,7 +394,7 @@ function launch(topic) {
     if (doc?.URL === "about:blank") return;
     if (!doc?.body?.classList.contains("standalone-guide")) {
       $("calculator").replaceChildren(
-        "체험을 불러오지 못했습니다. 위의 ‘체험만 새 탭에서’를 눌러 주세요.",
+        "체험을 불러오지 못했습니다. 위의 ‘기본값으로 새 탭 열기’를 눌러 주세요.",
       );
       calculator = undefined;
       return;
@@ -445,14 +445,20 @@ addEventListener(
 
 function route(initial = false) {
   const id = location.hash.slice(1);
-  const showLab = id === "try" || topics.some((t) => id === "try-" + t);
+  const showLab =
+    id === "try" || id === "try-water" || topics.some((t) => id === "try-" + t);
   const changed = lab.hidden === showLab;
   $("tour").hidden = showLab;
   lab.hidden = !showLab;
   document.title = showLab ? "빠른 체험 · Quantum Lab" : initialTitle;
   if (showLab) {
     stop();
-    launch(id.slice(4));
+    if (id === "try-water") {
+      // A fresh frame starts with water. A returning visitor may have a
+      // different molecule, so keep that draft available in the lab.
+      launch("molecule");
+      calculator?.contentWindow.dispatchEvent(new Event("quantum-lab:water"));
+    } else launch(id.slice(4));
     window.scrollTo({ top: 0, behavior: "instant" });
     if (!initial) $("try").querySelector("a").focus({ preventScroll: true });
   } else {
