@@ -378,4 +378,30 @@ test("functional predictions compare dipole magnitudes without ranking by total 
   await expect(page.getByLabel("실험 그래프 지표")).toHaveValue("dipole");
   await expect(page.locator(".lab-observations")).toContainText("정확도 순위");
   expect(experiment.rows[1].dipole_magnitude_debye).toBeCloseTo(2.0109, 3);
+  const metric = page.getByLabel("실험 그래프 지표");
+  await page.reload();
+  await expect(page.getByTestId("experiment-status")).toContainText(
+    "3개 계산 완료",
+  );
+  await expect(metric).toHaveValue("dipole");
+  await expect
+    .poll(async () => (await plotValues(page)).y)
+    .toEqual(
+      experiment.rows.map(
+        (row: { dipole_magnitude_debye: number }) => row.dipole_magnitude_debye,
+      ),
+    );
+  await metric.selectOption("energy");
+  await expect
+    .poll(async () => (await plotValues(page)).y)
+    .toEqual(
+      experiment.rows.map(
+        (row: { energy_hartree: number }) => row.energy_hartree,
+      ),
+    );
+  const history = page.getByLabel("저장된 실험", { exact: true });
+  await history.selectOption("");
+  await expect(page.getByTestId("experiment-table")).toHaveCount(0);
+  await history.selectOption(experiment.id);
+  await expect(metric).toHaveValue("dipole");
 });

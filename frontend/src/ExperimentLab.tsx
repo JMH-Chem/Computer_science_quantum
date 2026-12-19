@@ -206,7 +206,7 @@ export default function ExperimentLab({
     [error, setError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [reload, setReload] = useState(0),
-    [metric, setMetric] = useState<Metric>("energy");
+    [selectedMetric, setSelectedMetric] = useState<Metric | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null),
     [playing, setPlaying] = useState(false);
   const mounted = useRef(true),
@@ -301,6 +301,14 @@ export default function ExperimentLab({
         presentation?.predictions?.find((entry) => entry.id === item.id)
           ?.label ?? item.label,
     }));
+
+  // v0.10 functional exercises asked about energy. Follow the saved question
+  // on reopen, while keeping a manually selected metric during live updates.
+  const metric =
+    selectedMetric ??
+    (predictions.some(({ id }) => id.startsWith("dipole_"))
+      ? "dipole"
+      : "energy");
 
   const refreshHistory = useCallback(async () => {
     const answer = await api<Experiment[]>("/experiments");
@@ -479,7 +487,7 @@ export default function ExperimentLab({
       setPending(null);
       setSelectedId(created.id);
       setExperiment(created);
-      setMetric(created.variable === "functional" ? "dipole" : "energy");
+      setSelectedMetric(null);
       void refreshHistory().catch(() => {});
     } catch (reason) {
       if (mounted.current) {
@@ -534,7 +542,7 @@ export default function ExperimentLab({
     setPrediction("unsure");
     setError("");
     setSubmitError("");
-    setMetric("energy");
+    setSelectedMetric(null);
   }
   const data = useMemo<Data[]>(() => {
     const values = rows.map((row) => {
@@ -980,7 +988,7 @@ export default function ExperimentLab({
                 setExperiment(null);
                 setHighlight(null);
                 setPlaying(false);
-                setMetric("energy");
+                setSelectedMetric(null);
                 setLoading(!!event.target.value);
                 setSelectedId(event.target.value || null);
               }}
@@ -1168,7 +1176,9 @@ export default function ExperimentLab({
               <select
                 aria-label="실험 그래프 지표"
                 value={metric}
-                onChange={(event) => setMetric(event.target.value as Metric)}
+                onChange={(event) =>
+                  setSelectedMetric(event.target.value as Metric)
+                }
               >
                 {Object.entries(metricLabels)
                   .filter(
