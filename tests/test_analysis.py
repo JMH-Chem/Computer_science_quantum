@@ -180,6 +180,22 @@ def test_report_distinguishes_analysis_completion_from_property_convergence(tmp_
     assert "물성별 수렴 검사" in page and "6-31g*" in page and "False" in page
 
 
+def test_legacy_basis_report_distinguishes_unchecked_verdict():
+    from quantum_lab.reports import report_html
+
+    data = dict(kind="convergence", axis="basis", passed=True, rows=[
+        {"setting": "6-31g"}, {"setting": "6-31g*", "within_tolerance": True, "delta": 0},
+    ])
+    spec = {**example("h2"), "task": "analysis",
+            "analysis": dict(kind="convergence", axis="basis", values=["6-31g", "6-31g*"])}
+    page = report_html(dict(id="old", created_at="2026-12-13", name="H2", spec=spec, status="succeeded",
+                            result={"analysis": data, "converged": True}), [])
+    assert "기저 중복 여부를 다시 검사" in page
+    assert "이전 판정 (기저 중복 미확인)</td><td>True" in page
+    assert "<th>이전 판정</th>" in page and "<th>통과</th>" not in page
+    assert "마지막 두 유효 구간 통과" not in page
+
+
 @pytest.mark.science
 @pytest.mark.parametrize("values,count,passed", [
     (["6-31g", "6-31g*"], 1, None),

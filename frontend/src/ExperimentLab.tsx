@@ -76,6 +76,7 @@ type Metric =
   | "delta_per_atom"
   | "time"
   | "memory";
+const ENERGY_DIGITS = 9;
 const metricLabels: Record<
   Metric,
   { label: string; axis: string; unit: string }
@@ -550,6 +551,7 @@ export default function ExperimentLab({
         metric === "energy" ? row.energy_hartree : row.delta_previous_hartree,
       );
     });
+    const absoluteEnergy = metric === "energy" || metric === "energy_per_atom";
     return [
       {
         x: rows.map((row) =>
@@ -558,6 +560,9 @@ export default function ExperimentLab({
             : rowLabel(row),
         ),
         y: values,
+        customdata: absoluteEnergy
+          ? values.map((value) => fixed(value, ENERGY_DIGITS))
+          : undefined,
         type: "scatter",
         mode: variable === "functional" ? "markers" : "lines+markers",
         connectgaps: false,
@@ -569,7 +574,7 @@ export default function ExperimentLab({
         marker: {
           size: rows.map((row) => (row.job_id === highlight ? 12 : 8)),
         },
-        hovertemplate: `%{x}<br>%{y:.8g} ${metricLabels[metric].unit}<extra></extra>`,
+        hovertemplate: `%{x}<br>${absoluteEnergy ? "%{customdata}" : "%{y:.8g}"} ${metricLabels[metric].unit}<extra></extra>`,
       },
     ];
   }, [rows, metric, highlight, variable, geometryScan]);
@@ -1289,18 +1294,21 @@ export default function ExperimentLab({
                           <td>{finite(row.iteration_count) ?? "—"}</td>
                           <td data-testid="experiment-energy">
                             {row.comparable
-                              ? fixed(row.energy_hartree, 9)
+                              ? fixed(row.energy_hartree, ENERGY_DIGITS)
                               : "—"}
                           </td>
                           <td>
                             {row.comparable
-                              ? fixed(row.delta_previous_hartree, 9)
+                              ? fixed(row.delta_previous_hartree, ENERGY_DIGITS)
                               : "—"}
                           </td>
                           {crystal && (
                             <td>
                               {row.comparable
-                                ? fixed(row.energy_per_atom_hartree, 9)
+                                ? fixed(
+                                    row.energy_per_atom_hartree,
+                                    ENERGY_DIGITS,
+                                  )
                                 : "—"}
                             </td>
                           )}

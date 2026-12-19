@@ -82,6 +82,21 @@ test("extended experiments: actual integration-grid comparison and frozen histor
   expect((await plotValues(page)).x).toEqual(
     experiment.rows.map((row: { label: string }) => row.label),
   );
+  const plot = page.locator(".lab-observations .js-plotly-plot");
+  const points = plot.locator(".scatterlayer path.point");
+  await expect(points).toHaveCount(3);
+  const energies = await page
+    .getByTestId("experiment-energy")
+    .allTextContents();
+  expect(energies[1]).not.toBe(energies[2]);
+  await plot.scrollIntoViewIfNeeded();
+  for (const index of [1, 2]) {
+    // Plotly handles pointer events on a transparent layer over the markers.
+    await points.nth(index).hover({ force: true });
+    await expect(plot.locator(".hoverlayer .hovertext")).toContainText(
+      energies[index] + " Eh",
+    );
+  }
   const originalId = experiment.id;
   await page.reload();
   await expect(page.getByTestId("experiment-status")).toContainText(

@@ -382,16 +382,19 @@ def _workflow_sections(result):
         ])
         sections.append(_table(["구조와 기저", "에너지 / Eh"], list(data["energies_hartree"].items())))
     elif kind == "convergence":
+        legacy_basis = data.get("axis") == "basis" and data.get("distinct_settings") is None
+        verdict = "이전 판정 (기저 중복 미확인)" if legacy_basis else "마지막 두 유효 구간 통과 (두 조건이면 한 구간)"
         sections += _details("물성별 수렴 검사", data, [
             ("변경한 조건", "axis"), ("물성", "observable"), ("단위", "unit"), ("허용 차이", "tolerance"),
             ("서로 다른 조건 수", "distinct_settings"), ("판정에 사용한 구간 수", "checked_intervals"),
-            ("마지막 두 유효 구간 통과 (두 조건이면 한 구간)", "passed"),
+            (verdict, "passed"),
         ])
-        if data.get("passed") is None:
+        if legacy_basis:
+            sections.append("<p class=warning>이전 버전의 판정입니다. 기저 중복 여부를 다시 검사하세요.</p>")
+        elif data.get("passed") is None:
             sections.append("<p>판정 보류 · 서로 다른 기저가 두 개 이상 필요합니다.</p>")
-        elif data.get("axis") == "basis" and "distinct_settings" not in data:
-            sections.append("<p>이전 버전의 판정입니다. 기저 중복 여부를 다시 검사하세요.</p>")
-        sections.append(_table(["설정", "전체 에너지 / Eh", "물성값", "비교 대상", "차이", "통과", "중복 기저"],
+        sections.append(_table(["설정", "전체 에너지 / Eh", "물성값", "비교 대상", "차이",
+                                "이전 판정" if legacy_basis else "통과", "중복 기저"],
                                [[row.get(k) for k in ("setting", "energy_hartree", "value", "compared_to", "delta",
                                                      "within_tolerance", "duplicate_of")] for row in data["rows"]]))
     elif kind == "nmr":
