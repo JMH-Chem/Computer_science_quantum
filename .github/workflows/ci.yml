@@ -20,6 +20,8 @@ jobs:
       - run: uv sync --frozen --group dmrg
       - run: uv pip check
       - run: uv run --group dmrg pytest -q
+      - name: Compare the browser calculators against PySCF
+        run: uv run --group dmrg python validation/browser_lab.py
       - run: npm ci && npm run build
         working-directory: frontend
       - name: Build local wheel with bundled browser assets
