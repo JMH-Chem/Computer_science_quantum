@@ -1,5 +1,7 @@
 .advanced-results {
   display: grid;
+  /* Long result tables must scroll inside their wrapper, not stretch the panel. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   color: var(--ink);
 }
@@ -18,6 +20,33 @@
   color: var(--muted);
   margin: 4px 0;
   font-size: 12px;
+}
+.band-sampling {
+  container-type: inline-size;
+}
+.app-shell .band-sampling .table-wrap {
+  margin-inline: 0;
+}
+@container (max-width: 470px) {
+  .app-shell .band-sampling .table-wrap :is(th, td) {
+    padding: 9px 4px;
+    line-height: 1.45;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+  .app-shell .band-sampling .table-wrap tbody td {
+    white-space: nowrap;
+  }
+  .app-shell .band-sampling .table-wrap td:last-child {
+    white-space: normal;
+  }
+  .band-sampling .science-note {
+    font-size: 13px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
 }
 .section-header {
   display: flex;

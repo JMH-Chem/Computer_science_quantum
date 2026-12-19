@@ -236,6 +236,29 @@ test("diamond: one k point gives no classification, then a real band path resolv
   await expect(gaps).toContainText("표본 간접갭");
   await expect(gaps).toContainText(edges.indirect_gap_ev.toFixed(6));
   await expect(gaps).toContainText(edges.scf_mesh.indirect_gap_ev.toFixed(6));
+  // A hidden overflow on the outer panel can mask a clipped table even when
+  // the document fits the viewport. Check the panel and both tables directly.
+  const panel = page.getByTestId("material-results");
+  for (const width of [768, 375, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(
+      panel.getByRole("region", {
+        name: /k점 표본별 밴드갭|밴드 끝점의 분수 k 좌표/,
+      }),
+    ).toHaveCount(2);
+    await expect
+      .poll(() =>
+        panel.evaluate((root) =>
+          Math.max(
+            ...[
+              root,
+              ...root.querySelectorAll(".band-sampling .table-wrap"),
+            ].map((node) => node.scrollWidth - node.clientWidth),
+          ),
+        ),
+      )
+      .toBeLessThanOrEqual(1);
+  }
   const report = await (
     await page.request.get(`/api/jobs/${expanded.id}/report`)
   ).text();

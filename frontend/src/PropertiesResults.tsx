@@ -896,7 +896,7 @@ export function MaterialResults({
         </p>
       )}
       {edges && (
-        <div>
+        <div className="band-sampling">
           <h3>계산한 점에서의 밴드 끝점</h3>
           <div
             className="table-wrap"
@@ -961,7 +961,12 @@ export function MaterialResults({
             </button>
           )}
           <h3>{withPath ? "격자와 경로를 합친" : "SCF 격자의"} 끝점 위치</h3>
-          <div className="table-wrap">
+          <div
+            className="table-wrap"
+            role="region"
+            aria-label="밴드 끝점의 분수 k 좌표"
+            tabIndex={0}
+          >
             <table>
               <thead>
                 <tr>
