@@ -24,7 +24,14 @@ test("H2 evaluates new distances and optimizes each method, including on a phone
   const csv = await readFile(await (await download).path(), "utf8");
   expect(csv).toContain("0.9531,");
   expect(csv).toContain("0.95,-1.0796369");
+  const geometry = page.waitForEvent("download");
+  const xyz = page.getByRole("button", { name: "현재 수소 구조 XYZ 저장" });
+  await xyz.click();
+  expect(await readFile(await (await geometry).path(), "utf8")).toContain(
+    "H 0 0 0\nH 0 0 0.9531\n",
+  );
   await input.fill("");
+  await expect(xyz).toBeDisabled();
   await expect(result).toHaveText("계산 대기");
   await input.fill("3.1");
   await expect(input).toHaveAttribute("aria-invalid", "true");
@@ -55,6 +62,7 @@ test("an edited geometry, uploaded XYZ, and downloads use the current input only
     "true",
   );
   const run = page.getByRole("button", { name: "분자 에너지 계산하기" });
+  await expect(run).toHaveCSS("transition-duration", "0s");
   await run.click();
   const energy = page.getByTestId("molecule-energy");
   await expect(energy).toHaveText("-74.96293446 Eh");

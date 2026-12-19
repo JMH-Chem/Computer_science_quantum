@@ -5,6 +5,7 @@ import EnergyLab from "./browserLab/EnergyLab";
 import MoleculeLab from "./browserLab/MoleculeLab";
 import SpectrumLab from "./browserLab/SpectrumLab";
 import type { Center } from "./browserLab/integrals";
+import type { HydrogenInput, Method } from "./browserLab/hydrogen";
 import "./hydrogen-guide.css";
 
 export const HYDROGEN_EXPERIMENT_ID = samples.template_id;
@@ -20,11 +21,13 @@ function fromHash() {
   );
 }
 export default function HydrogenGuide({
+  initialHydrogen,
   onOpenLiveExperiment,
   onUseMolecule,
 }: {
+  initialHydrogen?: HydrogenInput;
   onOpenLiveExperiment?: () => void;
-  onUseMolecule?: (atoms: Center[]) => void;
+  onUseMolecule?: (atoms: Center[], method?: Method) => void;
 }) {
   const id = useId();
   const standalone = !onOpenLiveExperiment;
@@ -103,7 +106,11 @@ export default function HydrogenGuide({
           ))}
         </div>
         {[
-          <EnergyLab onOpen={onOpenLiveExperiment} />,
+          <EnergyLab
+            initial={initialHydrogen}
+            onUse={onUseMolecule}
+            onOpen={onOpenLiveExperiment}
+          />,
           <MoleculeLab onUse={onUseMolecule} />,
           <SpectrumLab />,
         ].map((panel, i) => (

@@ -150,13 +150,6 @@
 .hydrogen-guide :is(button, summary, select, .trial-picks label) {
   cursor: pointer;
 }
-.hydrogen-guide button {
-  transition:
-    background-color 0.16s,
-    border-color 0.16s,
-    box-shadow 0.16s,
-    color 0.16s;
-}
 .hydrogen-guide button:hover:not(:disabled),
 .hydrogen-guide .trial-picks label:hover span {
   background: #edf3ff;
@@ -198,6 +191,7 @@
   width: 100%;
   min-height: 49px;
   font-size: 16px;
+  transition: none;
 }
 .trial-tabs {
   display: flex;
@@ -624,12 +618,22 @@
 .hydrogen-guide-after-run {
   margin-left: 8px;
 }
+.trial-spinner {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  margin-right: 8px;
+}
 @media (prefers-reduced-motion: no-preference) {
+  /* Run and stop reverse foreground and background. Change them atomically. */
+  .hydrogen-guide button:not(.trial-wide) {
+    transition:
+      background-color 0.16s,
+      border-color 0.16s,
+      box-shadow 0.16s,
+      color 0.16s;
+  }
   .trial-spinner {
-    width: 18px;
-    height: 18px;
-    vertical-align: middle;
-    margin-right: 8px;
     animation: trial-spin 0.9s linear infinite;
   }
   @keyframes trial-spin {
@@ -642,7 +646,6 @@
   }
   @keyframes trial-enter {
     from {
-      opacity: 0.4;
       transform: translateY(4px);
     }
   }

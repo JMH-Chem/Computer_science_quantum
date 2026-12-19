@@ -21,7 +21,7 @@ async function checkLab(browser, url) {
     await page.goto(url + "#try-molecule");
     const trial = page.frameLocator("#calculator iframe");
     const xyz = trial.getByLabel("원자 좌표 (Å)");
-    await expect(xyz).toBeVisible();
+    await expect(xyz).toBeVisible({ timeout: 15000 });
     await page.context().setOffline(true);
     await xyz.fill("O 0 0 0\nH 0 -.757 .587\nH 0 .757 .587");
     await trial.getByRole("button", { name: "분자 에너지 계산하기" }).click();
@@ -38,6 +38,16 @@ async function checkLab(browser, url) {
     await expect(page).toHaveURL(/#try-spectrum$/);
     expect(errors).toEqual([]);
     console.log(browser.browserType().name() + " offline calculations passed.");
+  } catch (e) {
+    console.error(browser.browserType().name(), errors);
+    for (const frame of page.frames())
+      console.error(
+        frame.url(),
+        await frame
+          .evaluate(() => document.body?.innerText.slice(0, 450))
+          .catch(() => "detached"),
+      );
+    throw e;
   } finally {
     await page.context().close();
   }
@@ -87,7 +97,9 @@ try {
   const page = await browser.newPage({ reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("requestfailed", (r) => errors.push(r.url()));
+  page.on("requestfailed", (r) =>
+    errors.push(r.url() + ": " + r.failure()?.errorText),
+  );
   page.on("response", (r) => {
     if (r.status() >= 400) errors.push(r.url());
   });
@@ -97,6 +109,7 @@ try {
   });
   await page.goto(origin + prefix + "/intro/index.html");
   await page.evaluate(() => document.fonts.ready);
+  await page.locator(".bar .brand img").evaluate((img) => img.decode());
   for (const width of [1440, 1024, 810, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -230,6 +243,9 @@ try {
     "href",
     /index.html#spectrum$/,
   );
+  // Chromium can still be retrieving the favicon as the iframe changes.
+  // Avoid cancelling that request mid-navigation.
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(frame.getByRole("tab", { name: "빛과 파장" })).toHaveAttribute(
     "aria-selected",

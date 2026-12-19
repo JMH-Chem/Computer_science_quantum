@@ -17,6 +17,8 @@ Node.js 24에서 브라우저와 같은 TypeScript 코드를 실행하고, 같�
 
 Python 검사 689개와 Linux에서 실제 계산 엔진을 연결한 Chromium 시나리오 78개가 통과했다. [학습·전문가 화면](../frontend/e2e/workbench-design.spec.ts), [브라우저 계산과 저장](../frontend/e2e/browser-lab.spec.ts), Quantum ESPRESSO 7.6의 Si·Fe, 선택 설치한 DMRG를 포함했다. Linux x86-64 ZIP을 새 경로에 풀어 `bash install-linux.sh --dmrg`로 설치해 패키지 55개의 의존성을 확인했다. 이 설치본에서 첫 계산, 구조 측정, 빠른 체험, 오프라인 HTML 등 11개 시나리오를 다시 통과했다.
 
+[Windows Server 2025의 WSL2 가상 머신](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/50520421283)에서도 `5086e2e`의 설치 ZIP으로 DMRG 선택 설치와 Windows 브라우저 검사를 통과했다. 이후 H₂ 조건을 옮기는 기능을 추가하고 0.9531 Å와 FCI가 새 입력 및 실제 요청에 반영되는지 확인했다. 브라우저에서 −1.110732 Eh, 설치판에서 −1.11073182 Eh를 얻었다.
+
 소개 페이지는 [저장소 이름이 포함된 로컬 HTTP 경로](../frontend/scripts/check-intro.mjs)에서 탭·뒤로 가기·화면 확대·내장 실험·다운로드를 확인했다. 320–1440 px의 가상 화면을 사용했다. 소개·설치·체험 3종·학습·전문가·검색창·학습 실험에서 axe-core 4.11.1로 검사한 항목의 위반은 0건이었다. 실제 기기의 터치 조작이나 화면 낭독기 사용성, 초보자 관찰은 별도로 확인해야 한다.
 
 ## v0.9.0 분자 응답과 설치 검증

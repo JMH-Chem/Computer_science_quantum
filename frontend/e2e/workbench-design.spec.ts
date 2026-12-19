@@ -45,6 +45,59 @@ test("the learner distance control changes actual coordinates and the energy sen
   await fits(page);
 });
 
+test("a chosen distance and FCI method transfer between the workbench and trial without automatic submission", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loaded(page);
+  const submissions: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/jobs"))
+      submissions.push(request.postDataJSON());
+  });
+  await page.getByLabel("수소 원자 사이 거리").press("ArrowRight");
+  await page
+    .getByRole("button", { name: "브라우저에서 빠르게 실험하기" })
+    .click();
+  const input = page.getByLabel("결합 거리", { exact: true });
+  await expect(input).toHaveValue("0.75");
+  await input.fill("0.9531");
+  await page.getByRole("button", { name: "FCI", exact: true }).click();
+  await expect(page.getByTestId("trial-energy")).toHaveText("-1.110732 Eh");
+  await page
+    .getByRole("button", { name: "0.9531 Å · FCI 조건을 계산 작업에 적용" })
+    .click();
+  await expect(page.getByLabel("수소 원자 사이 거리")).toHaveAttribute(
+    "aria-valuetext",
+    "0.9531 Å",
+  );
+  await expect(page.getByLabel("원자 좌표", { exact: true })).toHaveValue(
+    /0\.953100/,
+  );
+  await fits(page);
+  expect(submissions).toEqual([]);
+  await page.getByRole("button", { name: "계산 시작", exact: true }).click();
+  await expect(page.getByTestId("job-status")).toHaveText("수렴 완료", {
+    timeout: 120000,
+  });
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0]).toMatchObject({
+    method: "FCI",
+    basis: "sto-3g",
+    atoms: [
+      { symbol: "H", position: [0, 0, 0] },
+      { symbol: "H", position: [0, 0, 0.9531] },
+    ],
+  });
+  await expect(page.getByTestId("energy")).toContainText("-1.11073182");
+  await page.getByRole("button", { name: "빠른 체험", exact: true }).click();
+  await expect(input).toHaveValue("0.9531");
+  await expect(
+    page.getByRole("button", { name: "FCI", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await fits(page);
+});
+
 test("search, glossary and view mode preserve the current scientific input", async ({
   page,
 }) => {

@@ -19,7 +19,6 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: uv sync --frozen --group dmrg
       - run: uv pip check
-      - run: uv run --group dmrg pytest -q
       - name: Compare the browser calculators against PySCF
         run: uv run --group dmrg python validation/browser_lab.py
       - run: npm ci && npm run build
@@ -32,6 +31,7 @@ jobs:
         env:
           QLAB_EXTRA_BROWSERS: '1'
         run: bash scripts/build-site.sh && node frontend/scripts/check-intro.mjs
+      - run: uv run --group dmrg pytest -q
       - name: Real browser workflows
         run: |
           uv run --group dmrg quantum-lab serve --data-dir /tmp/quantum-lab-ci > /tmp/quantum-lab-ci.log 2>&1 &

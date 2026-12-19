@@ -11,7 +11,7 @@
 | 분자·결정 통합 화면 | 구조 입력, 실제 수렴 그래프, 최종 상태, 기록·내보내기 구현·브라우저 검증 | 실제 사용자 관찰을 통한 사용성 검증 |
 | 전문 결과 탐색 | 최적화, TDDFT·NTO, 밀도·오비탈, 결정 밴드·PDOS·광학 응답, 포논 분산, 조건 비교 구현 | 지원된 방법·작업 조합에 한함 |
 | 학습과 자체 계산기 | 브라우저에서 H₂ RHF·FCI, 소분자 RHF, 수소 방출선 계산. 설치판의 7종 조건 비교 실험과 NumPy RHF, 한국어 해설 | 첫 계산과 결과 해석을 실제 초보자가 마치는지 확인 |
-| 설치·재현 | v0.10.0 ZIP의 새 Linux 설치와 브라우저 검증을 완료했다. v0.9.0 ZIP을 새 Linux 환경과 [Windows Server 가상 머신의 WSL2](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/49000662696)에 설치하고 [기본 설치와 DMRG 선택 설치](validation.md#windows에서의-설치-범위)에서 실제 계산·내보내기·재접속을 확인 | 16GB 실물 Windows 10·11 PC의 첫 설치와 체감 성능 |
+| 설치·재현 | v0.10.0 ZIP을 새 Linux 환경과 [Windows Server 가상 머신의 WSL2](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/50520421283)에 설치해 DMRG 선택 설치와 브라우저 동작을 확인했다. [이전 기본 설치와 선택 설치 기록](validation.md#windows에서의-설치-범위) | 16GB 실물 Windows 10·11 PC의 첫 설치와 체감 성능 |
 
 추가로 MP2·CC·CI·CAS·NEVPT2, HF 응답·EOM-CCSD, 진동·IR·조건부 열화학을
 구현했다. 상관 계산은 주로 닫힌껍질 RHF 기준 단일점이며, EOM-CCSD는 여기

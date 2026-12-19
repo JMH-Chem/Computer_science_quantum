@@ -3,6 +3,12 @@ import { integrals } from "./integrals.ts";
 export const minDistance = 0.3;
 export const maxDistance = 3;
 export type Method = "rhf" | "fci";
+export type HydrogenInput = { distance: number; method: Method };
+export const fmtDistance = (v: number) =>
+  v
+    .toFixed(5)
+    .replace(/(\.\d\d)0+$/, "$1")
+    .replace(/(\.\d{3,}?)0+$/, "$1");
 
 // In homonuclear H₂ the symmetry-adapted bonding (g) and antibonding
 // (u) orbitals diagonalize the RHF Fock matrix. In this minimal basis the

@@ -2,14 +2,18 @@ import { useId, useMemo, useState } from "react";
 import { ArrowDownToLine, LocateFixed, Pin, RotateCcw, X } from "lucide-react";
 import samples from "../hydrogen-guide-samples.json";
 import {
+  fmtDistance,
   hydrogen,
   hydrogenCurve,
   hydrogenMinimum,
   maxDistance,
   minDistance,
   type Method,
+  type HydrogenInput,
   type EnergyPoint,
 } from "./hydrogen.ts";
+import { toXYZ } from "./geometry";
+import type { Center } from "./integrals";
 import { Model } from "./Model";
 import { saveText } from "./download";
 
@@ -18,11 +22,6 @@ const points = samples.points;
 const lowest = points.reduce((a, b) =>
   a.energy_hartree < b.energy_hartree ? a : b,
 );
-const fmtDistance = (v: number) =>
-  v
-    .toFixed(5)
-    .replace(/(\.\d\d)0+$/, "$1")
-    .replace(/(\.\d{3,}?)0+$/, "$1");
 const x = (d: number) =>
   54 + ((d - minDistance) * 425) / (maxDistance - minDistance);
 const y = (e: number) => 24 + (-0.55 - e) * 300;
@@ -191,10 +190,18 @@ function SampleCheck() {
   );
 }
 
-export default function EnergyLab({ onOpen }: { onOpen?: () => void }) {
+export default function EnergyLab({
+  initial,
+  onOpen,
+  onUse,
+}: {
+  initial?: HydrogenInput;
+  onOpen?: () => void;
+  onUse?: (atoms: Center[], method: Method) => void;
+}) {
   const id = useId();
-  const [raw, setRaw] = useState("0.74");
-  const [method, setMethod] = useState<Method>("rhf");
+  const [raw, setRaw] = useState(String(initial?.distance ?? 0.74));
+  const [method, setMethod] = useState<Method>(initial?.method ?? "rhf");
   const [saved, setSaved] = useState<EnergyPoint | null>(null);
   const distance = Number(raw);
   const valid =
@@ -208,6 +215,10 @@ export default function EnergyLab({ onOpen }: { onOpen?: () => void }) {
   const curve = useMemo(hydrogenCurve, []);
   const minimum = useMemo(() => hydrogenMinimum(method), [method]);
   const choose = (value: number) => setRaw(fmtDistance(value));
+  const atoms: Center[] = [
+    { symbol: "H", position: [0, 0, 0] },
+    { symbol: "H", position: [0, 0, distance] },
+  ];
   function exportCurve() {
     const rows = [
       ...curve,
@@ -253,13 +264,7 @@ export default function EnergyLab({ onOpen }: { onOpen?: () => void }) {
             <span className="trial-tag">H₂ · 중성</span>
           </div>
           {point ? (
-            <Model
-              atoms={[
-                { symbol: "H", position: [0, 0, 0] },
-                { symbol: "H", position: [distance, 0, 0] },
-              ]}
-              bondLength={point.distance}
-            />
+            <Model atoms={atoms} bondLength={point.distance} />
           ) : (
             <div className="trial-model trial-empty">
               유효한 거리를 입력해 주세요.
@@ -405,7 +410,22 @@ export default function EnergyLab({ onOpen }: { onOpen?: () => void }) {
               <ArrowDownToLine />
               CSV
             </button>
+            <button
+              type="button"
+              disabled={!point}
+              onClick={() => saveText("H2.xyz", toXYZ(atoms))}
+              aria-label="현재 수소 구조 XYZ 저장"
+            >
+              <ArrowDownToLine />
+              XYZ
+            </button>
           </div>
+          {onUse && point && (
+            <button type="button" onClick={() => onUse(atoms, method)}>
+              {point.distance} Å · {method.toUpperCase()} 조건을 계산 작업에
+              적용
+            </button>
+          )}
           {saved && (
             <div className="trial-saved">
               <span>

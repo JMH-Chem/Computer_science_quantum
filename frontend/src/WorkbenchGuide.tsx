@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { type Example, type Spec, taskLabels } from "./types";
+import { fmtDistance, minDistance, maxDistance } from "./browserLab/hydrogen";
 
 const normalize = (text: string) =>
   text
@@ -412,6 +413,19 @@ function instruction(spec: Spec) {
   return "계산이 끝나면 결과에서 수렴 여부와 계산 조건을 함께 확인하세요.";
 }
 
+export function hydrogenDistance(spec: Spec) {
+  const [a, b] = spec.atoms;
+  if (
+    spec.domain !== "molecule" ||
+    spec.atoms.length !== 2 ||
+    a.symbol !== "H" ||
+    b.symbol !== "H"
+  )
+    return;
+  const distance = Math.hypot(...a.position.map((x, i) => x - b.position[i]));
+  if (distance >= minDistance && distance <= maxDistance) return distance;
+}
+
 export function GuidePanel({
   spec,
   editable,
@@ -423,18 +437,9 @@ export function GuidePanel({
   distanceChange: (value: number) => void;
   onLearn: () => void;
 }) {
-  const [a, b] = spec.atoms;
-  const separation =
-    a && b ? Math.hypot(...a.position.map((x, i) => x - b.position[i])) : 0;
+  const separation = hydrogenDistance(spec);
   const pair =
-    editable &&
-    spec.domain === "molecule" &&
-    spec.task === "single_point" &&
-    spec.atoms.length === 2 &&
-    a.symbol === "H" &&
-    b.symbol === "H" &&
-    separation >= 0.3 &&
-    separation <= 3;
+    editable && spec.task === "single_point" && separation !== undefined;
   return (
     <section className="panel start-guide" aria-label="계산 길잡이">
       <div className="start-guide-body">
@@ -447,13 +452,13 @@ export function GuidePanel({
         {pair && (
           <div className="bond-control">
             <label>
-              H–H 거리 <b>{separation.toFixed(2)} Å</b>
+              H–H 거리 <b>{fmtDistance(separation)} Å</b>
               <input
                 type="range"
                 aria-label="수소 원자 사이 거리"
-                aria-valuetext={separation.toFixed(2) + " Å"}
-                min=".30"
-                max="3"
+                aria-valuetext={fmtDistance(separation) + " Å"}
+                min={minDistance}
+                max={maxDistance}
                 step=".01"
                 value={separation}
                 onChange={(e) => distanceChange(Number(e.target.value))}

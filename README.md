@@ -144,7 +144,7 @@ uv run quantum-lab serve
 2. **Ubuntu 터미널**에서 홈 폴더로 이동한 뒤(`cd ~`) Linux용 [uv](https://docs.astral.sh/uv/getting-started/installation/), Git, Node.js 24와 npm을 준비하고 [소스에서 실행](#소스에서-실행)의 명령을 차례로 실행합니다. [복사할 수 있는 설치 명령 보기](https://jmh-chem.github.io/Computer_science_quantum/intro/#windows)
 3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 [내 컴퓨터의 Quantum Lab](http://127.0.0.1:8000/)을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에는 Ubuntu에서 `cd ~/Computer_science_quantum` 후 같은 서버 명령을 실행하면 기존 기록을 다시 열 수 있습니다.
 
-v0.9.0은 GitHub의 Windows Server 가상 머신에서 Ubuntu WSL2에 설치하고 Windows용 Chrome으로 [기본 설치와 DMRG 선택 설치](docs/validation.md#windows에서의-설치-범위)를 검사했습니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [v0.7.0 Windows 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939791224) · [같은 검사를 다시 실행하는 방법](docs/validation.md#wsl2-확인표)
+GitHub의 Windows Server 가상 머신에서 Ubuntu WSL2와 Windows용 Chrome으로 [v0.10.0 DMRG 선택 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/50520421283)와 [v0.9.0 기본·선택 설치](docs/validation.md#windows에서의-설치-범위)를 검사했습니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [v0.7.0 Windows 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939791224) · [같은 검사를 다시 실행하는 방법](docs/validation.md#wsl2-확인표)
 
 ## 첫 계산
 

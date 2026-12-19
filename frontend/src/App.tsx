@@ -23,7 +23,13 @@ import {
   X,
 } from "lucide-react";
 import Settings from "./Settings";
-import { GuidePanel, Glossary, StarterExamples, Steps } from "./WorkbenchGuide";
+import {
+  GuidePanel,
+  Glossary,
+  hydrogenDistance,
+  StarterExamples,
+  Steps,
+} from "./WorkbenchGuide";
 import { readStructureDraft, type DraftEdits } from "./structureDraft";
 import ResearchResults from "./ResearchResults";
 import QeConvergence from "./QeConvergence";
@@ -517,6 +523,10 @@ export default function App() {
   }
   const activeSpec = job?.spec ?? draft.currentInput,
     result = job?.result;
+  const trialDistance =
+    activeSpec.charge === 0 && activeSpec.spin === 0
+      ? hydrogenDistance(activeSpec)
+      : undefined;
   const espresso = activeSpec.crystal_engine === "espresso";
   const canCompareQe =
     espresso &&
@@ -712,12 +722,23 @@ export default function App() {
       {view !== "workbench" && <div id="work-area" tabIndex={-1} />}
       {view === "guide" ? (
         <HydrogenGuide
+          initialHydrogen={
+            trialDistance === undefined
+              ? undefined
+              : {
+                  distance: trialDistance,
+                  method: activeSpec.method === "FCI" ? "fci" : "rhf",
+                }
+          }
           onUseMolecule={
             !running && !pendingJob && !submitting && !loadingJob
-              ? (atoms) =>
+              ? (atoms, method) =>
                   prepareInput({
                     ...defaultSpec,
-                    name: "빠른 체험 · 분자 에너지",
+                    name: method
+                      ? `빠른 체험 · H₂ · ${method.toUpperCase()}`
+                      : "빠른 체험 · 분자 에너지",
+                    method: method === "fci" ? "FCI" : "HF",
                     atoms,
                   })
               : undefined
