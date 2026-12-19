@@ -38,11 +38,12 @@ if (
 
 const read = (path) => readFile(resolve(root, path), "utf8");
 const licenses = await Promise.all(
-  ["react", "react-dom", "scheduler"].map(
+  ["react", "react-dom", "scheduler", "lucide-react"].map(
     async (name) =>
       name + "\n" + (await read("node_modules/" + name + "/LICENSE")),
   ),
 );
+licenses.push("QuantumLabSans\n" + (await read("public/FONT-LICENSE.txt")));
 const template = await read("guide.html");
 const icon = encodeURIComponent(await read("public/favicon.svg"));
 const html = template

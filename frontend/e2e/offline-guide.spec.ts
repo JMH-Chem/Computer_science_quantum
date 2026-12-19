@@ -33,7 +33,16 @@ test("the downloadable guide operates as a single offline document", async ({
   await distance.focus();
   await distance.press("ArrowRight");
   await expect(page.getByText("-1.116759 Eh", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "분자 계산" }).click();
+  await page.getByLabel("원자 좌표 (Å)").fill("H 0 0 0\nH 0 0 .95");
+  await page.getByRole("button", { name: "분자 에너지 계산하기" }).click();
+  await expect(page.getByTestId("molecule-energy")).toHaveText(
+    "-1.07963693 Eh",
+  );
   expect(
-    requests.filter((url) => url !== file && !url.startsWith("data:")),
+    requests.filter(
+      (url) =>
+        url !== file && !url.startsWith("data:") && !url.startsWith("blob:"),
+    ),
   ).toEqual([]);
 });

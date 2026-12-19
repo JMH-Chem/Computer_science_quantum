@@ -1,285 +1,846 @@
+/* Renamed Pretendard Variable subset. SIL OFL 1.1 in FONT-LICENSE.txt. */
+@font-face {
+  font-family: "Quantum Lab Sans";
+  src: url("./assets/lab.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 .standalone-guide {
   margin: 0;
-  background: #f4f3ef;
+  background: #f5f8fd;
 }
-
+.trial-bar,
 .hydrogen-guide {
-  --guide-paper: var(--surface, #fff);
-  --guide-ink: var(--ink, #242b30);
-  --guide-muted: #50606b;
-  --guide-blue: var(--accent, #285f8f);
-  --guide-border: var(--border, #d7d9d8);
-  --guide-soft: #eef4f8;
+  --guide-ink: #101d38;
+  --guide-muted: #485d79;
+  --guide-blue: #2454e4;
+  --guide-line: #d9e2f0;
   box-sizing: border-box;
-  width: min(920px, 100%);
-  margin: 0 auto;
-  padding: clamp(20px, 5vw, 56px) clamp(12px, 4vw, 28px);
   color: var(--guide-ink);
   font:
-    15px/1.65 -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
+    500 16px/1.6 "Quantum Lab Sans",
     "Noto Sans KR",
+    "Malgun Gothic",
+    system-ui,
     sans-serif;
+  letter-spacing: -0.016em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
-
 .hydrogen-guide *,
-.hydrogen-guide *::before,
-.hydrogen-guide *::after {
+.trial-bar * {
   box-sizing: border-box;
+  min-width: 0;
 }
-
-.hydrogen-guide h1,
-.hydrogen-guide h2,
-.hydrogen-guide p {
-  margin: 0;
+.hydrogen-guide [hidden] {
+  display: none !important;
 }
-
-.hydrogen-guide-heading,
-.hydrogen-guide-panel {
-  margin-bottom: 16px;
+.trial-bar {
+  background: #fff;
+  border-bottom: 1px solid var(--guide-line);
 }
-
-.hydrogen-guide-heading h1 {
-  font-size: clamp(24px, 5vw, 36px);
-  letter-spacing: -0.045em;
-  line-height: 1.25;
-  margin: 5px 0 9px;
+.trial-bar > div,
+.hydrogen-guide {
+  width: min(1136px, 92%);
+  margin: auto;
 }
-
-.hydrogen-guide h2 {
-  font-size: 19px;
-  line-height: 1.35;
-}
-
-.hydrogen-guide-source-label {
-  color: var(--guide-blue);
-  font-weight: 650;
-  font-size: 13px;
-}
-
-.hydrogen-guide-panel {
-  background: var(--guide-paper);
-  border: 1px solid var(--guide-border);
-  border-radius: 6px;
-  padding: clamp(14px, 3vw, 24px);
-}
-
-.hydrogen-guide-panel p:not(.hydrogen-guide-reading) {
-  color: var(--guide-muted);
-}
-
-.hydrogen-guide-picker {
-  margin: 0 0 15px;
-  border: 0;
-  padding: 0;
-  min-inline-size: 0;
-}
-
-.hydrogen-guide-picker legend {
-  font-weight: 650;
-  padding: 0;
-  margin: 0 0 8px;
-}
-
-.hydrogen-guide-picker > p {
-  margin-bottom: 8px;
-  font-size: 13px;
-}
-
-.hydrogen-guide-picker > div,
-.hydrogen-guide-next {
+.trial-bar > div {
+  min-height: 72px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 18px;
 }
-
-.hydrogen-guide-picker label,
-.hydrogen-guide-answers button,
-.hydrogen-guide-next button {
+.trial-bar a,
+.hydrogen-guide a {
+  color: var(--guide-blue);
+  font-weight: 680;
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 42px;
-  border: 1px solid var(--guide-border);
-  border-radius: 4px;
-  color: inherit;
-  background: var(--guide-paper);
-  padding: 6px 10px;
-  font: inherit;
-  cursor: pointer;
+  min-height: 44px;
 }
-
-.hydrogen-guide-picker label:has(input:checked),
-.hydrogen-guide-answers button[aria-pressed="true"] {
-  background: var(--guide-soft);
-  border-color: var(--guide-blue);
+.trial-bar a:hover,
+.hydrogen-guide a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-
-.hydrogen-guide-picker input {
-  appearance: auto;
-  margin: 0;
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  accent-color: var(--guide-blue);
-}
-
-.hydrogen-guide-picker label:focus-within,
-.hydrogen-guide button:focus-visible,
-.hydrogen-guide summary:focus-visible,
-.hydrogen-guide a:focus-visible {
-  outline: 2px solid var(--guide-blue);
-  outline-offset: 2px;
-}
-
-.hydrogen-guide-figures {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+.trial-bar .trial-brand {
+  color: var(--guide-ink);
+  font-weight: 800;
+  font-size: 23px;
+  letter-spacing: -0.045em;
   gap: 10px;
 }
-
-.hydrogen-guide-figures figure {
+.trial-bar .trial-brand svg {
+  stroke: var(--guide-blue);
+  stroke-width: 1.7;
+}
+.trial-bar span {
+  color: var(--guide-muted);
+  border-left: 1px solid var(--guide-line);
+  padding-left: 20px;
+  font-size: 15px;
+}
+.trial-bar a:last-child {
+  margin-left: auto;
+  font-size: 15px;
+}
+.hydrogen-guide {
+  padding: 30px 0 64px;
+}
+.hydrogen-guide :is(h1, h2, p, dl, dd, fieldset, legend) {
   margin: 0;
-  padding: 12px 8px 4px;
-  border: 1px solid var(--guide-border);
-  border-radius: 4px;
-  align-content: center;
+  padding: 0;
+  border: none;
 }
-
-.hydrogen-guide-figures figcaption {
-  text-align: center;
-  font-size: 13px;
-  font-weight: 650;
+.hydrogen-guide h1 {
+  font-size: clamp(26px, 3.2vw, 38px);
+  letter-spacing: -0.045em;
+  line-height: 1.23;
+  font-weight: 770;
 }
-
-.hydrogen-guide-figures svg {
-  display: block;
-  width: 100%;
-  height: auto;
+.hydrogen-guide h2 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  line-height: 1.38;
+  font-weight: 730;
 }
-
-.hydrogen-guide-molecule {
-  max-width: 310px;
-  margin-inline: auto;
+.hydrogen-guide p {
+  color: var(--guide-muted);
+  font-size: 15px;
 }
-
-.hydrogen-guide-molecule line {
-  stroke: #708d9f;
-  stroke-width: 3px;
+.hydrogen-guide :is(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  accent-color: var(--guide-blue);
 }
-
-.hydrogen-guide-molecule circle {
-  stroke: var(--guide-blue);
-  stroke-width: 2px;
-  fill: var(--guide-soft);
-}
-
-.hydrogen-guide-figures text {
-  fill: var(--guide-ink);
+.hydrogen-guide
+  :where(button, input:not([type="radio"], [type="range"]), select, textarea) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid #c7d4e8;
+  color: var(--guide-ink);
   font-weight: 620;
+  font-size: 15px;
+  line-height: 1.35;
+  background: #fff;
 }
-
-.hydrogen-guide-molecule .hydrogen-guide-distance {
-  font-size: 13px;
+.hydrogen-guide
+  :is(input:not([type="radio"], [type="range"]), select, textarea) {
+  border-color: #8195b3;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 510;
 }
-
-.hydrogen-guide-plot line {
-  stroke: var(--guide-border);
+.hydrogen-guide textarea {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  line-height: 1.55;
+  resize: vertical;
+  display: block;
 }
-
-.hydrogen-guide-plot .hydrogen-guide-axis {
-  stroke: #74808a;
-  fill: none;
-}
-
-.hydrogen-guide-curve {
-  fill: none;
-  stroke: var(--guide-blue);
-  stroke-width: 2px;
-}
-
-.hydrogen-guide-point {
-  fill: var(--guide-blue);
-}
-
-.hydrogen-guide-focus {
-  stroke: var(--guide-blue);
-  stroke-width: 2px;
-  fill: var(--guide-paper);
-}
-
-.hydrogen-guide-plot text {
-  font-size: 12px;
-}
-
-.hydrogen-guide .hydrogen-guide-reading {
-  background: var(--guide-soft);
-  border-left: 3px solid var(--guide-blue);
-  padding: 8px 12px;
-  margin: 12px 0 8px;
-}
-
-.hydrogen-guide details {
-  margin-top: 12px;
-  font-size: 14px;
-}
-
-.hydrogen-guide summary {
-  color: var(--guide-blue);
+.hydrogen-guide :is(button, summary, select, .trial-picks label) {
   cursor: pointer;
 }
-
-.hydrogen-guide table {
-  width: auto;
-  max-width: 100%;
-  text-align: left;
-  border-collapse: collapse;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  margin-top: 8px;
+.hydrogen-guide button {
+  transition:
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s,
+    color 0.16s;
 }
-
-.hydrogen-guide th,
-.hydrogen-guide td {
-  border-bottom: 1px solid var(--guide-border);
-  padding: 4px 8px;
+.hydrogen-guide button:hover:not(:disabled),
+.hydrogen-guide .trial-picks label:hover span {
+  background: #edf3ff;
+  border-color: #9eb6ff;
+  color: #1746c8;
 }
-
-.hydrogen-guide-answers {
-  display: grid;
-  gap: 6px;
-  margin: 12px 0 0;
+.hydrogen-guide button:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
 }
-
-.hydrogen-guide-answers button {
-  text-align: left;
+.hydrogen-guide button:active:not(:disabled) {
+  box-shadow: inset 0 1px 5px #07133720;
 }
-
-.hydrogen-guide-feedback:not(:empty) {
-  margin-top: 10px;
+.hydrogen-guide button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke-width: 1.9;
 }
-
-.hydrogen-guide-next button {
-  color: #fff;
+.hydrogen-guide
+  :is(button, a, summary, input, select, textarea, svg):focus-visible,
+.trial-bar a:focus-visible,
+.trial-picks label:has(:focus-visible) span {
+  outline: 3px solid #214cd7;
+  outline-offset: 3px;
+}
+.hydrogen-guide .trial-primary {
+  color: white;
   background: var(--guide-blue);
   border-color: var(--guide-blue);
+  box-shadow: 0 3px 6px #234ad323;
 }
-
-.hydrogen-guide-next a {
-  color: var(--guide-blue);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  padding: 8px;
+.hydrogen-guide .trial-primary:hover:not(:disabled) {
+  background: #1643c2;
+  color: white;
+  border-color: #1643c2;
 }
-
+.hydrogen-guide .trial-wide {
+  width: 100%;
+  min-height: 49px;
+  font-size: 16px;
+}
+.trial-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  background: #e6edf8;
+  border-radius: 15px;
+  width: max-content;
+  max-width: 100%;
+}
+.hydrogen-guide .trial-tabs button {
+  padding: 10px 21px;
+  min-height: 45px;
+  background: none;
+  border: none;
+  color: #455a7a;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.hydrogen-guide .trial-tabs [aria-selected="true"] {
+  background: #fff;
+  color: #1b49d4;
+  box-shadow:
+    0 2px 6px #0f2a6312,
+    0 1px 2px #0f2a6312;
+  font-weight: 750;
+}
+.trial-heading,
+.trial-line,
+.trial-saved,
+.trial-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.trial-heading {
+  margin: 27px 0 24px;
+}
+.trial-heading p {
+  font-size: 17px;
+  margin-top: 8px;
+}
+.trial-heading > button {
+  background: transparent;
+  flex-shrink: 0;
+}
+.trial-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 22px;
+  align-items: stretch;
+}
+.trial-card,
+.trial-note {
+  background: #fff;
+  border: 1px solid var(--guide-line);
+  border-radius: 20px;
+  padding: clamp(20px, 2.2vw, 29px);
+  box-shadow:
+    0 4px 16px #203d7605,
+    0 1px 3px #203d7605;
+}
+.trial-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 15px;
+}
+.trial-card > * {
+  flex: none;
+}
+.trial-card > button:not(.trial-wide) {
+  align-self: flex-start;
+}
+.trial-tag {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1946c5;
+  padding: 5px 11px;
+  background: #edf3ff;
+  border-radius: 20px;
+}
+.trial-model {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 175px;
+  overflow: hidden;
+  border-radius: 15px;
+  background:
+    radial-gradient(circle, #96add442 0.85px, transparent 1px) 0 0/19px 19px,
+    radial-gradient(ellipse at top left, #fcfdff, transparent 94%),
+    linear-gradient(130deg, #e6edff, #d2e0fd 59%, #e1eaff);
+}
+.trial-model > svg {
+  width: 100%;
+  max-height: 232px;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.trial-model > svg:focus-visible {
+  outline-offset: -4px;
+  border-radius: 14px;
+}
+.trial-model > svg:active {
+  cursor: grabbing;
+}
+.trial-model circle {
+  filter: drop-shadow(1px 5px 5px #132f7f31);
+}
+.trial-model.trial-fixed > svg,
+.trial-model.trial-levels > svg {
+  cursor: auto;
+  touch-action: auto;
+}
+.trial-model .trial-icon {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 10px;
+  width: 44px;
+}
+.trial-fixed {
+  flex: 1 0 auto;
+}
+.trial-empty {
+  padding: 24px;
+  color: var(--guide-muted);
+}
+.hydrogen-guide :is(label, legend) {
+  font-weight: 670;
+  font-size: 16px;
+}
+.trial-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.hydrogen-guide .trial-number input[type="number"] {
+  width: 125px;
+  padding: 6px 9px;
+  text-align: right;
+  font-weight: 650;
+}
+.hydrogen-guide input[type="range"] {
+  width: 100%;
+  display: block;
+  min-height: 38px;
+  margin: -10px 0;
+  padding: 0;
+  cursor: pointer;
+  border: none;
+  background: none;
+  touch-action: pan-y;
+}
+.trial-ticks {
+  font-size: 13px;
+  color: var(--guide-muted);
+  margin-top: -7px;
+}
+.hydrogen-guide .trial-picks {
+  width: 100%;
+  min-width: 0;
+}
+.trial-picks > div {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.trial-picks label {
+  position: relative;
+}
+.hydrogen-guide .trial-picks input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  left: 45%;
+  top: 45%;
+  min-height: 0;
+}
+.trial-picks span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 10px;
+  border: 1px solid #c7d4e8;
+  white-space: nowrap;
+}
+.trial-picks :checked + span,
+.hydrogen-guide button[aria-pressed="true"] {
+  color: #1d46c3;
+  border-color: #4569e8;
+  background: #edf3ff;
+}
+.trial-choice {
+  display: flex;
+  gap: 4px;
+}
+.trial-choice [data-method="rhf"] {
+  color: #204cdc;
+}
+.trial-choice [data-method="fci"] {
+  color: #00695d;
+}
+.trial-choice [data-method="fci"][aria-pressed="true"] {
+  color: #026456;
+  border-color: #007b6d;
+  background: #e1f7f4;
+}
+.trial-reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.trial-reading strong {
+  font-size: clamp(27px, 2.6vw, 37px);
+  font-weight: 740;
+  letter-spacing: -0.046em;
+  line-height: 1.25;
+}
+.trial-reading span {
+  font-size: 14px;
+  color: var(--guide-muted);
+}
+.trial-plot {
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+  align-self: center;
+  max-width: 525px;
+  font-size: 15px;
+  fill: #475f7d;
+}
+.hydrogen-guide .trial-legend {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.trial-legend [data-method] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #1d4dcd;
+  font-weight: 650;
+}
+.trial-legend [data-method="fci"] {
+  color: #006c62;
+}
+.trial-legend [data-method]::before {
+  content: "";
+  width: 20px;
+  border-top: 3px dashed;
+}
+.trial-legend [data-active="true"]::before {
+  border-top-style: solid;
+}
+.trial-legend span:last-child {
+  margin-left: auto;
+}
+.trial-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 5px;
+}
+.trial-saved {
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: #f4f7fd;
+  font-size: 15px;
+  gap: 6px;
+}
+.trial-saved b {
+  display: block;
+}
+.trial-note {
+  margin: 22px 0;
+  background: #eaf1ff;
+  border-color: #d1dffb;
+  box-shadow: none;
+}
+.trial-note h2,
+.trial-note b {
+  color: #1a42bf;
+}
+.trial-note p {
+  margin-top: 8px;
+  color: #354c71;
+}
+.hydrogen-guide summary {
+  color: #1947c7;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.5;
+  min-height: 44px;
+  padding: 11px 0;
+}
+.trial-note details {
+  margin: 6px 0 -10px;
+}
+.hydrogen-guide details[open] {
+  margin-bottom: 4px;
+}
+.hydrogen-guide details p + p {
+  margin-top: 8px;
+}
+.trial-card table {
+  font-size: 14px;
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  margin: 4px 0;
+  white-space: normal;
+}
+.trial-card :is(th, td) {
+  padding: 8px 10px;
+  background: none;
+  font-size: inherit;
+  color: inherit;
+  border-bottom: 1px solid var(--guide-line);
+}
+.trial-card :is(th, td):not(:first-child) {
+  text-align: right;
+}
+.trial-card th {
+  font-weight: 640;
+}
+.trial-card thead {
+  color: var(--guide-muted);
+  background: #f4f7fc;
+}
+.trial-answers {
+  display: grid;
+  gap: 8px;
+}
+.trial-answers button {
+  text-align: left;
+  justify-content: flex-start;
+  line-height: 1.5;
+  min-height: 48px;
+}
+.hydrogen-guide p.trial-feedback:not(:empty) {
+  color: #1b42c3;
+}
+.trial-feedback:empty {
+  display: none;
+}
+.trial-footer {
+  margin: 25px 0;
+  gap: 10px;
+}
+.hydrogen-guide .trial-center {
+  text-align: center;
+  font-size: 14px;
+}
+.trial-transitions,
+.trial-water,
+.trial-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.trial-water {
+  margin: 8px 0 4px;
+}
+.trial-water b {
+  font-weight: 650;
+  color: #1d4bd2;
+  float: right;
+}
+.trial-water label input[type="range"] {
+  margin: 1px 0 0;
+}
+.trial-transitions select {
+  margin-top: 6px;
+}
+.trial-outcome {
+  border-top: 1px solid var(--guide-line);
+  padding-top: 16px;
+  display: grid;
+  gap: 11px;
+}
+.trial-outcome > button {
+  justify-self: start;
+}
+.trial-numbers > div {
+  border-radius: 12px;
+  background: #f0f5ff;
+  padding: 14px;
+}
+.trial-numbers dt {
+  font-size: 14px;
+  color: var(--guide-muted);
+}
+.trial-numbers dd {
+  font-size: 22px;
+  font-weight: 720;
+  letter-spacing: -0.03em;
+}
+.hydrogen-guide p.trial-error {
+  color: #a43525;
+  padding: 12px;
+  background: #fff2ec;
+  border-radius: 10px;
+}
+.trial-spectrum {
+  background: #111f3b;
+  border-radius: 12px;
+  font-size: 14px;
+  fill: #e6f0ff;
+}
 .hydrogen-guide-after-run {
   margin-left: 8px;
 }
-
-@media (max-width: 620px) {
-  .hydrogen-guide-figures {
+@media (prefers-reduced-motion: no-preference) {
+  .trial-spinner {
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
+    margin-right: 8px;
+    animation: trial-spin 0.9s linear infinite;
+  }
+  @keyframes trial-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .hydrogen-guide [role="tabpanel"] {
+    animation: trial-enter 0.2s ease-out;
+  }
+  @keyframes trial-enter {
+    from {
+      opacity: 0.4;
+      transform: translateY(4px);
+    }
+  }
+}
+@media (max-width: 980px) {
+  .trial-grid {
+    gap: 14px;
+  }
+  .trial-picks span {
+    font-size: 13px;
+  }
+  .trial-card {
+    padding: 18px;
+    gap: 14px;
+  }
+  .trial-heading > div {
+    flex: 1;
+  }
+  .trial-actions button {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .trial-water {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .trial-bar > div,
+  .hydrogen-guide {
+    width: min(94%, 560px);
+  }
+  .trial-bar > div {
+    min-height: 62px;
+  }
+  .trial-bar .trial-brand {
+    font-size: 20px;
+    gap: 6px;
+  }
+  .trial-brand svg {
+    width: 31px;
+  }
+  .trial-bar span {
+    display: none;
+  }
+  .hydrogen-guide {
+    padding: 18px 0 40px;
+  }
+  .trial-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .trial-tabs {
+    width: 100%;
+    gap: 2px;
+  }
+  .hydrogen-guide .trial-tabs button {
+    flex: 1 0 0;
+    padding: 9px 4px;
+    font-size: 15px;
+    gap: 5px;
+  }
+  .trial-heading {
+    margin: 21px 4px 18px;
+    align-items: flex-start;
+    position: relative;
+    display: block;
+  }
+  .trial-heading h1 {
+    padding-right: 48px;
+    font-size: clamp(23px, 5vw, 27px);
+  }
+  .trial-heading p {
+    font-size: 15px;
+  }
+  .hydrogen-guide .trial-heading > button {
+    font-size: 0;
+    gap: 0;
+    padding: 8px;
+    width: 44px;
+    position: absolute;
+    top: -5px;
+    right: 0;
+  }
+  .trial-model {
+    min-height: 140px;
+  }
+  .trial-card,
+  .trial-note {
+    border-radius: 16px;
+    padding: 17px;
+    gap: 14px;
+  }
+  .trial-note {
+    margin: 14px 0;
+  }
+  .trial-water {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trial-water b {
+    float: none;
+    display: block;
+  }
+  .trial-plot {
+    font-size: 18px;
+  }
+  .trial-picks span {
+    font-size: 14px;
+  }
+  .trial-numbers dd {
+    font-size: 19px;
+  }
+  .trial-actions button {
+    min-height: 46px;
+  }
+}
+@media (max-width: 410px) {
+  .trial-card,
+  .trial-note {
+    padding: 15px;
+  }
+  .hydrogen-guide h2 {
+    font-size: 18px;
+  }
+  .trial-card th,
+  .trial-card td {
+    padding: 7px 4px;
+    font-size: 13px;
+  }
+  .hydrogen-guide .trial-tabs button {
+    font-size: 14px;
+  }
+  .trial-picks > div {
+    gap: 4px;
+  }
+  .trial-picks span {
+    font-size: 13px;
+  }
+  .trial-actions button {
+    font-size: 14px;
+    padding: 9px;
+    gap: 4px;
+  }
+  .trial-line {
+    gap: 6px;
+  }
+  .trial-transitions {
+    grid-template-columns: 1fr;
+  }
+  .trial-choice button {
+    padding: 8px 12px;
+  }
+  .trial-numbers {
+    gap: 8px;
+  }
+  .trial-numbers > div {
+    padding: 11px;
+  }
+}
+@media (max-width: 365px) {
+  .hydrogen-guide .trial-tabs button svg {
+    display: none;
+  }
+  .trial-picks span {
+    font-size: 12px;
+  }
+  .trial-plot {
+    font-size: 19px;
+  }
+  .trial-numbers {
+    grid-template-columns: 1fr;
+  }
+}
+
+.trial-live {
+  display: none;
+  color: #1d48cc;
+  font-size: 15px;
+}
+.trial-difference {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: space-between;
+  padding: 11px 13px;
+  background: #f5f8fd;
+  border-radius: 10px;
+}
+.trial-difference b {
+  color: #1b3255;
+}
+@media (max-width: 760px) {
+  .trial-live {
+    display: block;
+  }
+  .trial-heading p {
+    padding-top: 6px;
+  }
+  .trial-heading h1 {
+    min-height: 34px;
   }
 }
