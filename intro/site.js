@@ -1,0 +1,265 @@
+const $ = (id) => document.getElementById(id);
+const canvas = $("molecule"),
+  ctx = canvas.getContext("2d");
+const palettes = {
+  C: ["#a1adbf", "#4c596d", "#232e43", "#10182b"],
+  H: ["#fff", "#fcfdff", "#d8e1f2", "#97a9c6"],
+  N: ["#8ebcff", "#3977ff", "#1741c6", "#081c7a"],
+  O: ["#ffa699", "#ff5147", "#d8232b", "#941221"],
+  Si: ["#b7fff6", "#4ccacd", "#1991a0", "#045469"],
+};
+function ball(c, { x, y, r, element }) {
+  const colors = palettes[element];
+  const g = c.createRadialGradient(x - r * 0.36, y - r * 0.46, 0, x, y, r);
+  [0, 0.36, 0.79, 1].forEach((p, i) => g.addColorStop(p, colors[i]));
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+  const spec = c.createRadialGradient(
+    x - r * 0.35,
+    y - r * 0.51,
+    0,
+    x - r * 0.35,
+    y - r * 0.51,
+    r * 0.35,
+  );
+  spec.addColorStop(0, "#ffffffbf");
+  spec.addColorStop(0.45, "#ffffff38");
+  spec.addColorStop(1, "#ffffff00");
+  c.fillStyle = spec;
+  c.fill();
+  const rim = c.createRadialGradient(x, y, r * 0.82, x, y, r);
+  rim.addColorStop(0, "#ffffff00");
+  rim.addColorStop(1, "#d2e6ff44");
+  c.fillStyle = rim;
+  c.fill();
+}
+function bond(c, a, b, r, light) {
+  const d = Math.hypot(a.x - b.x, a.y - b.y);
+  if (!d) return;
+  c.save();
+  c.translate(a.x, a.y);
+  c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+  const g = c.createLinearGradient(0, -r, 0, r);
+  const colors = light
+    ? ["#589bac", "#cffdfa", "#a5d1d7", "#5f99a4"]
+    : ["#899ab4", "#f6fbff", "#bac7db", "#637590"];
+  [0, 0.28, 0.62, 1].forEach((p, i) => g.addColorStop(p, colors[i]));
+  c.fillStyle = g;
+  c.fillRect(0, -r, d, 2 * r);
+  const shadow = c.createLinearGradient(0, 0, d, 0);
+  [0, 0.5, 1].forEach((p, i) =>
+    shadow.addColorStop(p, i === 1 ? "#1e305100" : "#1e3051c0"),
+  );
+  c.fillStyle = shadow;
+  c.fillRect(0, -r, d, 2 * r);
+  c.restore();
+}
+function render(c, atoms, bonds, width, light = false) {
+  c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+  // Hide rod ends beneath both atoms, retaining depth order at crossings.
+  const shapes = atoms.map((a) => ({ depth: a.z, paint: () => ball(c, a) }));
+  for (const [i, j] of bonds) {
+    const a = atoms[i],
+      b = atoms[j];
+    shapes.push({
+      depth: Math.min(a.z, b.z) - 0.01,
+      paint: () => bond(c, a, b, width, light),
+    });
+  }
+  shapes.sort((a, b) => a.depth - b.depth).forEach((s) => s.paint());
+}
+let selected = 0,
+  pitch,
+  yaw,
+  origin,
+  frame,
+  last;
+function draw() {
+  const { atoms, bonds } = molecules[selected],
+    zoom = [118, 111, 198][selected];
+  const projected = atoms.map(([element, x, y, z]) => {
+    const u = x * Math.cos(yaw) + z * Math.sin(yaw),
+      v = z * Math.cos(yaw) - x * Math.sin(yaw);
+    const h = y * Math.cos(pitch) - v * Math.sin(pitch),
+      depth = y * Math.sin(pitch) + v * Math.cos(pitch);
+    const scale = zoom * (1 + 0.035 * depth);
+    return {
+      element,
+      x: (u * 0.963 + h * 0.27) * scale,
+      y: (h * 0.963 - u * 0.27) * scale,
+      z: depth,
+      r: (element === "H" ? 0.32 : 0.49) * scale,
+    };
+  });
+  const bounds = (axis) => [
+    Math.min(...projected.map((a) => a[axis] - a.r)),
+    Math.max(...projected.map((a) => a[axis] + a.r)),
+  ];
+  const [left, right] = bounds("x"),
+    [top, bottom] = bounds("y");
+  const fit = Math.min(1, 1020 / (right - left), 757 / (bottom - top));
+  for (const a of projected) {
+    a.x = 540 + fit * (a.x - (left + right) / 2);
+    a.y = 403 + fit * (a.y - (top + bottom) / 2);
+    a.r *= fit;
+  }
+  render(ctx, projected, bonds, zoom * 0.135 * fit);
+}
+function stop() {
+  cancelAnimationFrame(frame);
+  last = null;
+  $("rotate").setAttribute("aria-pressed", "false");
+}
+function show(index) {
+  stop();
+  selected = (index + molecules.length) % molecules.length;
+  pitch = 0.63;
+  yaw = 0.16;
+  const { name, formula } = molecules[selected];
+  const b = document.createElement("b");
+  b.textContent = formula;
+  $("name").replaceChildren(name + " ", b);
+  canvas.setAttribute(
+    "aria-label",
+    name + " 분자 모형. 드래그하거나 방향키로 회전하고 Home 키로 초기화하세요.",
+  );
+  draw();
+}
+function spin(now) {
+  if (last) yaw += Math.min(60, now - last) * 0.00052;
+  last = now;
+  draw();
+  frame = requestAnimationFrame(spin);
+}
+$("rotate").onclick = () => {
+  if ($("rotate").getAttribute("aria-pressed") === "true") return stop();
+  $("rotate").setAttribute("aria-pressed", "true");
+  frame = requestAnimationFrame(spin);
+};
+$("prev").onclick = () => show(selected - 1);
+$("nextModel").onclick = () => show(selected + 1);
+canvas.onpointerdown = (e) => {
+  stop();
+  canvas.setPointerCapture(e.pointerId);
+  origin = e;
+};
+canvas.onpointermove = (e) => {
+  if (!origin || origin.pointerId !== e.pointerId) return;
+  yaw += (e.clientX - origin.clientX) * 0.01;
+  pitch -= (e.clientY - origin.clientY) * 0.01;
+  origin = e;
+  draw();
+};
+canvas.onlostpointercapture = () => (origin = null);
+canvas.onkeydown = (e) => {
+  if (e.key === "Home") {
+    e.preventDefault();
+    show(selected);
+    return;
+  }
+  const delta = {
+    ArrowLeft: [-0.15, 0],
+    ArrowRight: [0.15, 0],
+    ArrowUp: [0, 0.15],
+    ArrowDown: [0, -0.15],
+  }[e.key];
+  if (delta) {
+    e.preventDefault();
+    stop();
+    yaw += delta[0];
+    pitch += delta[1];
+    draw();
+  }
+};
+show(0);
+const [water, spectrum, lattice] = Array.from(
+  document.querySelectorAll(".cards canvas"),
+  (a) => a.getContext("2d"),
+);
+render(
+  water,
+  [
+    { element: "H", x: 238, y: 202, z: -1, r: 48 },
+    { element: "O", x: 381, y: 105, z: 0, r: 78 },
+    { element: "H", x: 503, y: 214, z: 1, r: 53 },
+  ],
+  [
+    [0, 1],
+    [1, 2],
+  ],
+  23,
+);
+water.beginPath();
+water.arc(381, 105, 113, 0.75, 2.52);
+water.strokeStyle = "#5876a0";
+water.lineWidth = 2;
+water.setLineDash([6, 6]);
+water.stroke();
+water.font = "500 23px sans-serif";
+water.fillStyle = "#445c84";
+water.fillText("104.5°", 335, 252);
+for (let i = 0; i < 3; i++) {
+  spectrum.beginPath();
+  for (let x = 0; x <= 760; x++) {
+    const peak = (center, width) => Math.exp(-(((x - center) / width) ** 2));
+    const y =
+      243 -
+      (150 * peak(215 + i * 69, 43 + i * 14) +
+        92 * peak(355 + i * 55, 42) +
+        188 * peak(495 + i * 34, 36 + i * 6) +
+        43 * peak(122, 21)) *
+        (1 - i * 0.13);
+    spectrum.lineTo(x, y);
+  }
+  const g = spectrum.createLinearGradient(0, 50, 0, 254);
+  g.addColorStop(0, ["#4d64ffad", "#9264ff85", "#cf63ed77"][i]);
+  g.addColorStop(1, "#876cff05");
+  spectrum.fillStyle = g;
+  spectrum.fill();
+  spectrum.lineWidth = 4;
+  spectrum.strokeStyle = ["#5265ed", "#8855f3", "#c06cde"][i];
+  spectrum.stroke();
+}
+const points = [],
+  edges = [];
+for (let x = 0; x < 4; x++)
+  for (let y = 0; y < 3; y++)
+    for (let z = 0; z < 2; z++) {
+      const k = points.length;
+      points.push({
+        element: "Si",
+        x: 380 + 86 * (x - 1.5) - 76 * (y - 1),
+        y: 155 + 28 * (x - 1.5) + 36 * (y - 1) + 96 * (z - 0.5),
+        z: x + y + z,
+        r: 21,
+      });
+      if (x) edges.push([k - 6, k]);
+      if (y) edges.push([k - 2, k]);
+      if (z) edges.push([k - 1, k]);
+    }
+render(lattice, points, edges, 7, true);
+const menu = $("menu");
+function toggle(open) {
+  $("nav").classList.toggle("open", open);
+  menu.setAttribute("aria-expanded", open);
+  menu.setAttribute("aria-label", open ? "메뉴 닫기" : "메뉴 열기");
+}
+menu.onclick = () => toggle(!$("nav").classList.contains("open"));
+$("nav").onclick = () => toggle(false);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("nav").classList.contains("open")) {
+    toggle(false);
+    menu.focus();
+  }
+});
+const tabs = document.querySelectorAll("[data-image]");
+for (const tab of tabs)
+  tab.onclick = () => {
+    for (const item of tabs) item.setAttribute("aria-pressed", item === tab);
+    const shot = $("shot");
+    shot.href = new URL(tab.dataset.image + ".png", shot.href).href;
+    shot.firstElementChild.src = shot.href;
+    shot.firstElementChild.alt = tab.firstElementChild.textContent;
+  };

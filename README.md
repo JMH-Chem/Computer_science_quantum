@@ -4,7 +4,7 @@
 
 **작업 브랜치 v0.9.0**의 새 계산과 화면은 [소스에서 실행](#소스에서-실행)할 수 있습니다. 아래 설치 ZIP은 이전 공개판 v0.7.0입니다.
 
-**[화면으로 따라 하는 사용법](docs/usage.md)** · [설치 없이 수소 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/) · [Linux 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.7.0/quantum-lab-0.7.0-linux.zip)
+**[Quantum Lab 소개](https://jmh-chem.github.io/Computer_science_quantum/intro/)** · **[화면으로 따라 하는 사용법](docs/usage.md)** · [설치 없이 수소 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/) · [Linux 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.7.0/quantum-lab-0.7.0-linux.zip)
 
 처음이라면 체험에서 두 수소 원자 사이의 거리를 바꿔 보세요. 원자 그림과 에너지 그래프가 함께 바뀝니다. 내 컴퓨터에서 같은 값을 직접 계산하려면 사용법의 **수소 분자 계산하기**부터 따라가세요.
 
