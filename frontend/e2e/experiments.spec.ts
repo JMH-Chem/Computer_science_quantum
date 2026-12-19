@@ -46,7 +46,7 @@ test("guided experiment: real three-basis water run, ordered comparison, reload 
   const name = `물 기저 비교 E2E ${Date.now()}`;
   await page.getByLabel("실험 이름", { exact: true }).fill(name);
   await page
-    .getByRole("button", { name: "낮아질 것 같아요", exact: true })
+    .getByRole("button", { name: "순서대로 낮아져요", exact: true })
     .click();
   await page
     .getByRole("button", { name: "기저 3개 비교 시작", exact: true })

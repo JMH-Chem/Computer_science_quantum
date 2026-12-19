@@ -54,7 +54,12 @@ test("extended experiments: actual integration-grid comparison and frozen histor
     }),
   ).toBeVisible();
   await expect(page.locator(".lab-variable")).toContainText("적분 격자");
+  await expect(page.locator(".lab-prediction h2")).toContainText("전체 에너지");
+  await page.getByRole("button", { name: "낮아졌다가 높아져요" }).click();
   const experiment = await runExperiment(page, 3);
+  expect(experiment.prediction).toBe("valley");
+  expect(experiment.analysis.prediction_matches).toBe(true);
+  await expect(page.getByText(/가장 낮은 값이 나온 격자/)).toBeVisible();
   expect(experiment.definition.variable).toBe("grid_level");
   expect(experiment.definition.values).toEqual([1, 3, 5]);
   expect(
@@ -172,7 +177,10 @@ test("extended experiments: actual crystal FFT comparison preserves cell and per
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await selectTemplate(page, "diamond_mesh_v1");
+  await page.getByRole("button", { name: "낮아졌다가 높아져요" }).click();
   const experiment = await runExperiment(page, 3);
+  expect(experiment.analysis.turning_pattern).toBe("valley");
+  expect(experiment.analysis.prediction_matches).toBe(true);
   expect(experiment.domain).toBe("crystal");
   expect(
     experiment.jobs.map((job: { spec: { mesh: number[] } }) => job.spec.mesh),

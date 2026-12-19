@@ -297,10 +297,8 @@ export default function ExperimentLab({
     .map((item) => ({
       ...item,
       label:
-        currentTemplateId === "water_basis_v1"
-          ? item.label
-          : (presentation?.predictions?.find((entry) => entry.id === item.id)
-              ?.label ?? item.label),
+        presentation?.predictions?.find((entry) => entry.id === item.id)
+          ?.label ?? item.label,
     }));
 
   const refreshHistory = useCallback(async () => {
@@ -1006,7 +1004,7 @@ export default function ExperimentLab({
               <p>
                 {variable === "functional"
                   ? "쌍극자는 전하의 치우침을 나타냅니다. 가장 큰 값이 실험에 가장 가깝다는 뜻은 아닙니다."
-                  : "예상한 방향을 기록한 뒤 계산값과 비교하세요. 변화가 한 방향이라는 보장은 없습니다."}
+                  : "표에 제시한 순서로 에너지의 변화를 예상해 보세요. 계산 시간과 메모리 사용량은 별도로 비교할 수 있습니다."}
               </p>
               <div className="lab-prediction-options">
                 {predictions.map(({ id, label, icon: Icon }) => (

@@ -332,6 +332,25 @@ def test_real_extended_experiment_completes_on_durable_queue(tmp_path, template_
         assert len(client.get("/api/jobs").json()) == report["total_jobs"]
 
 
+@pytest.mark.parametrize("template_id", ["water_grid_v1", "diamond_mesh_v1", "diamond_kmesh_v1"])
+def test_grid_prediction_can_follow_either_reversal_without_selecting_an_optimal_grid(template_id):
+    record, jobs = fixture(template_id)
+    choices = {entry["id"] for entry in record["definition"]["predictions"]}
+    assert choices == {"lower", "higher", "valley", "peak", "unsure"}
+    for middle, expected in [(-10.001, "valley"), (-9.999, "peak")]:
+        for job, energy in zip(jobs, [-10, middle, -10.0001], strict=True):
+            job["result"]["energy_hartree"] = energy
+        for choice in choices:
+            analysis = summarize({**record, "prediction": choice}, jobs)["analysis"]
+            assert analysis["turning_pattern"] == expected
+            assert analysis["prediction_matches"] is (None if choice == "unsure" else choice == expected)
+            assert any(m["kind"] == "observation" and "가장 낮은 값이 나온 격자" in m["text"]
+                       for m in analysis["messages"])
+    jobs[1]["status"] = "unconverged"
+    analysis = summarize({**record, "prediction": "valley"}, jobs)["analysis"]
+    assert analysis["turning_pattern"] is None and analysis["prediction_matches"] is None
+
+
 @pytest.mark.parametrize("deltas,shape", [
     ([-1, 1, 1, 1], "valley"), ([1, 1, -1, -1], "peak"),
     ([-1, 1, -1, 1], None), ([-1, 0, 1, 1], None), ([1, 1, 1, 1], None),

@@ -10,6 +10,11 @@ const root = process.argv[2]
   ? resolve(process.argv[2])
   : fileURLToPath(new URL("../../dist/site", import.meta.url));
 const prefix = "/Computer_science_quantum";
+const { version } = JSON.parse(
+  await readFile(new URL("../package.json", import.meta.url), "utf8"),
+);
+const releases =
+  "https://github.com/JMH-Chem/Computer_science_quantum/releases";
 async function checkLab(browser, url) {
   const page = await browser.newPage({
     viewport: { width: 390, height: 840 },
@@ -107,14 +112,18 @@ try {
   const page = await browser.newPage({ reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("requestfailed", (r) =>
-    errors.push(r.url() + ": " + r.failure()?.errorText),
-  );
+  const pending = new Set();
+  page.on("requestfinished", (r) => pending.delete(r));
+  page.on("requestfailed", (r) => {
+    pending.delete(r);
+    errors.push(r.url() + ": " + r.failure()?.errorText);
+  });
   page.on("response", (r) => {
     if (r.status() >= 400) errors.push(r.url());
   });
   page.on("request", (r) => {
-    if (!r.url().startsWith(origin + "/") && !/^(blob:|data:)/.test(r.url()))
+    if (r.url().startsWith(origin + "/")) pending.add(r);
+    else if (!/^(blob:|data:)/.test(r.url()))
       errors.push("External request to " + r.url());
   });
   await page.goto(origin + prefix + "/intro/index.html");
@@ -215,10 +224,16 @@ try {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
     origin,
   });
+  await expect(page.locator(".lead .version")).toContainText(
+    `Quantum Lab v${version}`,
+  );
+  await expect(
+    page.locator('#linux a[href*="/releases/tag/"]'),
+  ).toHaveAttribute("href", `${releases}/tag/v${version}`);
   for (const section of [".lead", "#windows", "#linux"]) {
     await expect(page.locator(section + " a[download]")).toHaveAttribute(
       "href",
-      "https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip",
+      `${releases}/download/v${version}/quantum-lab-${version}-linux.zip`,
     );
   }
   await page.locator("#linux [data-copy]").click();
@@ -257,7 +272,7 @@ try {
   await preset.selectOption({ label: "질소 · N₂" });
   await page.locator("#nav a[href='#features']").click();
   await page.locator("#tab-molecules").click();
-  await page.locator("a[href='#try-water']").click();
+  await page.locator("#molecules a[href='#try-water']").click();
   await expect(preset.locator("option:checked")).toHaveText("물 · H₂O");
   await expect(page.locator("#separate")).toContainText(
     "기본값으로 새 탭 열기",
@@ -272,9 +287,14 @@ try {
     "href",
     /index.html#spectrum$/,
   );
-  // Chromium can still be retrieving the favicon as the iframe changes.
-  // Avoid cancelling that request mid-navigation.
-  await page.waitForLoadState("networkidle");
+  // Wait for the spectrum and local assets (including the favicon) directly.
+  // A frame with an active calculation worker need not reach networkidle.
+  await expect(frame.locator(".trial-reading:visible")).toContainText(
+    "656.47 nm",
+  );
+  await expect
+    .poll(() => [...pending].map((request) => request.url()))
+    .toEqual([]);
   await page.reload();
   await expect(frame.getByRole("tab", { name: "빛과 파장" })).toHaveAttribute(
     "aria-selected",
@@ -324,6 +344,15 @@ try {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(320);
   }
+  await page.locator("#tab-browser").click();
+  await page.locator("#browser a[href='#try-water']").click();
+  await expect(preset.locator("option:checked")).toHaveText("물 · H₂O");
+  await page.locator("#try .lab-actions a").first().click();
+  const transfer = page
+    .locator("#questions details")
+    .filter({ hasText: "각도 8개 입력 JSON 저장" });
+  await transfer.locator("summary").click();
+  await expect(transfer.locator("p")).toBeVisible();
   await page.locator("#questions details").last().locator("summary").click();
   await expect(
     page.locator("#questions details").last().locator("p").first(),

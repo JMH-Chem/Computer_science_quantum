@@ -14,7 +14,7 @@
 
 [![Quantum Lab에서 H₂ 계산을 마친 화면. 전체 에너지 −1.11675931 Eh와 수렴 완료 상태, 분자 구조와 수렴 그래프가 보인다.](docs/images/usage/molecule-result.png)](docs/usage.md#수소-분자-계산하기)
 
-*Linux v0.10.0 학습 모드에서 두 수소 원자를 0.74 Å 간격에 놓고 RHF/STO-3G로 계산한 결과입니다.*
+*Linux v0.11.0 학습 모드에서 두 수소 원자를 0.74 Å 간격에 놓고 RHF/STO-3G로 계산한 결과입니다.*
 
 [물 이합체의 보정 전후 비교 화면](docs/images/usage/water-counterpoise.png) · [작업 화면을 읽는 법](docs/design-refresh.md) · [이전 화면의 흡수 스펙트럼과 NTO](docs/images/workspace.png)
 

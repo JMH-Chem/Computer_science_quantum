@@ -17,7 +17,7 @@ from .storage import TERMINAL
 
 TEMPLATE_ID = "water_basis_v1"
 BASES = ("sto-3g", "def2-svp", "def2-tzvp")
-INTERPRETATION_VERSION = "3"
+INTERPRETATION_VERSION = "4"
 WATER_ANGLES = (90, 95, 100, 104.5, 110, 120, 150, 180)
 WATER_BOND_ANGSTROM = 0.9572
 EH_KJ_MOL = physical_constants["Hartree energy"][0] * Avogadro / 1000
@@ -30,13 +30,13 @@ def _configs() -> list[dict]:
     return [
         dict(id=TEMPLATE_ID, example="water", variable="basis", variable_label="기저 함수 집합",
              values=list(BASES), labels=list(BASES), title="물의 기저를 바꾸면 무엇이 달라질까?",
-             question="전자 오비탈을 표현하는 함수를 늘리면 에너지와 계산 비용은 어떻게 달라질까요?",
-             description="같은 물 분자를 PBE로 세 번 계산하고, 기저만 바꾸어 결과를 비교합니다.",
+             question="물 분자의 기저를 STO-3G → def2-SVP → def2-TZVP로 바꾸면 전체 에너지는 어떻게 변할까요?",
+             description="같은 물 분자를 PBE로 세 번 계산합니다. 에너지를 예측한 뒤 계산 시간과 메모리 사용량도 비교하세요.",
              limit="STO-3G는 최소 기저이며 def2 계열과 체계적으로 중첩된 한 계열이 아닙니다. 수치 DFT 적분에서 에너지가 항상 단조롭게 낮아진다고 보장할 수 없습니다.",
              next="각 계산을 열어 SCF 이력과 밀도를 확인하세요. 다음에는 같은 기저를 고정하고 적분 격자를 바꾸어 관심 물성의 수렴을 따로 확인할 수 있습니다."),
         dict(id="water_grid_v1", example="water", variable="grid_level", variable_label="DFT 적분 격자 수준",
              values=[1, 3, 5], labels=["Level 1", "Level 3", "Level 5"],
-             title="물의 적분 격자를 촘촘하게 하면?", question="기저를 고정하고 적분 격자를 바꾸면 에너지 차이는 얼마나 줄어들까요?",
+             title="물의 적분 격자를 촘촘하게 하면?", question="적분 격자를 Level 1 → 3 → 5로 바꾸면 물 분자의 전체 에너지는 어떻게 변할까요?",
              description="PBE/def2-SVP 물 분자의 수치 적분 격자만 1, 3, 5 수준으로 바꿉니다.",
              limit="DFT 적분 격자는 교환·상관 적분의 수치 정확도를 조절합니다. 격자 수준은 기저 함수 수가 아니며 에너지 변화가 반드시 단조롭지는 않습니다. 세 점만으로 모든 물성의 수렴을 인증하지 않습니다.",
              next="에너지뿐 아니라 관심 물성에 필요한 허용오차를 정하고, 더 큰 격자와 기저의 영향을 각각 검토하세요."),
@@ -66,7 +66,7 @@ def _configs() -> list[dict]:
              next="원자당 에너지 차이를 확인한 뒤 FFT 격자와 기저를 각각 바꿔 수렴성을 검토하세요."),
         dict(id="diamond_mesh_v1", example="diamond", variable="mesh", variable_label="FFT 격자",
              values=[[15, 15, 15], [21, 21, 21], [27, 27, 27]], labels=["15×15×15", "21×21×21", "27×27×27"],
-             title="결정의 FFT 격자를 바꾸면?", question="같은 Γ점과 궤도 기저에서 보조 수치 격자를 늘리면 에너지는 얼마나 달라질까요?",
+             title="결정의 FFT 격자를 바꾸면?", question="같은 Γ점과 기저에서 FFT 격자를 15³ → 21³ → 27³으로 늘리면 단위격자 에너지는 어떻게 변할까요?",
              description="다이아몬드 PBE/GTH-SZV/GTH-PBE, Γ점을 고정하고 FFT 격자만 바꿉니다.",
              limit="Gaussian 궤도 기저의 FFT 보조 격자 비교입니다. 평면파 궤도 기저의 cutoff 비교가 아니며, Γ점만 사용했기 때문에 k점 수렴을 주장할 수 없습니다.",
              next="같은 FFT 격자에서 k점과 기저를 각각 바꾸고, 관심 물성의 수렴 허용오차를 별도로 정하세요."),
@@ -123,9 +123,10 @@ def prediction_options(template_id: str) -> list[dict]:
     if variable == "functional":
         choices = list(DIPOLE_PREDICTIONS.items())
     else:
-        choices = [("lower", "에너지가 낮아질 것 같아요"), ("higher", "에너지가 높아질 것 같아요")]
-    if variable in {"bond_distance", "bond_angle"}:
-        choices.extend([("valley", "낮아졌다가 높아져요"), ("peak", "높아졌다가 낮아져요")])
+        # Numerical grids can also change direction. A lower sampled energy
+        # at an intermediate grid is not evidence that the grid is optimal.
+        choices = [("lower", "순서대로 낮아져요"), ("higher", "순서대로 높아져요"),
+                   ("valley", "낮아졌다가 높아져요"), ("peak", "높아졌다가 낮아져요")]
     return [{"id": key, "label": label} for key, label in [*choices, ("unsure", "아직 모르겠어요")]]
 
 
@@ -326,7 +327,7 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
                  else "decreased" if all(d <= 0 for d in deltas)
                  else "increased" if all(d >= 0 for d in deltas) else "mixed")
         total_change = rows[-1]["energy_hartree"] - rows[0]["energy_hartree"]
-        if variable in {"bond_distance", "bond_angle"}:
+        if variable != "functional":
             turning = _turning_pattern(deltas)
 
     messages = []
@@ -364,7 +365,7 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
                 f"같은 {len(expected_specs[0]['atoms'])}원자 셀에서 마지막 원자당 ΔE는 "
                 f"{per_atom:+.9f} Eh/atom ({ev:+.5f} eV/atom)입니다. 전체 에너지 열은 단위격자 기준입니다.")})
             if record["template_id"] in {"diamond_kmesh_v1", "diamond_mesh_v1"}:
-                messages.append({"kind": "limit", "text": DIAMOND_GUIDANCE + " 각 행의 자세히 → DOS·결정 물성에서 밴드 경로 계산을 준비할 수 있습니다."})
+                messages.append({"kind": "observation", "text": DIAMOND_GUIDANCE + " 각 행의 자세히 → DOS·결정 물성에서 밴드 경로 계산을 준비할 수 있습니다."})
         if definition["variable"] == "bond_distance":
             lowest = min(rows, key=lambda row: row["energy_hartree"])
             messages.append({"kind": "observation", "text": f"계산한 표본 중 최저 에너지는 {lowest['label']}에서 나타났습니다. 표본 사이의 최소점이나 평형 결합 길이를 계산한 것은 아닙니다."})
@@ -378,10 +379,15 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
                 messages.append({"kind": "observation", "text": (
                     f"104.5°에서 180°로 펴면 쌍극자 크기는 {bent['dipole_magnitude_debye']:.4f} D에서 "
                     f"{straight['dipole_magnitude_debye']:.4f} D로 변합니다. 직선에서는 두 O–H 결합의 극성이 반대 방향으로 상쇄됩니다.")})
-        if variable != "functional" and prediction in {"lower", "higher"}:
-            matches = {"lower": "decreased", "higher": "increased"}[prediction] == trend
-        elif prediction in {"valley", "peak"}:
-            matches = prediction == turning
+        if variable in {"grid_level", "kmesh", "mesh"} and turning:
+            messages.append({"kind": "observation", "text": (
+                "격자에 따라 에너지 변화의 방향이 바뀌었습니다. 가장 낮은 값이 나온 격자가 가장 정확하다는 뜻은 아닙니다. "
+                "격자를 더 촘촘하게 하면서 관심 물성의 변화가 허용 범위 안에 드는지 확인하세요.")})
+        if variable != "functional":
+            if prediction in {"lower", "higher"}:
+                matches = {"lower": "decreased", "higher": "increased"}[prediction] == trend
+            elif prediction in {"valley", "peak"}:
+                matches = prediction == turning
         if matches is not None:
             messages.append({"kind": "observation", "text": (
                 "이번 관찰은 선택한 예상 방향과 일치합니다." if matches
