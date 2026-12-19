@@ -157,6 +157,16 @@ def sampled_band_edges(scf_energies, scf_points, noccupied: int, *,
     indirect_gap = (cbm - vbm) * HARTREE_TO_EV
     direct_gap = float(direct[idir])
 
+    # One k-point necessarily makes these gaps equal. Points separated by a
+    # reciprocal lattice vector are equivalent, including repeated path ends.
+    offset = np.asarray(points) - points[0]
+    if np.allclose(offset, np.rint(offset), rtol=0, atol=1e-9):
+        classification = "undetermined on one k-point"
+    elif abs(direct_gap - indirect_gap) < 1e-6:
+        classification = "direct on sampled points"
+    else:
+        classification = "indirect on sampled points"
+
     def location(i):
         return {"kpoint_scaled": points[i], "source": sources[i], "index": indices[i]}
 
@@ -168,8 +178,7 @@ def sampled_band_edges(scf_energies, scf_points, noccupied: int, *,
         "cbm": {**location(ic), "energy_hartree": cbm, "energy_ev": indirect_gap,
                 "band_index": noccupied},
         "direct_gap_location": location(idir),
-        "classification": ("direct on sampled points" if abs(direct_gap - indirect_gap) < 1e-6
-                           else "indirect on sampled points"),
+        "classification": classification,
         "reference": "VBM",
         "gap_kind": "sampled Kohn–Sham eigenvalue gap; not an optical or quasiparticle gap",
         "index_convention": "zero-based band and source-local k-point indices",

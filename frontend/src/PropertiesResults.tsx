@@ -709,16 +709,31 @@ export function VibrationalResults({
   );
 }
 
+function sampledClassification(classification: string, onlyOne: boolean) {
+  if (onlyOne || classification === "undetermined on one k-point")
+    return "k점 1개 · 판정 보류";
+  if (classification === "direct on sampled points") return "표본 직접갭";
+  if (classification === "indirect on sampled points") return "표본 간접갭";
+  return "판정 자료 없음";
+}
+
 export function MaterialResults({
   result,
   jobId,
+  kmesh,
+  onPrepareBands,
 }: {
   result?: Result | null;
   jobId?: string;
+  kmesh?: number[];
+  onPrepareBands?: () => void;
 }) {
   const dos = result?.sampled_dos;
   const properties = result?.crystal_properties;
   const edges = result?.sampled_band_edges;
+  const single = kmesh?.length === 3 && kmesh.every((n) => n === 1);
+  const withPath = Boolean(result?.bands);
+  const meshEdges = withPath ? edges?.scf_mesh : edges;
   const [focusEdges, setFocusEdges] = useState(false);
   const focused = dos?.grid_extended === true && focusEdges;
   const scfGap = result?.sampled_scf_gap_ev;
@@ -883,16 +898,69 @@ export function MaterialResults({
       {edges && (
         <div>
           <h3>계산한 점에서의 밴드 끝점</h3>
-          <div className="property-cards">
-            <div>
-              <span>표본 기본 갭 / eV</span>
-              <strong>{number(edges.indirect_gap_ev, 6)}</strong>
-            </div>
-            <div>
-              <span>표본 최소 직접 갭 / eV</span>
-              <strong>{number(edges.direct_gap_ev, 6)}</strong>
-            </div>
+          <div
+            className="table-wrap"
+            role="region"
+            aria-label="k점 표본별 밴드갭"
+            tabIndex={0}
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>표본</th>
+                  <th>기본 갭 / eV</th>
+                  <th>최소 직접 갭 / eV</th>
+                  <th>표본에서의 판정</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">SCF 격자 {kmesh?.join("×")}</th>
+                  <td>{number(meshEdges?.indirect_gap_ev ?? scfGap, 6)}</td>
+                  <td>{number(meshEdges?.direct_gap_ev, 6)}</td>
+                  <td>
+                    {sampledClassification(
+                      meshEdges?.classification ?? "",
+                      !!single,
+                    )}
+                  </td>
+                </tr>
+                {withPath && (
+                  <tr>
+                    <th scope="row">SCF 격자 + 밴드 경로</th>
+                    <td>{number(edges.indirect_gap_ev, 6)}</td>
+                    <td>{number(edges.direct_gap_ev, 6)}</td>
+                    <td>
+                      {sampledClassification(edges.classification, false)}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
+          <p className="science-note">
+            {single &&
+              "k점 한 개만으로는 직접갭과 간접갭을 구분할 수 없습니다. "}
+            기본 갭은 표본 전체의 전도대 최저 에너지에서 가전자대 최고 에너지를
+            뺀 값입니다. 직접 갭은 같은 k점에서 두 띠의 차이를 구합니다.
+            {withPath &&
+              " 두 행은 같은 전자 밀도를 사용합니다. 경로를 추가하면 SCF 격자 사이에 있는 끝점을 발견할 수 있습니다."}
+          </p>
+          {edges.example_note && (
+            <p className="science-note" data-testid="diamond-sampling-note">
+              {edges.example_note}
+            </p>
+          )}
+          {onPrepareBands && !withPath && (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={onPrepareBands}
+            >
+              같은 조건으로 밴드 경로 준비
+            </button>
+          )}
+          <h3>{withPath ? "격자와 경로를 합친" : "SCF 격자의"} 끝점 위치</h3>
           <div className="table-wrap">
             <table>
               <thead>
@@ -933,12 +1001,10 @@ export function MaterialResults({
             </table>
           </div>
           <p className="science-note">
-            {edges.classification === "direct on sampled points"
-              ? "표본에서 직접 갭으로 분류했습니다."
-              : "표본에서 간접 갭으로 분류했습니다."}{" "}
-            전체 Brillouin zone의 갭이나 광학 여기 에너지로 보장하지 않습니다.
-            DOS는 SCF 격자 VBM을 0으로 사용하므로 밴드 경로 그림의 에너지 기준과
-            다를 수 있습니다.
+            더 촘촘한 표본에서 갭과 끝점 위치가 달라질 수 있습니다. 전체
+            브릴루앙 영역의 갭이나 광학 여기 에너지로 보장하지 않습니다. DOS는
+            SCF 격자 VBM을 0으로 사용하므로 밴드 경로 그림의 에너지 기준과 다를
+            수 있습니다.
           </p>
         </div>
       )}

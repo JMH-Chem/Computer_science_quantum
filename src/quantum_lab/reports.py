@@ -528,6 +528,24 @@ def report_html(job: dict, events: list[dict]) -> str:
     sections += _molecular_correction_sections(result)
     sections += _response_sections(result)
     sections += _workflow_sections(result)
+    edges = result.get("sampled_band_edges")
+    if edges:
+        with_path = bool(result.get("bands"))
+        mesh_edges = (edges.get("scf_mesh") or {}) if with_path else edges
+        classification = {"direct on sampled points": "표본 직접갭",
+                          "indirect on sampled points": "표본 간접갭",
+                          "undetermined on one k-point": "k점 1개 · 판정 보류"}
+        label = classification.get(mesh_edges.get("classification"), "판정 자료 없음")
+        if list(spec.get("kmesh") or []) == [1, 1, 1]:
+            label = "k점 1개 · 판정 보류"
+        samples = [["SCF 격자", mesh_edges.get("indirect_gap_ev", result.get("sampled_scf_gap_ev")),
+                    mesh_edges.get("direct_gap_ev"), label]]
+        if with_path:
+            samples.append(["SCF 격자 + 밴드 경로", edges.get("indirect_gap_ev"), edges.get("direct_gap_ev"),
+                            classification.get(edges.get("classification"), "판정 자료 없음")])
+        sections += ["<h2>k점 표본별 Kohn–Sham 갭</h2>",
+                     _table(["표본", "기본 갭 / eV", "최소 직접 갭 / eV", "표본에서의 판정"], samples),
+                     "<p>유한한 k점 표본의 결과입니다. 더 조밀한 격자와 경로에서 분류가 달라질 수 있습니다. 광학 갭은 별도로 계산해야 합니다.</p>"]
     for kind, label in [("correlation", "전자 상관"), ("charges", "원자 전하 · 정의와 기저에 의존"),
                         ("dipole", "쌍극자 모멘트 · 성분과 크기 / D"),
                         ("excitations", "수직 여기 상태"), ("eom", "EOM-EE-CCSD singlet 여기 에너지 · 전이 세기 미계산"),

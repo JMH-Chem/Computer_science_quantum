@@ -6,8 +6,21 @@ def _atom(symbol, *position):
     return {"symbol": symbol, "position": position}
 
 
-def examples():
+DIAMOND_GUIDANCE = (
+    "다이아몬드는 간접갭 물질입니다. 성긴 k점 격자에서는 Γ–X 사이의 전도대 최저점을 놓칠 수 있습니다. "
+    "고대칭 경로를 포함해 보고, 기저·SCF k점·FFT 격자·경로 점 수도 각각 확인하세요."
+)
+
+
+def diamond_geometry():
     a = 3.5668
+    return {
+        "atoms": [_atom("C", 0, 0, 0), _atom("C", a / 4, a / 4, a / 4)],
+        "lattice": [[0, a / 2, a / 2], [a / 2, 0, a / 2], [a / 2, a / 2, 0]],
+    }
+
+
+def examples():
     butane = [
         _atom("C", -1.8976, -0.2598, -0.2848),
         _atom("C", -0.6059, 0.4581, 0.0722),
@@ -37,8 +50,7 @@ def examples():
          dict(atoms=[_atom("C", 0, 0, 0), _atom("O", 0, 0, 1.21), _atom("H", 0, .94, -.59), _atom("H", 0, -.94, -.59)],
               method="DFT", functional="PBE0", task="tda", basis="def2-svp", nstates=4)),
         ("diamond", "다이아몬드 · 결정과 밴드", "PBE/GTH-SZV/GTH-PBE, Γ점·작은 FFT 격자의 빠른 학습 예제입니다.",
-         dict(domain="crystal", task="bands", atoms=[_atom("C", 0, 0, 0), _atom("C", a/4, a/4, a/4)],
-              lattice=[[0, a/2, a/2], [a/2, 0, a/2], [a/2, a/2, 0]], method="DFT", basis="gth-szv")),
+         dict(domain="crystal", task="bands", **diamond_geometry(), method="DFT", basis="gth-szv")),
         ("rhf", "직접 푸는 RHF · 행렬의 의미", "적분은 PySCF, 직교화·Fock 행렬·SCF 반복은 자체 NumPy 구현입니다.",
          dict(atoms=[_atom("O", 0, 0, 0), _atom("H", 0, -.757, .587), _atom("H", 0, .757, .587)],
               task="educational_rhf")),

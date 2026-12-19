@@ -430,6 +430,8 @@ export interface CrystalProperties {
 }
 export interface SampledBandEdges {
   sample: string;
+  scf_mesh?: SampledBandEdges;
+  example_note?: string;
   indirect_gap_ev: number;
   direct_gap_ev: number;
   vbm: {

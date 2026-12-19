@@ -1553,7 +1553,30 @@ export default function App() {
                     jobId={job?.id}
                   />
                 ) : tab === "materials" ? (
-                  <MaterialResults result={result} jobId={job?.id} />
+                  <MaterialResults
+                    result={result}
+                    jobId={job?.id}
+                    kmesh={activeSpec.kmesh}
+                    onPrepareBands={
+                      job?.status === "succeeded" &&
+                      result?.converged &&
+                      !espresso &&
+                      activeSpec.task === "single_point" &&
+                      !submitting &&
+                      !pendingJob &&
+                      !loadingJob
+                        ? () =>
+                            prepareInput({
+                              ...activeSpec,
+                              task: "bands",
+                              name:
+                                activeSpec.name.slice(0, 82) + " · 밴드 경로",
+                              volume: null,
+                              parent_job_id: null,
+                            })
+                        : undefined
+                    }
+                  />
                 ) : tab === "research" && isResearchSpec(activeSpec) ? (
                   <ResearchResults
                     key={job?.id}

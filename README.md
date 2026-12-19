@@ -8,6 +8,10 @@
 
 처음이라면 [수소 분자](https://jmh-chem.github.io/Computer_science_quantum/#hydrogen)의 거리를 **0.95 Å**로 바꿔 보세요. [분자 계산](https://jmh-chem.github.io/Computer_science_quantum/#molecule)에서는 XYZ 좌표를 입력해 전체 에너지와 쌍극자 모멘트를 구할 수 있습니다. [빛과 파장](https://jmh-chem.github.io/Computer_science_quantum/#spectrum)에서는 수소 원자가 방출하는 빛을 계산합니다. 세 체험은 모두 브라우저에서 실행됩니다. [계산 범위와 오프라인 사용법](docs/hydrogen-guide.md)
 
+**물을 일자로 펴면 어떻게 될까요?** [물 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/intro/#try-water)에서 **분자 에너지 계산하기**를 누른 뒤 **180°로 펴서 비교 계산**을 선택하세요. 결합 길이를 그대로 두고 전하의 치우침이 어떻게 달라지는지 확인합니다. 여덟 각도의 표와 그래프를 보고서로 저장하거나 [설치판에서 다시 계산](docs/usage.md#물의-결합각-여덟-개를-한-번에-비교하기)할 수 있습니다.
+
+[다섯 역할의 모의 평가와 개선 결과](docs/persona-review.md) · [수치와 회귀 검사](docs/validation.md) · [다이아몬드의 밴드 끝점 확인하기](docs/usage.md#다이아몬드의-밴드-끝점-확인하기)
+
 [![Quantum Lab에서 H₂ 계산을 마친 화면. 전체 에너지 −1.11675931 Eh와 수렴 완료 상태, 분자 구조와 수렴 그래프가 보인다.](docs/images/usage/molecule-result.png)](docs/usage.md#수소-분자-계산하기)
 
 *Linux v0.10.0 학습 모드에서 두 수소 원자를 0.74 Å 간격에 놓고 RHF/STO-3G로 계산한 결과입니다.*
@@ -54,7 +58,7 @@
 
 *물의 PBE0/6-31G 예제에서 G₀W₀ 준입자 갭은 16.7823 eV이고, 전자와 정공의 상호작용을 고려한 BSE 첫 단일항 여기는 7.7666 eV입니다.*
 
-## 기능과 지원 범위 — v0.10.0
+## 기능과 지원 범위 — v0.11.0
 
 | 대상 | 현재 계산과 탐색 |
 | --- | --- |
@@ -66,7 +70,7 @@
 | 분자 물성·구조 | Mulliken·Löwdin 전하, 쌍극자, 스핀 진단, 3D에서 원자 간 거리·결합각·이면각 측정, 실제 최종 구조로 새 계산 |
 | 주기계 | 작은 중성 3차원 비금속 결정의 PBE, GTH 기저·가상퍼텐셜, k점, 가전자 밀도·밴드·DOS·표본 직접/간접 갭 |
 | 자체 교육 계산기 | PySCF 원자 궤도 적분과 NumPy로 직접 구현한 RHF 반복, 행렬·수렴 과정 비교 |
-| 학습 실험 | 기저·DFT 격자·함수형·H₂ 결합 거리·결정 k점·FFT 격자·상관 방법의 7종 비교, 예측·그래프·해석·이력 |
+| 학습 실험 | 기저·DFT 격자·함수형·H₂ 결합 거리·물의 결합각·결정 k점·FFT 격자·상관 방법의 8종 비교, 예측·그래프·해석·이력 |
 | 공통 | XYZ/CIF 입력, 학습·전문가 보기, 조건 비교, 실행·취소·재접속, HTML 보고서·CSV·재현용 ZIP·명령행 실행 |
 | 구조 준비 | 내장 분자 이름·SMILES·원자/결합 편집, RDKit 3D 후보 생성, SDF 컨포머 가져오기·계산 결과를 붙인 SDF 저장, 결정 표면·초격자·공공 구조 생성 |
 | 연구 작업 | ddCOSMO·D3(BJ) 단일점·구조 최적화, 구속 최적화·완화 PES 스캔, 전이상태·양방향 IRC·기체 단분자 TST, Quantum ESPRESSO 결정 단일점·셀 최적화·고정 셀 MD·포논 분산·공선 자성·DFT+U·SOC |
@@ -214,7 +218,7 @@ uv run python scripts/package_release.py
 ```bash
 uv venv --python 3.12 .venv
 uv pip sync --python .venv/bin/python --require-hashes requirements.lock.txt
-uv pip install --python .venv/bin/python --no-deps quantum_lab-0.10.0-py3-none-any.whl
+uv pip install --python .venv/bin/python --no-deps quantum_lab-0.11.0-py3-none-any.whl
 .venv/bin/quantum-lab serve
 ```
 

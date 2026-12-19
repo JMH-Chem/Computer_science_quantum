@@ -172,6 +172,78 @@ test("materials settings: expert k mesh stays selected in learning view", async 
   await expect(kmesh).toHaveValue("4,4,4");
 });
 
+test("diamond: one k point gives no classification, then a real band path resolves a lower sampled gap", async ({
+  page,
+}) => {
+  await openWorkbench(page);
+  await page.getByRole("button", { name: "재료", exact: true }).click();
+  await page.getByLabel("예제 선택").selectOption("diamond");
+  const task = page.getByLabel("계산 작업", { exact: true });
+  await task.selectOption("single_point");
+  const start = page.getByRole("button", { name: "계산 시작", exact: true });
+  await start.click();
+  const one = await finishedJob(page);
+  expect(one.result.sampled_band_edges.classification).toBe(
+    "undetermined on one k-point",
+  );
+  const material = page.getByRole("button", {
+    name: "DOS·결정 물성",
+    exact: true,
+  });
+  await material.click();
+  const gaps = page.getByRole("region", { name: "k점 표본별 밴드갭" });
+  await expect(gaps).toContainText("k점 1개 · 판정 보류");
+  await expect(gaps).not.toContainText("표본 직접갭");
+  await expect(page.getByTestId("diamond-sampling-note")).toContainText(
+    "다이아몬드는 간접갭 물질",
+  );
+  const submissions: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/api/jobs"))
+      submissions.push(r.url());
+  });
+  await page
+    .getByRole("button", { name: "같은 조건으로 밴드 경로 준비" })
+    .click();
+  await expect(task).toHaveValue("bands");
+  await expect(page.getByTestId("job-status")).toHaveText("계산 준비");
+  expect(submissions).toHaveLength(0);
+  await start.click();
+  const expanded = await finishedJob(page);
+  expect(submissions).toHaveLength(1);
+  for (const key of [
+    "atoms",
+    "lattice",
+    "kmesh",
+    "mesh",
+    "basis",
+    "pseudo",
+    "method",
+    "functional",
+    "conv_tol",
+    "max_cycle",
+  ])
+    expect(expanded.spec[key]).toEqual(one.spec[key]);
+  const edges = expanded.result.sampled_band_edges;
+  expect(edges.scf_mesh.indirect_gap_ev).toBeCloseTo(
+    one.result.sampled_scf_gap_ev,
+    5,
+  );
+  expect(edges.indirect_gap_ev).toBeLessThan(edges.scf_mesh.indirect_gap_ev);
+  expect(edges.cbm.source).toBe("band_path");
+  await material.click();
+  await expect(gaps.locator("tbody tr")).toHaveCount(2);
+  await expect(gaps).toContainText("표본 간접갭");
+  await expect(gaps).toContainText(edges.indirect_gap_ev.toFixed(6));
+  await expect(gaps).toContainText(edges.scf_mesh.indirect_gap_ev.toFixed(6));
+  const report = await (
+    await page.request.get(`/api/jobs/${expanded.id}/report`)
+  ).text();
+  expect(report).toContain("k점 1개 · 판정 보류");
+  expect(report).toContain("표본 간접갭");
+  expect(report).toContain("다이아몬드는 간접갭 물질");
+});
+
 test("materials: actual diamond DOS has correct states, band-edge labels and CSV", async ({
   page,
 }) => {

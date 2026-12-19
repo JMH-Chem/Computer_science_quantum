@@ -25,6 +25,7 @@ from pyscf.pbc.scf.hf import INVALID_ORBITAL_ENERGY
 from pyscf.scf import hf as molecular_hf
 from pyscf.tools import cubegen
 
+from ..examples import DIAMOND_GUIDANCE, diamond_geometry
 from .periodic_analysis import (
     DOSResolutionError,
     crystal_properties,
@@ -260,9 +261,8 @@ def run(spec: dict, emit: Callable[[str, dict], None], workdir: Path) -> dict:
             message = f"PDOS를 제공할 수 없어 전체 DOS를 유지합니다. {error}"
             warnings.append(message)
             emit("warning", {"message": message})
-    result["sampled_band_edges"] = sampled_band_edges(
-        mf.mo_energy, cell.get_scaled_kpts(kpts), nocc,
-    )
+    mesh_edges = sampled_band_edges(mf.mo_energy, cell.get_scaled_kpts(kpts), nocc)
+    result["sampled_band_edges"] = mesh_edges
     warnings.append("DOS는 균등 SCF k점에 Gaussian 폭을 적용한 표시입니다. 밴드 경로는 DOS 적분에 사용하지 않습니다.")
     if spec.get("task") == "bands":
         emit("stage", {"name": "bands", "message": "ASE 고대칭 경로의 Kohn–Sham 밴드 계산"})
@@ -319,6 +319,17 @@ def run(spec: dict, emit: Callable[[str, dict], None], workdir: Path) -> dict:
             mf.mo_energy, cell.get_scaled_kpts(kpts), nocc,
             path_energies=band_energy, path_points=path.kpts,
         )
+        # Keep the mesh result next to the combined one, with the same SCF density.
+        result["sampled_band_edges"]["scf_mesh"] = mesh_edges
+    elif gamma:
+        warnings.append("k점 한 개로는 직접갭인지 간접갭인지 판정할 수 없습니다. 밴드 경로와 더 촘촘한 격자를 확인하세요.")
+    geometry = diamond_geometry()
+    if ([a["symbol"] for a in spec["atoms"]] == ["C", "C"]
+            and np.allclose(spec["lattice"], geometry["lattice"], atol=1e-8, rtol=0)
+            and np.allclose([a["position"] for a in spec["atoms"]],
+                            [a["position"] for a in geometry["atoms"]], atol=1e-8, rtol=0)):
+        result["sampled_band_edges"]["example_note"] = DIAMOND_GUIDANCE
+        warnings.append(DIAMOND_GUIDANCE)
     result["analysis_artifacts"] = []
     if spec.get("optical_dielectric"):
         from .optical_dielectric import optical_dielectric

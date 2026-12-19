@@ -11,7 +11,7 @@ from copy import deepcopy
 import numpy as np
 from scipy.constants import Avogadro, physical_constants
 
-from .examples import examples
+from .examples import DIAMOND_GUIDANCE, examples
 from .models import JobSpec
 from .storage import TERMINAL
 
@@ -358,9 +358,13 @@ def summarize(experiment: dict, jobs: list[dict]) -> dict:
                 f"{labels[-2]} → {labels[-1]}의 ΔE는 {rows[-1]['delta_previous_hartree']:+.9f} Eh입니다. "
                 "이는 두 계산의 차이이며 정확한 값에 대한 오차가 아닙니다.")})
         if definition["domain"] == "crystal" and total > 1:
+            per_atom = rows[-1]["delta_previous_per_atom_hartree"]
+            ev = per_atom * physical_constants["Hartree energy in eV"][0]
             messages.append({"kind": "observation", "text": (
                 f"같은 {len(expected_specs[0]['atoms'])}원자 셀에서 마지막 원자당 ΔE는 "
-                f"{rows[-1]['delta_previous_per_atom_hartree']:+.9f} Eh/atom입니다. 전체 에너지 열은 단위격자 기준입니다.")})
+                f"{per_atom:+.9f} Eh/atom ({ev:+.5f} eV/atom)입니다. 전체 에너지 열은 단위격자 기준입니다.")})
+            if record["template_id"] in {"diamond_kmesh_v1", "diamond_mesh_v1"}:
+                messages.append({"kind": "limit", "text": DIAMOND_GUIDANCE + " 각 행의 자세히 → DOS·결정 물성에서 밴드 경로 계산을 준비할 수 있습니다."})
         if definition["variable"] == "bond_distance":
             lowest = min(rows, key=lambda row: row["energy_hartree"])
             messages.append({"kind": "observation", "text": f"계산한 표본 중 최저 에너지는 {lowest['label']}에서 나타났습니다. 표본 사이의 최소점이나 평형 결합 길이를 계산한 것은 아닙니다."})

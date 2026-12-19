@@ -161,9 +161,14 @@ def test_gap_extrema_include_path_without_treating_it_as_a_uniform_mesh():
     assert result["classification"] == "indirect on sampled points"
     assert "not an optical" in result["gap_kind"]
     gamma = sampled_band_edges([[-0.5, 0.2]], [[0, 0, 0]], 1)
-    assert gamma["classification"] == "direct on sampled points"
+    assert gamma["classification"] == "undetermined on one k-point"
+    equivalent = sampled_band_edges([[-0.5, 0.2]], [[0, 0, 0]], 1,
+                                    path_energies=[[-0.5, 0.2]], path_points=[[1, 0, 0]])
+    assert equivalent["classification"] == gamma["classification"]
+    direct = sampled_band_edges([[-0.5, 0.2], [-0.6, 0.5]], [[0, 0, 0], [0.5, 0, 0]], 1)
+    assert direct["classification"] == "direct on sampled points"
     assert gamma["sample"] == "SCF mesh"
-    # Γ alone is direct only in that sample, not proof of a direct-gap crystal.
+    # Γ alone gives a gap but cannot distinguish the two cases.
     assert "Brillouin" in gamma["limitations"]
 
 
@@ -249,6 +254,13 @@ def test_actual_diamond_dos_and_gap_match_independent_engine(tmp_path, kmesh):
     path_energy = np.asarray(reference.get_bands(cell.get_abs_kpts(path))[0])
     combined = np.concatenate([energies, path_energy])
     edge = result["sampled_band_edges"]
+    assert "다이아몬드는 간접갭 물질" in edge["example_note"]
+    assert edge["example_note"] in result["warnings"]
+    assert edge["scf_mesh"]["indirect_gap_ev"] == pytest.approx(result["sampled_scf_gap_ev"], abs=1e-9)
+    assert edge["scf_mesh"]["classification"] == (
+        "undetermined on one k-point" if len(points) == 1 else "direct on sampled points"
+    )
+    assert edge["indirect_gap_ev"] <= edge["scf_mesh"]["indirect_gap_ev"] + 1e-8
     assert edge["indirect_gap_ev"] == pytest.approx(
         (combined[:, nocc:].min() - combined[:, :nocc].max()) * HARTREE_TO_EV, abs=1e-4,
     )

@@ -877,9 +877,9 @@ export function Compare({
                   {gapMode && <th>전체 입력</th>}
                   {gapMode ? (
                     <>
-                      <th>SCF 격자 간접 갭 / eV</th>
+                      <th>SCF 격자 기본 갭 / eV</th>
                       <th>SCF 격자 Δ갭 / eV</th>
-                      <th>SCF 격자 + 밴드 경로 간접 갭 / eV</th>
+                      <th>SCF 격자 + 밴드 경로 기본 갭 / eV</th>
                       <th>경로 포함 Δ갭 / eV</th>
                       <th>소요 시간 / s</th>
                       <th>최대 RSS / MiB</th>
@@ -1074,10 +1074,11 @@ export function Compare({
         <Info size={14} />{" "}
         {gapMode ? (
           <>
-            두 값은 서로 다른 k점 집합에서 구한 표본 Kohn–Sham 간접 갭입니다.
-            Δ갭은 현재 행에서 기준 계산을 뺀 값이며, 기저·FFT 격자·SCF 기준·실제
-            밴드 경로까지 맞는 경우에 계산합니다. 소요 시간과 최대 RSS는 각
-            작업의 실측값입니다.
+            두 값은 서로 다른 k점 집합에서 구한 표본 Kohn–Sham 기본 갭입니다.
+            전도대 최저점과 가전자대 최고점이 같은 k점에 있을 수도 있습니다. k점
+            하나로 직접·간접 여부를 판정할 수 없습니다. Δ갭은 현재 행에서 기준
+            계산을 뺀 값이며, 기저·FFT 격자·SCF 기준·실제 밴드 경로까지 맞는
+            경우에 계산합니다. 소요 시간과 최대 RSS는 각 작업의 실측값입니다.
           </>
         ) : correctionMode ? (
           <>

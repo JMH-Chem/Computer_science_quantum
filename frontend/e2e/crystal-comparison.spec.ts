@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import type { Spec } from "../src/types";
 
 const gapHeaders = [
-  "SCF 격자 간접 갭 / eV",
-  "SCF 격자 + 밴드 경로 간접 갭 / eV",
+  "SCF 격자 기본 갭 / eV",
+  "SCF 격자 + 밴드 경로 기본 갭 / eV",
   "SCF 격자 Δ갭 / eV",
   "경로 포함 Δ갭 / eV",
 ];
