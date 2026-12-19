@@ -1462,3 +1462,20 @@ p code {
     flex-shrink: 0;
   }
 }
+
+.lead .download-info {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+.download-info a,
+.setup-panel p a {
+  color: #1746c8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 360px) {
+  .lead .actions .button {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}

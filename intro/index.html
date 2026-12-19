@@ -88,11 +88,18 @@
                     <path d="M6 4v16l13-8Z" fill="none" /></svg
                   >설치 없이 계산하기</a
                 >
-                <a class="button" href="#start"
-                  ><svg aria-hidden="true"><use href="#download" /></svg>설치
-                  안내</a
+                <a
+                  class="button"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip"
+                  download
+                  ><svg aria-hidden="true"><use href="#download" /></svg>설치판
+                  ZIP</a
                 >
               </div>
+              <p class="download-info">
+                Linux x86-64 · Windows WSL2 · 2.6 MB &nbsp;
+                <a href="#start">설치 방법</a>
+              </p>
             </div>
             <div class="model">
               <div class="orbit" aria-hidden="true"></div>
@@ -617,14 +624,23 @@
                 <button type="button" data-copy>복사</button>
               </div>
               <p>
-                이후에는 Ubuntu 터미널에서 홈 폴더로 이동해 Linux 설치 순서를
-                따르세요. 실행 후 Windows 브라우저에서
+                아래 ZIP을 받아 Ubuntu 홈 폴더에 압축을 푸세요. Ubuntu
+                터미널에서 Linux 설치 순서를 따르세요. 실행 후 Windows
+                브라우저에서
                 <code>http://127.0.0.1:8000</code>을 엽니다.
               </p>
-              <a href="#linux" class="button primary"
-                >Linux 설치 순서 보기
-                <svg aria-hidden="true"><use href="#right" /></svg
-              ></a>
+              <div class="actions">
+                <a
+                  class="button"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip"
+                  download
+                  ><svg aria-hidden="true"><use href="#download" /></svg>설치판
+                  ZIP</a
+                ><a href="#linux" class="button primary"
+                  >설치 순서 보기
+                  <svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+              </div>
             </div>
             <div class="setup-aside">
               <h3>설치 전 확인</h3>
@@ -648,22 +664,34 @@
             hidden
           >
             <div>
-              <h3>Linux x86-64에서 소스로 실행</h3>
+              <h3>Linux x86-64 · Ubuntu WSL2 설치</h3>
               <p>
-                Git, uv, Python 3.12, Node.js 24와 npm을 준비하세요. 처음 설치할
-                때는 인터넷 연결이 필요합니다. Ubuntu WSL2에서도 같은 명령을
-                씁니다.
+                ZIP을 새 폴더에 풀고
+                <a
+                  href="https://docs.astral.sh/uv/getting-started/installation/"
+                  >uv</a
+                >를 설치하세요. 압축을 푼 폴더에서 아래 명령을 실행합니다. 첫
+                설치에는 인터넷 연결이 필요합니다.
               </p>
+              <div class="actions">
+                <a
+                  class="button"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip"
+                  download
+                  ><svg aria-hidden="true"><use href="#download" /></svg>설치판
+                  ZIP</a
+                ><a
+                  class="plain"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.10.0"
+                  >릴리즈 정보</a
+                >
+              </div>
               <div class="commands">
                 <pre
                   tabindex="0"
                   aria-label="설치와 실행 명령"
-                ><code>git clone --branch work https://github.com/JMH-Chem/Computer_science_quantum.git
-cd Computer_science_quantum
-uv sync --frozen
-npm --prefix frontend ci
-npm --prefix frontend run build
-uv run quantum-lab serve</code></pre>
+                ><code>bash install-linux.sh
+.quantum-lab-venv/bin/quantum-lab serve</code></pre>
                 <button type="button" data-copy>복사</button>
               </div>
             </div>
@@ -677,9 +705,7 @@ uv run quantum-lab serve</code></pre>
               <details>
                 <summary>DMRG도 사용하려면</summary>
                 <p>
-                  위 명령에서 두 uv 명령을 각각
-                  <code>uv sync --frozen --group dmrg</code>와
-                  <code>uv run --frozen --group dmrg quantum-lab serve</code>로
+                  첫 명령을 <code>bash install-linux.sh --dmrg</code>로
                   바꾸세요.
                 </p>
               </details>
