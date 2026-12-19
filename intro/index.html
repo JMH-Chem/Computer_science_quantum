@@ -47,12 +47,11 @@
           ><img src="logo.svg" alt="" width="39" height="39" />Quantum Lab</a
         >
         <nav id="nav" aria-label="주 메뉴">
-          <a href="#features">주요 기능</a><a href="#screens">계산 화면</a
-          ><a href="#start">시작하기</a
-          ><a
-            href="https://github.com/JMH-Chem/Computer_science_quantum/blob/work/docs/validation.md"
-            >검증 기록</a
-          >
+          <a href="#features">주요 기능</a>
+          <a href="#screens">사용법</a>
+          <a href="#try">빠른 체험</a>
+          <a href="#start">설치 안내</a>
+          <a href="#checks">검증과 질문</a>
         </nav>
         <a
           class="github"
@@ -73,180 +72,771 @@
       </div>
     </header>
     <main id="main">
-      <section class="hero">
-        <div class="wrap split">
-          <div class="lead">
-            <span class="version"><i></i> Quantum Lab v0.9.0</span>
-            <h1>브라우저에서 여는<br /><em>계산화학 실험실</em></h1>
-            <p>
-              분자 구조부터 전자 상태, 결정의 물성까지.<br />내 컴퓨터에서 직접
-              계산하고 3D로 살펴보세요.
-            </p>
-            <div class="actions">
-              <a
-                class="button primary"
-                href="https://jmh-chem.github.io/Computer_science_quantum/"
-                ><svg aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M6 4v16l13-8Z" fill="none" /></svg
-                >설치 없이 체험하기</a
-              >
-              <a class="button" href="#start"
-                ><svg aria-hidden="true"><use href="#download" /></svg>설치
-                안내</a
-              >
+      <div id="tour">
+        <section class="hero">
+          <div class="wrap split">
+            <div class="lead">
+              <span class="version"><i></i> Quantum Lab v0.10.0</span>
+              <h1>브라우저에서 여는<br /><em>계산화학 실험실</em></h1>
+              <p>
+                분자 구조부터 전자 상태, 결정의 물성까지.<br />내 컴퓨터에서
+                직접 계산하고 3D로 살펴보세요.
+              </p>
+              <div class="actions">
+                <a class="button primary" href="#try"
+                  ><svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M6 4v16l13-8Z" fill="none" /></svg
+                  >설치 없이 계산하기</a
+                >
+                <a class="button" href="#start"
+                  ><svg aria-hidden="true"><use href="#download" /></svg>설치
+                  안내</a
+                >
+              </div>
+            </div>
+            <div class="model">
+              <div class="orbit" aria-hidden="true"></div>
+              <canvas
+                id="molecule"
+                width="1080"
+                height="800"
+                tabindex="0"
+                aria-label="카페인 분자 모형. 드래그하거나 방향키로 회전하고 Home 키로 초기화하세요."
+              ></canvas>
+              <div class="controls">
+                <button id="prev" aria-label="이전 분자">
+                  <svg aria-hidden="true"><use href="#next" /></svg>
+                </button>
+                <span aria-live="polite" id="name"
+                  >카페인 <b>C₈H₁₀N₄O₂</b></span
+                >
+                <button id="nextModel" aria-label="다음 분자">
+                  <svg aria-hidden="true"><use href="#next" /></svg>
+                </button>
+                <button
+                  id="rotate"
+                  aria-label="분자 회전"
+                  aria-pressed="false"
+                  title="분자 회전"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M7 9 3 12 1 8m2 4c0-6 18-8 19 0 0 4-7 6-13 5" />
+                    <circle cx="12" cy="12" r="1" />
+                  </svg>
+                </button>
+              </div>
+              <p id="model-tip" aria-live="polite"></p>
             </div>
           </div>
-          <div class="model">
-            <div class="orbit" aria-hidden="true"></div>
-            <canvas
-              id="molecule"
-              width="1080"
-              height="800"
+        </section>
+        <section class="wrap block" id="features">
+          <div class="heading">
+            <h2>주요 기능</h2>
+            <a href="#methods"
+              >계산 방법 알아보기
+              <svg aria-hidden="true"><use href="#right" /></svg
+            ></a>
+          </div>
+          <div class="cards" role="tablist" aria-label="계산 분야">
+            <button
+              type="button"
+              role="tab"
+              id="tab-molecules"
+              aria-selected="true"
+              aria-controls="molecules"
+            >
+              <canvas width="760" height="310" aria-hidden="true"></canvas>
+              <strong
+                >분자 구조와 에너지<svg aria-hidden="true">
+                  <use href="#right" /></svg
+              ></strong>
+              <span
+                >원자 사이의 거리를 바꾸며 에너지가 가장 낮아지는 구조를
+                찾습니다.</span
+              >
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-optics"
+              aria-selected="false"
+              aria-controls="optics"
+              tabindex="-1"
+            >
+              <canvas width="760" height="310" aria-hidden="true"></canvas>
+              <strong
+                >빛의 흡수와 방출<svg aria-hidden="true">
+                  <use href="#right" /></svg
+              ></strong>
+              <span
+                >분자가 어떤 빛을 흡수하고 들뜬 뒤 어떤 파장의 빛을 내는지
+                비교합니다.</span
+              >
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-materials"
+              aria-selected="false"
+              aria-controls="materials"
+              tabindex="-1"
+            >
+              <canvas width="760" height="310" aria-hidden="true"></canvas>
+              <strong
+                >결정과 재료 물성<svg aria-hidden="true">
+                  <use href="#right" /></svg
+              ></strong>
+              <span
+                >결정의 반복 구조와 전자 상태, 빛에 대한 반응과 원자의 진동을
+                살펴봅니다.</span
+              >
+            </button>
+          </div>
+          <div id="methods">
+            <div
+              class="topic"
+              role="tabpanel"
+              id="molecules"
+              aria-labelledby="tab-molecules"
               tabindex="0"
-              aria-label="카페인 분자 모형. 드래그하거나 방향키로 회전하고 Home 키로 초기화하세요."
-            ></canvas>
-            <div class="controls">
-              <button id="prev" aria-label="이전 분자">
-                <svg aria-hidden="true"><use href="#next" /></svg>
-              </button>
-              <span aria-live="polite" id="name">카페인 <b>C₈H₁₀N₄O₂</b></span>
-              <button id="nextModel" aria-label="다음 분자">
-                <svg aria-hidden="true"><use href="#next" /></svg>
-              </button>
-              <button
-                id="rotate"
-                aria-label="분자 회전"
-                aria-pressed="false"
-                title="분자 회전"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M7 9 3 12 1 8m2 4c0-6 18-8 19 0 0 4-7 6-13 5" />
-                  <circle cx="12" cy="12" r="1" />
-                </svg>
-              </button>
+            >
+              <div>
+                <h3>물이 일직선이라면 극성은 어떻게 될까요?</h3>
+                <p>
+                  물 분자의 굽은 구조에서는 두 O–H 결합의 전하 치우침이
+                  남습니다. 각도를 180°로 펴면 두 결합이 대칭을 이뤄 쌍극자
+                  모멘트가 사라집니다.
+                </p>
+                <a class="button primary" href="#try-molecule"
+                  >물 분자 직접 계산하기
+                  <svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+              </div>
+              <div class="topic-list">
+                <details open>
+                  <summary>구조와 에너지</summary>
+                  <p>
+                    거리와 각도를 재고, 구조 최적화로 가까운 에너지 최저점을
+                    탐색합니다. XYZ와 SDF 구조를 불러오거나 분자 이름과 SMILES로
+                    시작할 수 있습니다.
+                  </p>
+                </details>
+                <details>
+                  <summary>전자 분포와 상관 에너지</summary>
+                  <p>
+                    전자밀도와 오비탈을 3D로 보고 HF와 DFT를 비교합니다.
+                    설치판에서는 MP2, CCSD(T), FCI, CASSCF, NEVPT2와 선택
+                    설치하는 DMRG도 지원합니다.
+                  </p>
+                </details>
+                <details>
+                  <summary>반응 경로와 분자 운동</summary>
+                  <p>
+                    회전 장벽, 전이상태와 반응 경로를 조사합니다. 작은 활성
+                    공간에서는 시간에 따른 전자 상태와 원자핵의 운동을 함께 볼
+                    수 있습니다.
+                  </p>
+                </details>
+              </div>
+            </div>
+            <div
+              class="topic"
+              role="tabpanel"
+              id="optics"
+              aria-labelledby="tab-optics"
+              tabindex="0"
+              hidden
+            >
+              <div>
+                <h3>수소 원자가 내는 빛은 왜 여러 색일까요?</h3>
+                <p>
+                  전자 에너지의 차이가 클수록 파장이 짧은 빛을 냅니다. 수소
+                  원자에서 전자가 내려오는 두 준위를 고르고 자외선, 가시광선,
+                  적외선을 구분해 보세요.
+                </p>
+                <a class="button primary" href="#try-spectrum"
+                  >수소 방출선 계산하기
+                  <svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+              </div>
+              <div class="topic-list">
+                <details open>
+                  <summary>흡수와 여기 상태</summary>
+                  <p>
+                    설치판의 포름알데히드 예제에서 여기 에너지와 진동자 세기를
+                    비교하고 전자 전이에 참여하는 오비탈을 확인하세요. TDA,
+                    TDDFT, TDHF, EOM-CCSD를 지원합니다.
+                  </p>
+                </details>
+                <details>
+                  <summary>방출과 수명</summary>
+                  <p>
+                    LiH 예제로 들뜬상태의 구조를 찾고 흡수와 방출 파장을
+                    비교합니다. 복사와 내부전환 경로를 가정한 형광 수율 추정에는
+                    다른 소멸 경로가 빠질 수 있습니다.
+                  </p>
+                </details>
+                <details>
+                  <summary>분자 진동과 분광</summary>
+                  <p>
+                    CO₂의 정상 모드를 재생하며 어떤 진동이 적외선이나 라만
+                    스펙트럼에 나타나는지 살펴봅니다. 진동 그림의 크기는 보기
+                    편하게 조절할 수 있습니다.
+                  </p>
+                </details>
+              </div>
+            </div>
+            <div
+              class="topic"
+              role="tabpanel"
+              id="materials"
+              aria-labelledby="tab-materials"
+              tabindex="0"
+              hidden
+            >
+              <div>
+                <h3>고체 안에서 전자는 어떤 에너지를 가질까요?</h3>
+                <p>
+                  설치판에서 다이아몬드 예제를 열어 단위격자를 반복하고 밴드
+                  구조를 그려 보세요. 전자가 채워진 띠와 비어 있는 띠 사이의
+                  에너지 간격을 확인합니다.
+                </p>
+                <a class="button primary" href="#start"
+                  >설치 환경 살펴보기
+                  <svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+              </div>
+              <div class="topic-list">
+                <details open>
+                  <summary>결정과 밴드 구조</summary>
+                  <p>
+                    CIF 파일이나 결정 예제로 시작합니다. 주기 경계 조건에서 전자
+                    밴드와 상태밀도를 계산하고, k점과 격자 설정에 따라 결과가
+                    얼마나 달라지는지 비교하세요.
+                  </p>
+                </details>
+                <details>
+                  <summary>포논과 물질의 응답</summary>
+                  <p>
+                    실리콘의 원자 진동을 살펴보고 포논 분산과 상태밀도를
+                    비교합니다. 주기계의 광학 응답은 지정된 근사와 계산 범위
+                    안에서 해석하세요.
+                  </p>
+                </details>
+                <details>
+                  <summary>평면파, 자성, 스핀 궤도 결합</summary>
+                  <p>
+                    Quantum ESPRESSO는 별도의 실행 파일과 호환되는 UPF
+                    가상퍼텐셜이 필요합니다. 평면파 절단 에너지와 k점 수렴, 공선
+                    자성, Hubbard 보정과 스핀 궤도 결합을 조건별로 검토합니다.
+                  </p>
+                </details>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
-      <section class="wrap block" id="features">
-        <div class="heading">
-          <h2>주요 기능</h2>
-          <a
-            href="https://github.com/JMH-Chem/Computer_science_quantum/blob/work/docs/methods.md"
-            >전체 계산 방법
+        </section>
+
+        <section id="screens">
+          <div class="wrap block">
+            <div class="heading">
+              <h2>계산 따라 하기</h2>
+              <a href="#try"
+                >빠른 체험 열기
+                <svg aria-hidden="true"><use href="#right" /></svg
+              ></a>
+            </div>
+            <div class="showcase">
+              <div
+                class="choices"
+                role="tablist"
+                aria-label="설치판 사용법"
+                aria-orientation="vertical"
+              >
+                <button
+                  id="tab-first"
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="first"
+                  data-image="molecule-start"
+                >
+                  <strong>첫 계산 준비</strong>학습 화면에서 거리 바꾸기
+                </button>
+                <button
+                  id="tab-energy"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="energy"
+                  tabindex="-1"
+                  data-image="molecule-result"
+                >
+                  <strong>수소 분자의 에너지</strong>수렴 상태와 전체 에너지
+                  읽기
+                </button>
+                <button
+                  id="tab-excitation"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="excitation"
+                  tabindex="-1"
+                  data-image="water-gw-bse"
+                >
+                  <strong>물의 전자 여기</strong>G₀W₀와 BSE 결과 비교하기
+                </button>
+                <button
+                  id="tab-dynamics"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="dynamics"
+                  tabindex="-1"
+                  data-image="h3plus-ehrenfest"
+                >
+                  <strong>H₃⁺의 비단열 운동</strong>시간에 따른 핵의 위치
+                  살펴보기
+                </button>
+              </div>
+              <a
+                id="shot"
+                href="molecule-start.png"
+                target="_blank"
+                rel="noopener"
+                ><img
+                  loading="lazy"
+                  src="molecule-start.png"
+                  alt="수소 분자 구조와 결합 거리 조절기가 있는 설치판 학습 화면" /><span
+                  >화면 크게 보기
+                  <svg aria-hidden="true"><use href="#external" /></svg></span
+              ></a>
+            </div>
+            <div class="walkthrough">
+              <div
+                id="first"
+                role="tabpanel"
+                tabindex="0"
+                aria-labelledby="tab-first"
+              >
+                <ol>
+                  <li>
+                    <b>학습 모드로 시작</b>계산 작업을 열면 두 수소 원자가 0.74
+                    Å 간격으로 준비됩니다.
+                  </li>
+                  <li>
+                    <b>원하는 거리 선택</b>모형을 드래그해 돌리거나 H–H 거리
+                    조절기를 움직여 구조 변화를 확인하세요.
+                  </li>
+                  <li>
+                    <b>계산 시작</b>처음에는 기본값으로 시작해 보세요. 원자
+                    좌표를 따로 입력할 필요가 없습니다.
+                  </li>
+                </ol>
+              </div>
+              <div
+                id="energy"
+                role="tabpanel"
+                tabindex="0"
+                aria-labelledby="tab-energy"
+                hidden
+              >
+                <ol>
+                  <li>
+                    <b>계산 상태 확인</b>‘수렴 완료’는 반복 계산의 변화가 허용
+                    범위 안에 들어왔다는 뜻입니다.
+                  </li>
+                  <li>
+                    <b>전체 에너지 읽기</b>0.74 Å의 RHF/STO-3G 결과는 약
+                    −1.116759 Eh입니다. Eh는 에너지 단위 하트리입니다.
+                  </li>
+                  <li>
+                    <b>다른 조건과 비교</b>조건을 복사해 거리를 늘린 뒤
+                    계산하세요. ‘계산 비교’에서 이전 기록과 차이를 확인합니다.
+                  </li>
+                </ol>
+              </div>
+              <div
+                id="excitation"
+                role="tabpanel"
+                tabindex="0"
+                aria-labelledby="tab-excitation"
+                hidden
+              >
+                <ol>
+                  <li>
+                    <b>전문가 모드로 전환</b>예제 찾기에 ‘GW’를 입력하고 물의
+                    G₀W₀와 BSE 예제를 고릅니다.
+                  </li>
+                  <li>
+                    <b>두 에너지 읽기</b>계산 후 연구 계산 탭에서 준입자 갭과 첫
+                    단일항 여기 에너지를 확인합니다.
+                  </li>
+                  <li>
+                    <b>모형의 범위 확인</b>두 값은 서로 다른 물리량입니다.
+                    기저와 포함한 상태 수에 따른 변화도 함께 검토하세요.
+                  </li>
+                </ol>
+              </div>
+              <div
+                id="dynamics"
+                role="tabpanel"
+                tabindex="0"
+                aria-labelledby="tab-dynamics"
+                hidden
+              >
+                <ol>
+                  <li>
+                    <b>비단열 핵 운동 선택</b>예제 찾기에서 ‘H3’를 검색하고 H₃⁺
+                    계산을 시작합니다.
+                  </li>
+                  <li>
+                    <b>핵 궤적 단계 이동</b>연구 계산 결과의 슬라이더를 움직이며
+                    세 수소 원자핵의 위치를 비교합니다.
+                  </li>
+                  <li>
+                    <b>점유율 확인</b>전자 상태의 점유율과 에너지 변화를 함께
+                    보세요. 한 궤적만으로 반응 확률을 정할 수는 없습니다.
+                  </li>
+                </ol>
+              </div>
+            </div>
+            <dialog id="large-shot" aria-label="설치판 화면 확대">
+              <div>
+                <strong></strong
+                ><button type="button" aria-label="확대 화면 닫기">
+                  <svg aria-hidden="true">
+                    <path d="M5 5l14 14M5 19 19 5" />
+                  </svg>
+                </button>
+              </div>
+              <img alt="" />
+            </dialog>
+          </div>
+        </section>
+
+        <section id="start" class="wrap block">
+          <div class="heading">
+            <h2>시작하기</h2>
+            <a href="#questions"
+              >자주 묻는 질문 <svg aria-hidden="true"><use href="#right" /></svg
+            ></a>
+          </div>
+          <div class="section-tabs" role="tablist" aria-label="실행 환경">
+            <button
+              type="button"
+              role="tab"
+              id="tab-browser"
+              aria-selected="true"
+              aria-controls="browser"
+            >
+              설치 없이
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-windows"
+              aria-selected="false"
+              aria-controls="windows"
+              tabindex="-1"
+            >
+              Windows
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-linux"
+              aria-selected="false"
+              aria-controls="linux"
+              tabindex="-1"
+            >
+              Linux
+            </button>
+          </div>
+          <div
+            class="setup-panel"
+            role="tabpanel"
+            id="browser"
+            tabindex="0"
+            aria-labelledby="tab-browser"
+          >
+            <div>
+              <h3>브라우저에서 지금 계산해 보세요.</h3>
+              <p>
+                수소 분자의 전체 에너지를 비교하고 작은 분자의 좌표를 바꾸거나
+                수소 원자의 방출선을 구할 수 있습니다. 입력한 구조는 기기 안에서
+                계산합니다.
+              </p>
+              <div class="actions">
+                <a href="#try" class="button primary"
+                  >빠른 체험 열기
+                  <svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+                <a
+                  class="button"
+                  href="../index.html"
+                  download="Quantum-Lab.html"
+                  ><svg aria-hidden="true"><use href="#download" /></svg
+                  >오프라인 HTML</a
+                >
+              </div>
+            </div>
+            <ul class="launch-list">
+              <li>
+                <a href="#try-hydrogen"
+                  ><b>수소 분자</b><span>거리별 에너지 · RHF와 FCI</span
+                  ><svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+              </li>
+              <li>
+                <a href="#try-molecule"
+                  ><b>내 분자 계산</b><span>XYZ · 에너지와 쌍극자</span
+                  ><svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+              </li>
+              <li>
+                <a href="#try-spectrum"
+                  ><b>수소 방출선</b><span>에너지 준위와 파장</span
+                  ><svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+              </li>
+            </ul>
+          </div>
+          <div
+            class="setup-panel"
+            role="tabpanel"
+            id="windows"
+            tabindex="0"
+            aria-labelledby="tab-windows"
+            hidden
+          >
+            <div>
+              <h3>Windows에서 Ubuntu WSL2로 실행</h3>
+              <p>
+                관리자 PowerShell에서 아래 명령을 실행해 Ubuntu를 설치합니다.
+                안내에 따라 재시작한 뒤 Ubuntu 사용자 계정을 만드세요. 이미
+                설치했다면 <code>wsl -l -v</code>에서 버전 2를 확인하세요.
+              </p>
+              <div class="commands">
+                <pre><code>wsl --install -d Ubuntu-24.04</code></pre>
+                <button type="button" data-copy>복사</button>
+              </div>
+              <p>
+                이후에는 Ubuntu 터미널에서 홈 폴더로 이동해 Linux 설치 순서를
+                따르세요. 실행 후 Windows 브라우저에서
+                <code>http://127.0.0.1:8000</code>을 엽니다.
+              </p>
+              <a href="#linux" class="button primary"
+                >Linux 설치 순서 보기
+                <svg aria-hidden="true"><use href="#right" /></svg
+              ></a>
+            </div>
+            <div class="setup-aside">
+              <h3>설치 전 확인</h3>
+              <p>
+                WSL2 가상화가 가능한 x86-64 PC가 필요합니다. Windows 가상
+                머신에서 WSL2 설치 흐름을 시험했습니다. 16GB 실물 Windows
+                PC에서의 성능은 확인하지 못했습니다.
+              </p>
+              <p>
+                물과 수소 같은 작은 예제부터 시작하세요. 선택 기능인 DMRG는 추가
+                설치가 필요합니다.
+              </p>
+            </div>
+          </div>
+          <div
+            class="setup-panel"
+            role="tabpanel"
+            id="linux"
+            tabindex="0"
+            aria-labelledby="tab-linux"
+            hidden
+          >
+            <div>
+              <h3>Linux x86-64에서 소스로 실행</h3>
+              <p>
+                Git, uv, Python 3.12, Node.js 24와 npm을 준비하세요. 처음 설치할
+                때는 인터넷 연결이 필요합니다. Ubuntu WSL2에서도 같은 명령을
+                씁니다.
+              </p>
+              <div class="commands">
+                <pre
+                  tabindex="0"
+                  aria-label="설치와 실행 명령"
+                ><code>git clone --branch work https://github.com/JMH-Chem/Computer_science_quantum.git
+cd Computer_science_quantum
+uv sync --frozen
+npm --prefix frontend ci
+npm --prefix frontend run build
+uv run quantum-lab serve</code></pre>
+                <button type="button" data-copy>복사</button>
+              </div>
+            </div>
+            <div class="setup-aside">
+              <h3>실행 후 확인</h3>
+              <p>
+                브라우저에서 <code>http://127.0.0.1:8000</code>을 열고 ‘로컬
+                엔진 연결됨’을 확인하세요. 기본 기록은 실행 폴더의
+                <code>.quantum-lab/</code>에 남습니다.
+              </p>
+              <details>
+                <summary>DMRG도 사용하려면</summary>
+                <p>
+                  위 명령에서 두 uv 명령을 각각
+                  <code>uv sync --frozen --group dmrg</code>와
+                  <code>uv run --frozen --group dmrg quantum-lab serve</code>로
+                  바꾸세요.
+                </p>
+              </details>
+              <a class="plain" href="#first"
+                >첫 계산 따라 하기
+                <svg aria-hidden="true"><use href="#right" /></svg
+              ></a>
+            </div>
+          </div>
+          <p id="copy-status" role="status"></p>
+        </section>
+
+        <section id="checks">
+          <div class="wrap block">
+            <div class="heading">
+              <h2>계산값 확인하기</h2>
+              <a href="#questions"
+                >도움말 <svg aria-hidden="true"><use href="#right" /></svg
+              ></a>
+            </div>
+            <div class="check-layout">
+              <div>
+                <h3>같은 조건으로 두 번 계산했습니다.</h3>
+                <p>
+                  브라우저에서 구한 값을 설치판이 사용하는 PySCF와 비교했습니다.
+                  같은 기저 집합, 원자 좌표, 계산 방법으로 구한 수치가
+                  일치하는지 검사합니다.
+                </p>
+                <details>
+                  <summary>검산 결과가 의미하는 것</summary>
+                  <p>
+                    수치가 일치해도 계산에 사용한 근사와 기저의 오차는 남습니다.
+                    예를 들어 수소의 에너지 최저점은 같은 STO-3G 기저에서 RHF로
+                    약 0.71223 Å, FCI로 약 0.73487 Å입니다. 실제 평형 거리를
+                    예측하려면 더 큰 기저와 방법을 비교해야 합니다.
+                  </p>
+                </details>
+                <a class="plain" href="#try-hydrogen"
+                  >두 계산의 최저점 비교하기
+                  <svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+              </div>
+              <dl class="evidence">
+                <div>
+                  <dt>수소 분자 · 서로 다른 거리 11개</dt>
+                  <dd>
+                    RHF와 FCI의 에너지를 계산하고 두 곡선의 최저점을 각각
+                    확인했습니다.
+                  </dd>
+                </div>
+                <div>
+                  <dt>분자와 원자 · 15개 입력 구조</dt>
+                  <dd>
+                    구조를 회전하거나 이동한 경우를 포함해 전체 에너지, 오비탈
+                    에너지, 쌍극자 모멘트를 검산했습니다.
+                  </dd>
+                </div>
+                <div>
+                  <dt>브라우저 계산 범위</dt>
+                  <dd>
+                    중성 닫힌껍질 분자의 RHF/STO-3G 단일점 계산입니다. H부터
+                    Ne까지 원자 8개, 기저 함수 16개 이내로 제한합니다.
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </section>
+        <section id="questions" class="wrap block">
+          <h2>자주 묻는 질문</h2>
+          <div class="faq">
+            <details>
+              <summary>
+                계산화학을 처음 접합니다. 어디서 시작하면 되나요?
+              </summary>
+              <p>
+                <a href="#try-hydrogen">수소 분자 체험</a>에서 0.74 Å와 1.50 Å를
+                비교해 보세요. 하트리(Eh)로 표시된 에너지가 낮은 쪽이 같은
+                조건에서 더 안정적입니다. ‘최저점 찾기’를 누르면 가장 낮은
+                위치를 계산합니다.
+              </p>
+            </details>
+            <details>
+              <summary>직접 만든 구조로 계산할 수 있나요?</summary>
+              <p>
+                <a href="#try-molecule">분자 계산 탭</a>에 한 줄마다 원소와 x,
+                y, z 좌표를 입력하거나 XYZ 파일을 여세요. 단위는 Å입니다. 더 큰
+                분자, 이온, 열린껍질, 결정은 설치판에서 계산하세요. 카페인처럼
+                큰 구조는 소개용 모형으로만 돌려 볼 수 있습니다.
+              </p>
+            </details>
+            <details>
+              <summary>브라우저 계산과 설치판은 어떻게 다른가요?</summary>
+              <p>
+                체험은 수소의 RHF·FCI 에너지, 작은 분자의 RHF 계산, 수소 원자의
+                방출 파장을 다룹니다. 설치판에서는 계산법과 기저를 선택하고 구조
+                최적화, 진동·스펙트럼, 전자 상관, 재료 계산을 수행하며 기록을
+                저장하고 비교합니다.
+              </p>
+            </details>
+            <details>
+              <summary>계산한 분자나 파일이 외부로 전송되나요?</summary>
+              <p>
+                이 사이트의 계산기는 브라우저에서 실행합니다. 파일의 좌표를 계산
+                서버로 보내지 않습니다. 탭을 닫기 전에 XYZ나 결과 파일을
+                내려받으세요. 설치판은 사용자가 실행한 로컬 서버에서 계산합니다.
+              </p>
+            </details>
+            <details>
+              <summary>수렴하지 않으면 어떻게 해야 하나요?</summary>
+              <p>
+                첫 단계로 단위와 좌표를 확인하고, 겹친 원자나 비정상적으로 긴
+                결합을 찾아보세요. 짝수 전자라도 산소 분자처럼 홀전자가 있을 수
+                있습니다. 설치판에서는 전하와 스핀, 계산 방법과 엔진 기록을
+                확인하세요.
+              </p>
+            </details>
+            <details>
+              <summary>전문가용 기능을 재현하거나 더 검증하려면요?</summary>
+              <p>
+                설치판에서 계산 조건과 결과 JSON, 반복 CSV, 재현 자료 ZIP을
+                저장할 수 있습니다. 사용한 엔진, 기저, 수렴 기준을 함께 기록하고
+                관심 물성이 얼마나 달라지는지 확인하세요.
+              </p>
+              <p>
+                <a
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/blob/work/docs/validation.md"
+                  >전체 검증 기록 보기 · GitHub
+                  <svg aria-hidden="true"><use href="#external" /></svg
+                ></a>
+              </p>
+            </details>
+          </div>
+        </section>
+      </div>
+      <section id="try" aria-label="빠른 체험" hidden>
+        <span id="try-hydrogen"></span><span id="try-molecule"></span
+        ><span id="try-spectrum"></span>
+        <div class="lab-actions wrap">
+          <a href="#main"
+            ><svg aria-hidden="true"><use href="#right" /></svg>소개로
+            돌아가기</a
+          >
+          <a id="separate" href="../index.html" target="_blank" rel="noopener"
+            >체험만 새 탭에서
             <svg aria-hidden="true"><use href="#external" /></svg
           ></a>
         </div>
-        <div class="cards">
-          <a
-            href="https://github.com/JMH-Chem/Computer_science_quantum/blob/work/docs/usage.md#물-분자의-결합각-재기"
-            ><canvas width="760" height="310" aria-hidden="true"></canvas>
-            <h3>
-              분자 구조와 에너지
-              <svg aria-hidden="true"><use href="#right" /></svg>
-            </h3>
-            <p>
-              원자 사이의 거리를 바꾸고 에너지가 가장 낮아지는 구조를 찾습니다.
-            </p></a
-          >
-          <a
-            href="https://github.com/JMH-Chem/Computer_science_quantum/blob/work/docs/emission.md"
-            ><canvas width="760" height="310" aria-hidden="true"></canvas>
-            <h3>
-              빛의 흡수와 방출
-              <svg aria-hidden="true"><use href="#right" /></svg>
-            </h3>
-            <p>
-              분자가 어떤 빛을 흡수하는지, 들뜬 뒤 어떤 파장의 빛을 내는지
-              비교합니다.
-            </p></a
-          >
-          <a
-            href="https://github.com/JMH-Chem/Computer_science_quantum/blob/work/docs/periodic-response.md"
-            ><canvas width="760" height="310" aria-hidden="true"></canvas>
-            <h3>
-              결정과 재료 물성
-              <svg aria-hidden="true"><use href="#right" /></svg>
-            </h3>
-            <p>
-              결정의 반복 구조와 밴드, 전자 상태밀도와 광학 응답을 살펴봅니다.
-            </p></a
-          >
-        </div>
-      </section>
-      <section id="screens">
-        <div class="wrap block">
-          <div class="heading">
-            <h2>실제 계산 화면</h2>
-            <a
-              href="https://github.com/JMH-Chem/Computer_science_quantum/blob/work/docs/usage.md"
-              >사용법 보기 <svg aria-hidden="true"><use href="#external" /></svg
-            ></a>
-          </div>
-          <div class="showcase">
-            <div class="choices">
-              <button aria-pressed="true" data-image="molecule-result">
-                <strong>수소 분자의 에너지</strong>전자 에너지가 반복 계산을
-                거쳐 수렴하는 과정을 확인하세요.
-              </button>
-              <button aria-pressed="false" data-image="water-gw-bse">
-                <strong>물의 전자 여기</strong>G₀W₀ 준입자 갭과 BSE로 계산한 첫
-                단일항 여기 에너지를 비교하세요.
-              </button>
-              <button aria-pressed="false" data-image="h3plus-ehrenfest">
-                <strong>H₃⁺의 비단열 운동</strong>시간에 따라 달라지는 세 원자의
-                위치와 전자 상태의 점유율을 살펴보세요.
-              </button>
-            </div>
-            <a
-              id="shot"
-              href="molecule-result.png"
-              target="_blank"
-              rel="noopener"
-              ><img
-                loading="lazy"
-                src="molecule-result.png"
-                alt="수소 분자의 에너지" /><span
-                >원본 화면 열기
-                <svg aria-hidden="true"><use href="#external" /></svg></span
-            ></a>
-          </div>
-        </div>
-      </section>
-      <section id="start" class="wrap block">
-        <h2>시작하기</h2>
-        <div class="paths">
-          <article>
-            <h3>설치 없이 수소 분자 체험</h3>
-            <p>
-              두 수소 원자 사이의 거리를 조절해 보세요. 미리 계산한 에너지와
-              구조가 함께 바뀝니다.
-            </p>
-            <a
-              class="button primary"
-              href="https://jmh-chem.github.io/Computer_science_quantum/"
-              >체험 시작 <svg aria-hidden="true"><use href="#right" /></svg
-            ></a>
-          </article>
-          <article>
-            <h3>내 컴퓨터에서 직접 계산</h3>
-            <p>
-              Linux x86-64와 Windows WSL2에서 실행합니다. 최신 v0.9.0은 소스에서
-              설치하며 DMRG는 선택 설치입니다.
-            </p>
-            <div class="actions">
-              <a
-                class="button"
-                href="https://github.com/JMH-Chem/Computer_science_quantum#소스에서-실행"
-                >v0.9.0 설치법
-                <svg aria-hidden="true"><use href="#external" /></svg></a
-              ><a
-                class="plain"
-                href="https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.7.0"
-                >이전 공개판 v0.7.0</a
-              >
-            </div>
-          </article>
+        <div id="calculator"></div>
+        <div class="lab-foot wrap">
+          <p>
+            계산이 끝난 뒤에는 XYZ나 결과 파일로 저장하세요. 큰 분자나 결정은
+            설치판에서 이어갈 수 있습니다.
+          </p>
+          <a class="button" href="#start"
+            >설치 안내 <svg aria-hidden="true"><use href="#right" /></svg
+          ></a>
         </div>
       </section>
     </main>

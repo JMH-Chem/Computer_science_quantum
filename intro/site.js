@@ -254,12 +254,244 @@ document.addEventListener("keydown", (e) => {
     menu.focus();
   }
 });
-const tabs = document.querySelectorAll("[data-image]");
-for (const tab of tabs)
-  tab.onclick = () => {
-    for (const item of tabs) item.setAttribute("aria-pressed", item === tab);
-    const shot = $("shot");
-    shot.href = new URL(tab.dataset.image + ".png", shot.href).href;
+// Page tabs are addressable with fragment links, including back/forward.
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const lists = [...document.querySelectorAll('[role="tablist"]')];
+const controls = lists.flatMap((list) => [
+  ...list.querySelectorAll('[role="tab"]'),
+]);
+const panelFor = (tab) => $(tab.getAttribute("aria-controls"));
+const shot = $("shot");
+const imageBase = new URL(".", shot.href);
+const initialTitle = document.title;
+function activate(tab) {
+  const list = tab.closest('[role="tablist"]');
+  for (const item of list.querySelectorAll('[role="tab"]')) {
+    const active = item === tab;
+    item.setAttribute("aria-selected", String(active));
+    item.tabIndex = active ? 0 : -1;
+    panelFor(item).hidden = !active;
+  }
+  if (tab.dataset.image) {
+    shot.href = new URL(tab.dataset.image + ".png", imageBase).href;
     shot.firstElementChild.src = shot.href;
-    shot.firstElementChild.alt = tab.firstElementChild.textContent;
+    shot.firstElementChild.alt =
+      tab.firstElementChild.textContent + " · Quantum Lab 설치판 화면";
+  }
+}
+
+function chooseTab(tab, keyboard = false) {
+  const panel = panelFor(tab);
+  activate(tab);
+  const target = "#" + panel.id;
+  if (location.hash !== target) history.pushState(null, "", target);
+  if (keyboard) tab.focus({ preventScroll: true });
+  if (!keyboard && tab.dataset.image && matchMedia("(max-width:800px)").matches)
+    shot.scrollIntoView({ block: "nearest" });
+  if (
+    !keyboard &&
+    tab.closest(".cards") &&
+    panel.getBoundingClientRect().top > innerHeight * 0.73
+  )
+    panel.scrollIntoView({ block: "nearest" });
+}
+
+for (const list of lists) {
+  const buttons = [...list.querySelectorAll('[role="tab"]')];
+  buttons.forEach((tab, i) => {
+    tab.addEventListener("click", () => chooseTab(tab));
+    tab.addEventListener("keydown", (e) => {
+      const vertical = list.getAttribute("aria-orientation") === "vertical";
+      let next;
+      if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = buttons.length - 1;
+      else if (e.key === "ArrowRight" || (vertical && e.key === "ArrowDown"))
+        next = (i + 1) % buttons.length;
+      else if (e.key === "ArrowLeft" || (vertical && e.key === "ArrowUp"))
+        next = (i + buttons.length - 1) % buttons.length;
+      if (next === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      chooseTab(buttons[next], true);
+    });
+  });
+}
+
+const large = $("large-shot");
+shot.addEventListener("click", (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !large.showModal)
+    return;
+  e.preventDefault();
+  const img = large.querySelector("img");
+  img.src = shot.href;
+  img.alt = shot.firstElementChild.alt;
+  large.querySelector("strong").textContent = img.alt;
+  large.showModal();
+});
+large.querySelector("button").onclick = () => large.close();
+large.onclick = (e) => {
+  if (e.target === large) large.close();
+};
+
+for (const button of document.querySelectorAll("[data-copy]")) {
+  button.addEventListener("click", async () => {
+    const block = button.parentElement.querySelector("code");
+    try {
+      await navigator.clipboard.writeText(block.textContent);
+      button.textContent = "복사 완료";
+      $("copy-status").textContent = "명령을 복사했습니다.";
+      window.setTimeout(() => {
+        button.textContent = "복사";
+      }, 2000);
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(block);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      $("copy-status").textContent =
+        "자동 복사가 차단되어 명령을 선택했습니다. 기기의 복사 기능을 사용하세요.";
+    }
+  });
+}
+
+// The public root remains the downloadable, self-contained lab. Load it
+// on demand on the same origin and let it size itself without nested scrolling.
+const topics = ["hydrogen", "molecule", "spectrum"];
+const lab = $("try");
+let calculator;
+let fitLab;
+function syncLabLink() {
+  const topic = calculator.contentWindow.location.hash.slice(1);
+  if (!topics.includes(topic)) return;
+  $("separate").href = "../index.html#" + topic;
+  if (!lab.hidden && location.hash !== "#try-" + topic)
+    history.replaceState(null, "", "#try-" + topic);
+}
+function launch(topic) {
+  const requested = topics.includes(topic) ? topic : "";
+  if (calculator) {
+    if (
+      requested &&
+      calculator.contentWindow.location.hash !== "#" + requested
+    ) {
+      const inner =
+        calculator.contentDocument.querySelectorAll('[role="tab"]')[
+          topics.indexOf(requested)
+        ];
+      if (inner) inner.click();
+      else calculator.src = "../index.html?embed=1#" + requested;
+    } else syncLabLink();
+    return;
+  }
+  calculator = document.createElement("iframe");
+  calculator.title = "브라우저 계산화학 실험실";
+  calculator.src = "../index.html?embed=1#" + (requested || "hydrogen");
+  calculator.onload = () => {
+    const win = calculator.contentWindow;
+    const doc = calculator.contentDocument;
+    if (!doc?.querySelector(".hydrogen-guide")) {
+      $("calculator").replaceChildren(
+        "체험을 불러오지 못했습니다. 위의 ‘체험만 새 탭에서’를 눌러 주세요.",
+      );
+      calculator = undefined;
+      return;
+    }
+    syncLabLink();
+    win.addEventListener("hashchange", syncLabLink);
+    fitLab?.disconnect();
+    fitLab = new ResizeObserver(() => {
+      if (!lab.hidden)
+        calculator.style.height =
+          Math.ceil(doc.body.getBoundingClientRect().height) + 1 + "px";
+    });
+    fitLab.observe(doc.body);
   };
+  $("calculator").append(calculator);
+}
+
+const navigation = [...$("nav").querySelectorAll("a")];
+function currentSection(id) {
+  for (const a of navigation) {
+    if (a.hash === "#" + id) a.setAttribute("aria-current", "location");
+    else a.removeAttribute("aria-current");
+  }
+}
+function updateNavigation() {
+  if (!lab.hidden) {
+    currentSection("try");
+    return;
+  }
+  const sections = ["features", "screens", "start", "checks"].filter(
+    (id) => $(id).getBoundingClientRect().top <= innerHeight * 0.35,
+  );
+  currentSection(sections.at(-1));
+}
+let pendingUpdate = false;
+addEventListener(
+  "scroll",
+  () => {
+    if (pendingUpdate) return;
+    pendingUpdate = true;
+    requestAnimationFrame(() => {
+      pendingUpdate = false;
+      updateNavigation();
+    });
+  },
+  { passive: true },
+);
+
+function route(initial = false) {
+  const id = location.hash.slice(1);
+  const showLab = id === "try" || topics.some((t) => id === "try-" + t);
+  const changed = lab.hidden === showLab;
+  $("tour").hidden = showLab;
+  lab.hidden = !showLab;
+  document.title = showLab ? "빠른 체험 · Quantum Lab" : initialTitle;
+  if (showLab) {
+    stop();
+    launch(id.slice(4));
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (!initial) $("try").querySelector("a").focus({ preventScroll: true });
+  } else {
+    const selectedTab = controls.find((t) => panelFor(t).id === id);
+    if (selectedTab) {
+      activate(selectedTab);
+      const region = selectedTab.closest("section");
+      if (!initial) selectedTab.focus({ preventScroll: true });
+      region.scrollIntoView({ block: "start", behavior: "instant" });
+    } else if ((changed || initial) && id && $(id))
+      $(id).scrollIntoView({ block: "start", behavior: "instant" });
+    else if (!id && changed) window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  updateNavigation();
+}
+addEventListener("hashchange", () => route());
+route(true);
+
+const tip = $("model-tip");
+const facts = [
+  "카페인의 파란 원자 네 개는 질소입니다.",
+  "아스피린의 빨간 원자 네 개는 산소입니다.",
+  "에탄올의 빨간 산소와 흰 수소가 –OH기를 이룹니다.",
+];
+function explain() {
+  tip.textContent = facts[selected];
+}
+explain();
+$("prev").addEventListener("click", explain);
+$("nextModel").addEventListener("click", explain);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stop();
+});
+new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) stop();
+}).observe(canvas);
+if (!reduceMotion.matches) {
+  canvas.animate(
+    [
+      { opacity: 0.45, transform: "translateY(9px)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ],
+    { duration: 550, easing: "ease-out" },
+  );
+}
