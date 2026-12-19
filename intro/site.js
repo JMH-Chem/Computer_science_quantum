@@ -389,7 +389,10 @@ function launch(topic) {
   calculator.onload = () => {
     const win = calculator.contentWindow;
     const doc = calculator.contentDocument;
-    if (!doc?.querySelector(".hydrogen-guide")) {
+    // Some browsers report the initial empty frame. The real document can
+    // also finish loading before React commits the first calculator panel.
+    if (doc?.URL === "about:blank") return;
+    if (!doc?.body?.classList.contains("standalone-guide")) {
       $("calculator").replaceChildren(
         "체험을 불러오지 못했습니다. 위의 ‘체험만 새 탭에서’를 눌러 주세요.",
       );
