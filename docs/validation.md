@@ -15,7 +15,7 @@ Node.js 24에서 브라우저와 같은 TypeScript 코드를 실행하고, 같�
 | 수소 방출선 | 3→2, 2→1, 5→3 전이의 진공 파장을 각각 656.47, 121.57, 1282.17 nm와 0.02 nm 이내에서 대조하고 파장과 에너지의 곱을 확인했다. |
 | 입력과 내보내기 | XYZ의 원자 수·좌표를 왕복 대조했다. 지원하지 않는 원소, 홀수 전자, 겹친 원자, 과도한 크기와 비정상 수치, 잘못된 전이·거리 입력이 거부되는지 확인했다. |
 
-실제 계산 엔진을 연결한 Linux의 Chromium 시나리오 78개가 통과했다. [학습·전문가 화면](../frontend/e2e/workbench-design.spec.ts), [브라우저 계산과 저장](../frontend/e2e/browser-lab.spec.ts), Quantum ESPRESSO 7.6의 Si·Fe, 선택 설치한 DMRG를 포함했다. Linux x86-64 ZIP을 새 경로에 풀어 `bash install-linux.sh --dmrg`로 설치해 패키지 55개의 의존성을 확인했다. 이 설치본에서 첫 계산, 구조 측정, 빠른 체험, 오프라인 HTML 등 11개 시나리오를 다시 통과했다.
+Python 검사 689개와 Linux에서 실제 계산 엔진을 연결한 Chromium 시나리오 78개가 통과했다. [학습·전문가 화면](../frontend/e2e/workbench-design.spec.ts), [브라우저 계산과 저장](../frontend/e2e/browser-lab.spec.ts), Quantum ESPRESSO 7.6의 Si·Fe, 선택 설치한 DMRG를 포함했다. Linux x86-64 ZIP을 새 경로에 풀어 `bash install-linux.sh --dmrg`로 설치해 패키지 55개의 의존성을 확인했다. 이 설치본에서 첫 계산, 구조 측정, 빠른 체험, 오프라인 HTML 등 11개 시나리오를 다시 통과했다.
 
 소개 페이지는 [저장소 이름이 포함된 로컬 HTTP 경로](../frontend/scripts/check-intro.mjs)에서 탭·뒤로 가기·화면 확대·내장 실험·다운로드를 확인했다. 320–1440 px의 가상 화면을 사용했다. 소개·설치·체험 3종·학습·전문가·검색창·학습 실험에서 axe-core 4.11.1로 검사한 항목의 위반은 0건이었다. 실제 기기의 터치 조작이나 화면 낭독기 사용성, 초보자 관찰은 별도로 확인해야 한다.
 

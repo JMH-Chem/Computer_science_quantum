@@ -360,6 +360,13 @@ const topics = ["hydrogen", "molecule", "spectrum"];
 const lab = $("try");
 let calculator;
 let fitLab;
+function syncLabLink() {
+  const topic = calculator.contentWindow.location.hash.slice(1);
+  if (!topics.includes(topic)) return;
+  $("separate").href = "../index.html#" + topic;
+  if (!lab.hidden && location.hash !== "#try-" + topic)
+    history.replaceState(null, "", "#try-" + topic);
+}
 function launch(topic) {
   const requested = topics.includes(topic) ? topic : "";
   if (calculator) {
@@ -373,7 +380,7 @@ function launch(topic) {
         ];
       if (inner) inner.click();
       else calculator.src = "../index.html?embed=1#" + requested;
-    }
+    } else syncLabLink();
     return;
   }
   calculator = document.createElement("iframe");
@@ -389,18 +396,8 @@ function launch(topic) {
       calculator = undefined;
       return;
     }
-    function updateLink() {
-      const topic = win.location.hash.slice(1);
-      $("separate").href = "../index.html" + win.location.hash;
-      if (
-        !lab.hidden &&
-        topics.includes(topic) &&
-        location.hash !== "#try-" + topic
-      )
-        history.replaceState(null, "", "#try-" + topic);
-    }
-    updateLink();
-    win.addEventListener("hashchange", updateLink);
+    syncLabLink();
+    win.addEventListener("hashchange", syncLabLink);
     fitLab?.disconnect();
     fitLab = new ResizeObserver(() => {
       if (!lab.hidden)

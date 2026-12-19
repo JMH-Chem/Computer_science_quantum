@@ -160,6 +160,7 @@ export default function MoleculeLab({
   const [result, setResult] = useState<RHFResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fileError, setFileError] = useState("");
   const worker = useRef<Worker | null>(null);
   const revision = useRef(0);
   const file = useRef<HTMLInputElement>(null);
@@ -190,6 +191,7 @@ export default function MoleculeLab({
     setIndex(next);
     setResult(null);
     setError("");
+    setFileError("");
   }
   function load(next: number) {
     setAngle(104.5);
@@ -198,6 +200,9 @@ export default function MoleculeLab({
   }
   async function upload(input: File) {
     cancel();
+    setError("");
+    setResult(null);
+    setFileError("");
     const ticket = revision.current;
     try {
       if (input.size > 16_384)
@@ -205,13 +210,14 @@ export default function MoleculeLab({
       const text = await input.text();
       if (ticket === revision.current) change(text, -1);
     } catch (e) {
-      if (ticket === revision.current) setError((e as Error).message);
+      if (ticket === revision.current) setFileError((e as Error).message);
     }
   }
   function run() {
     if (!parsed.ok || busy) return;
     cancel();
     setBusy(true);
+    setFileError("");
     setError("");
     setResult(null);
     const ticket = revision.current;
@@ -222,12 +228,17 @@ export default function MoleculeLab({
       else setResult(reply.result);
       if (window.matchMedia("(max-width: 760px)").matches) {
         requestAnimationFrame(() => {
-          if (
-            feedback.current &&
-            feedback.current.getBoundingClientRect().top >
-              window.innerHeight * 0.5
-          )
-            feedback.current.scrollIntoView({ block: "center" });
+          const panel = feedback.current;
+          if (!panel?.getClientRects().length) return;
+          // In the tour the frame fits the entire document. The visible
+          // viewport (and its scrollbar) belong to its same-origin parent.
+          const frame = window.frameElement;
+          const viewport = frame?.ownerDocument.defaultView ?? window;
+          const top =
+            panel.getBoundingClientRect().top +
+            (frame?.getBoundingClientRect().top ?? 0);
+          if (top > viewport.innerHeight * 0.47)
+            viewport.scrollBy({ top: top - viewport.innerHeight * 0.26 });
         });
       }
     }
@@ -340,7 +351,9 @@ export default function MoleculeLab({
             rows={5}
             spellCheck={false}
             aria-invalid={!parsed.ok}
-            aria-describedby={id + "-syntax"}
+            aria-describedby={
+              id + "-syntax" + (!parsed.ok ? " " + id + "-problem" : "")
+            }
             value={source}
             onChange={(e) => change(e.target.value, -1)}
             placeholder="O 0 0 0"
@@ -350,8 +363,13 @@ export default function MoleculeLab({
             기저 함수 16개 이내의 중성 닫힌껍질 분자를 지원합니다.
           </p>
           {!parsed.ok && (
-            <p className="trial-error" aria-live="polite">
+            <p className="trial-error" aria-live="polite" id={id + "-problem"}>
               {parsed.message}
+            </p>
+          )}
+          {fileError && (
+            <p className="trial-error" role="alert">
+              {fileError} 파일을 열지 못해 기존 좌표를 유지했습니다.
             </p>
           )}
           {busy ? (

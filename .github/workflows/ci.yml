@@ -26,9 +26,11 @@ jobs:
         working-directory: frontend
       - name: Build local wheel with bundled browser assets
         run: uv run --group dmrg python scripts/package_release.py
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
         working-directory: frontend
       - name: Check the introduction, deep links and embedded lab
+        env:
+          QLAB_EXTRA_BROWSERS: '1'
         run: bash scripts/build-site.sh && node frontend/scripts/check-intro.mjs
       - name: Real browser workflows
         run: |

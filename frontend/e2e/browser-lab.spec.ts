@@ -72,13 +72,11 @@ test("an edited geometry, uploaded XYZ, and downloads use the current input only
   await xyz.fill("O 0 0 0\nH 0 -.757 .587\nH 0 .757 .587");
   await run.click();
   await expect(energy).toHaveText("-74.96306313 Eh");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "custom.xyz",
-      mimeType: "text/plain",
-      buffer: Buffer.from("2\nH2\nH 0 0 0\nH 0 0 .95\n"),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "custom.xyz",
+    mimeType: "text/plain",
+    buffer: Buffer.from("2\nH2\nH 0 0 0\nH 0 0 .95\n"),
+  });
   await expect(xyz).toHaveValue(/\.95/);
   await run.click();
   await expect(energy).toHaveText("-1.07963693 Eh");
@@ -89,6 +87,17 @@ test("an edited geometry, uploaded XYZ, and downloads use the current input only
   );
   expect(record.atoms[1].position).toEqual([0, 0, 0.95]);
   expect(record.energy_hartree).toBeCloseTo(-1.07963692821, 9);
+  await page.locator("input[type=file]").setInputFiles({
+    name: "large.xyz",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(16385),
+  });
+  await expect(page.getByRole("alert")).toHaveText(/16 KB.*기존 좌표/);
+  await expect(xyz).toHaveValue(/\.95/);
+  await expect(energy).toHaveCount(0);
+  await run.click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(energy).toHaveText("-1.07963693 Eh");
   await fits(page);
   expect(errors).toEqual([]);
 });

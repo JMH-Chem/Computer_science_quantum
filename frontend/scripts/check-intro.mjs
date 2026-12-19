@@ -1,5 +1,5 @@
 // Run after scripts/build-site.sh. Serve the actual build on a loopback-only port.
-import { chromium, expect } from "@playwright/test";
+import { chromium, firefox, webkit, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { existsSync } from "node:fs";
 
@@ -10,6 +10,38 @@ const root = process.argv[2]
   ? resolve(process.argv[2])
   : fileURLToPath(new URL("../../dist/site", import.meta.url));
 const prefix = "/Computer_science_quantum";
+async function checkLab(browser, url) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 840 },
+    reducedMotion: "reduce",
+  });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await page.goto(url + "#try-molecule");
+    const trial = page.frameLocator("#calculator iframe");
+    const xyz = trial.getByLabel("원자 좌표 (Å)");
+    await expect(xyz).toBeVisible();
+    await page.context().setOffline(true);
+    await xyz.fill("O 0 0 0\nH 0 -.757 .587\nH 0 .757 .587");
+    await trial.getByRole("button", { name: "분자 에너지 계산하기" }).click();
+    await expect(trial.getByTestId("molecule-energy")).toHaveText(
+      "-74.96306313 Eh",
+    );
+    await trial.getByRole("tab", { name: "H₂ 에너지" }).click();
+    await trial.getByLabel("결합 거리", { exact: true }).fill("0.95");
+    await expect(trial.getByTestId("trial-energy")).toHaveText("-1.079637 Eh");
+    await trial.getByRole("tab", { name: "빛과 파장" }).click();
+    await expect(trial.locator(".trial-reading:visible")).toContainText(
+      "656.47 nm",
+    );
+    await expect(page).toHaveURL(/#try-spectrum$/);
+    expect(errors).toEqual([]);
+    console.log(browser.browserType().name() + " offline calculations passed.");
+  } finally {
+    await page.context().close();
+  }
+}
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROMIUM_PATH ??
@@ -188,6 +220,7 @@ try {
   await page.locator("#nav a[href='#features']").click();
   await expect(page.locator("#tour")).toBeVisible();
   await page.locator("#nav a[href='#try']").click();
+  await expect(page).toHaveURL(/#try-molecule$/);
   await expect(frame.getByTestId("molecule-energy")).toHaveText(
     "-1.07963693 Eh",
   );
@@ -202,6 +235,23 @@ try {
     "aria-selected",
     "true",
   );
+  // A visitor may tap the run button as soon as it reaches the lower
+  // edge of a small phone. Both values should come into view together.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await frame.getByRole("tab", { name: "분자 계산" }).click();
+  const run = frame.getByRole("button", { name: "분자 에너지 계산하기" });
+  await run.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await run.click();
+  for (const field of ["molecule-energy", "molecule-dipole"]) {
+    const value = frame.getByTestId(field);
+    await expect(value).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await value.boundingBox();
+        return !!box && box.y >= 66 && box.y + box.height <= 640;
+      })
+      .toBe(true);
+  }
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     for (const name of ["분자 계산", "H₂ 에너지", "빛과 파장"]) {
@@ -238,6 +288,18 @@ try {
   console.log(
     "Intro layout, molecule, tabs, downloads, installation, trial and navigation passed.",
   );
+  const url = origin + prefix + "/intro/index.html";
+  await checkLab(browser, url);
+  if (process.env.QLAB_EXTRA_BROWSERS === "1") {
+    for (const engine of [firefox, webkit]) {
+      const other = await engine.launch();
+      try {
+        await checkLab(other, url);
+      } finally {
+        await other.close();
+      }
+    }
+  }
 } finally {
   await browser.close();
   server.close();

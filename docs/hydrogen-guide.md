@@ -64,4 +64,6 @@ bash scripts/build-site.sh
 node frontend/scripts/check-intro.mjs
 ```
 
-두 번째 명령은 Chromium을 사용합니다. 배포 파일은 `dist/site/` 아래에 있으며 공개 주소의 루트는 계산기, `intro/`는 설명과 내장 체험입니다. 저장소의 [수치 비교](../validation/browser_lab.py)는 Node.js 24와 PySCF가 설치된 환경에서 `uv run python validation/browser_lab.py`로 실행합니다. [검증 범위와 한계](validation.md)
+두 번째 명령은 Chromium을 사용합니다. Playwright용 Firefox와 WebKit도 설치했다면 `QLAB_EXTRA_BROWSERS=1 node frontend/scripts/check-intro.mjs`로 세 브라우저에서 페이지 로드 후 네트워크 연결을 끊고 각각 계산을 확인할 수 있습니다.
+
+배포 파일은 `dist/site/` 아래에 있으며 공개 주소의 루트는 계산기, `intro/`는 설명과 내장 체험입니다. 저장소의 [수치 비교](../validation/browser_lab.py)는 Node.js 24와 PySCF가 설치된 환경에서 `uv run python validation/browser_lab.py`로 실행합니다. [검증 범위와 한계](validation.md)
