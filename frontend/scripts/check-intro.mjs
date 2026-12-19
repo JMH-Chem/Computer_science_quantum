@@ -1,29 +1,69 @@
-// Run after scripts/build-intro.sh. No server or external requests are needed.
+// Run after scripts/build-site.sh. Serve the actual build on a loopback-only port.
 import { chromium, expect } from "@playwright/test";
+import { createServer } from "node:http";
 import { existsSync } from "node:fs";
 
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+const root = process.argv[2]
+  ? resolve(process.argv[2])
+  : fileURLToPath(new URL("../../dist/site", import.meta.url));
+const prefix = "/Computer_science_quantum";
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROMIUM_PATH ??
     (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
 });
+const types = {
+  html: "text/html; charset=utf-8",
+  css: "text/css",
+  js: "text/javascript",
+  png: "image/png",
+  svg: "image/svg+xml",
+  woff2: "font/woff2",
+  txt: "text/plain",
+};
+const server = createServer(async (req, res) => {
+  const { pathname } = new URL(req.url, "http://localhost");
+  const path = pathname.slice(prefix.length);
+  if (
+    !pathname.startsWith(prefix + "/") ||
+    (path !== "/index.html" && !/^\/intro\/[a-z0-9.-]+$/i.test(path))
+  ) {
+    res.writeHead(404).end();
+    return;
+  }
+  try {
+    const data = await readFile(root + path);
+    res.writeHead(200, {
+      "content-type":
+        types[path.split(".").at(-1)] ?? "application/octet-stream",
+      "content-length": data.length,
+    });
+    res.end(data);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
 try {
+  await new Promise((ready, reject) => {
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", ready);
+  });
+  const origin = "http://127.0.0.1:" + server.address().port;
   const page = await browser.newPage({ reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("requestfailed", (r) => errors.push(r.url()));
-  await page.route("**/*", (route) => {
-    const url = new URL(route.request().url());
-    if (
-      url.origin !== "http://localhost" ||
-      !/^\/intro\/[a-z0-9.-]+$/i.test(url.pathname)
-    )
-      return route.abort();
-    return route.fulfill({
-      path: new URL("../../dist" + url.pathname, import.meta.url).pathname,
-    });
+  page.on("response", (r) => {
+    if (r.status() >= 400) errors.push(r.url());
   });
-  await page.goto("http://localhost/intro/index.html");
+  page.on("request", (r) => {
+    if (!r.url().startsWith(origin + "/") && !/^(blob:|data:)/.test(r.url()))
+      errors.push("External request to " + r.url());
+  });
+  await page.goto(origin + prefix + "/intro/index.html");
   await page.evaluate(() => document.fonts.ready);
   for (const width of [1440, 1024, 810, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -38,6 +78,9 @@ try {
       ),
     ).toBeCloseTo(2, 1);
   }
+  expect(
+    await page.locator(".bar .brand").evaluate((el) => el.offsetHeight),
+  ).toBeLessThan(45);
   await page.locator("#menu").click();
   await page.keyboard.press("Escape");
   await expect(page.locator("nav")).toBeHidden();
@@ -80,10 +123,122 @@ try {
       ),
     ),
   ).toBe(true);
+  // All scientific explanations, step-by-step instructions and installation
+  // commands stay on the site. Verify addressable panels and history.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const go = async (fragment) => {
+    await page.evaluate((value) => {
+      location.hash = value;
+    }, fragment);
+    await expect(page).toHaveURL(new RegExp("#" + fragment + "$"));
+  };
+  await go("features");
+  const feature = page.locator("#tab-molecules");
+  await feature.press("ArrowRight");
+  await expect(page.locator("#optics")).toBeVisible();
+  await expect(page).toHaveURL(/#optics$/);
+  await page.locator("#tab-optics").press("End");
+  await expect(page.locator("#materials")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#optics")).toBeVisible();
+  await page.goForward();
+  await expect(page.locator("#materials")).toBeVisible();
+  await go("energy");
+  await expect(page.locator("#energy")).toBeVisible();
+  await expect(page.locator("#shot img")).toHaveAttribute(
+    "src",
+    /molecule-result\.png$/,
+  );
+  await page.locator("#shot").click();
+  await expect(page.locator("#large-shot")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#large-shot")).toBeHidden();
+  await go("windows");
+  await expect(page.getByText(/wsl --install/)).toBeVisible();
+  await page.locator("#windows a[href='#linux']").click();
+  await expect(page.locator("#linux")).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin,
+  });
+  await page.locator("#linux [data-copy]").click();
+  await expect(page.locator("#copy-status")).toContainText("복사했습니다");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "uv run quantum-lab serve",
+  );
+  await page.locator("#tab-browser").click();
+  const download = page.waitForEvent("download");
+  await page.locator("#browser [download]").click();
+  const saved = await download;
+  expect(
+    (await readFile(await saved.path())).equals(
+      await readFile(root + "/index.html"),
+    ),
+  ).toBe(true);
+  await page.locator("#browser a[href='#try-molecule']").click();
+  const frame = page.frameLocator("#calculator iframe");
+  await expect(frame.getByRole("tab", { name: "분자 계산" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await frame.getByLabel("원자 좌표 (Å)").fill("H 0 0 0\nH 0 0 .95");
+  await frame.getByRole("button", { name: "분자 에너지 계산하기" }).click();
+  await expect(frame.getByTestId("molecule-energy")).toHaveText(
+    "-1.07963693 Eh",
+  );
+  await page.locator("#nav a[href='#features']").click();
+  await expect(page.locator("#tour")).toBeVisible();
+  await page.locator("#nav a[href='#try']").click();
+  await expect(frame.getByTestId("molecule-energy")).toHaveText(
+    "-1.07963693 Eh",
+  );
+  await frame.getByRole("tab", { name: "빛과 파장" }).click();
+  await expect(page).toHaveURL(/#try-spectrum$/);
+  await expect(page.locator("#separate")).toHaveAttribute(
+    "href",
+    /index.html#spectrum$/,
+  );
+  await page.reload();
+  await expect(frame.getByRole("tab", { name: "빛과 파장" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const name of ["분자 계산", "H₂ 에너지", "빛과 파장"]) {
+      await frame.getByRole("tab", { name }).click();
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const frame = document.querySelector("iframe");
+            return (
+              frame.contentDocument.body.scrollWidth <= frame.clientWidth &&
+              frame.contentDocument.body.offsetHeight <= frame.clientHeight + 1
+            );
+          }),
+        )
+        .toBeTruthy();
+    }
+  }
+  await page.locator("#try .lab-actions a").first().click();
+  await expect(page.locator("#tour")).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 780 });
+  for (const tab of await page.getByRole("tab").all()) {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+  }
+  await page.locator("#questions details").last().locator("summary").click();
+  await expect(
+    page.locator("#questions details").last().locator("p").first(),
+  ).toBeVisible();
+
   expect(errors).toEqual([]);
   console.log(
-    "Intro layout, keyboard, molecule, navigation and screenshots passed.",
+    "Intro layout, molecule, tabs, downloads, installation, trial and navigation passed.",
   );
 } finally {
   await browser.close();
+  server.close();
 }

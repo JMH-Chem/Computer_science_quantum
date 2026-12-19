@@ -28,6 +28,8 @@ jobs:
         run: uv run --group dmrg python scripts/package_release.py
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
+      - name: Check the introduction, deep links and embedded lab
+        run: bash scripts/build-site.sh && node frontend/scripts/check-intro.mjs
       - name: Real browser workflows
         run: |
           uv run --group dmrg quantum-lab serve --data-dir /tmp/quantum-lab-ci > /tmp/quantum-lab-ci.log 2>&1 &
