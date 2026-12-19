@@ -2,15 +2,15 @@
 
 분자와 작은 결정의 양자화학 계산을 실행하고, 수렴 과정과 전자구조를 브라우저에서 탐색하는 로컬 연구·학습 프로그램입니다. Python/PySCF 계산부와 React 화면을 사용합니다. 외부 AI 서비스나 GPU가 필요하지 않습니다.
 
-**작업 브랜치 v0.9.0**의 새 계산과 화면은 [소스에서 실행](#소스에서-실행)할 수 있습니다. 아래 설치 ZIP은 이전 공개판 v0.7.0입니다.
+**[프로그램 소개와 사용법](https://jmh-chem.github.io/Computer_science_quantum/intro/)** · **[설치 없이 계산하기](https://jmh-chem.github.io/Computer_science_quantum/)** · [내 컴퓨터에 설치하기](#소스에서-실행) · [실제 화면으로 따라 하기](docs/usage.md)
 
-**[Quantum Lab 소개](https://jmh-chem.github.io/Computer_science_quantum/intro/)** · **[화면으로 따라 하는 사용법](docs/usage.md)** · [설치 없이 수소 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/) · [Linux 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.7.0/quantum-lab-0.7.0-linux.zip)
+**v0.10.0**의 설치판은 `work` 브랜치에서 빌드합니다. Linux x86-64와 Windows WSL2의 Ubuntu에서 사용할 수 있습니다. GitHub Releases의 v0.7.0 ZIP은 이전 버전입니다.
 
-처음이라면 체험에서 두 수소 원자 사이의 거리를 바꿔 보세요. 원자 그림과 에너지 그래프가 함께 바뀝니다. 내 컴퓨터에서 같은 값을 직접 계산하려면 사용법의 **수소 분자 계산하기**부터 따라가세요.
+처음이라면 [수소 분자](https://jmh-chem.github.io/Computer_science_quantum/#hydrogen)의 거리를 **0.95 Å**로 바꿔 보세요. [분자 계산](https://jmh-chem.github.io/Computer_science_quantum/#molecule)에서는 XYZ 좌표를 입력해 전체 에너지와 쌍극자 모멘트를 구할 수 있습니다. [빛과 파장](https://jmh-chem.github.io/Computer_science_quantum/#spectrum)에서는 수소 원자가 방출하는 빛을 계산합니다. 세 체험은 모두 브라우저에서 실행됩니다. [계산 범위와 오프라인 사용법](docs/hydrogen-guide.md)
 
 [![Quantum Lab에서 H₂ 계산을 마친 화면. 전체 에너지 −1.11675931 Eh와 수렴 완료 상태, 분자 구조와 수렴 그래프가 보인다.](docs/images/usage/molecule-result.png)](docs/usage.md#수소-분자-계산하기)
 
-*Linux v0.8.0에서 두 수소 원자를 0.74 Å 간격에 놓고 계산한 결과입니다.*
+*Linux v0.10.0 학습 모드에서 두 수소 원자를 0.74 Å 간격에 놓고 RHF/STO-3G로 계산한 결과입니다.*
 
 [물 이합체의 보정 전후 비교 화면](docs/images/usage/water-counterpoise.png) · [작업 화면을 읽는 법](docs/design-refresh.md) · [이전 화면의 흡수 스펙트럼과 NTO](docs/images/workspace.png)
 
@@ -21,6 +21,15 @@
 [이전 v0.3 전체 테스트: Python 315개·브라우저 18개·독립 비교 8개](docs/acceptance-2026-11-14.md)
 
 **SCF 반복은 실제 시간이 아닙니다.** 화면은 계산 중 에너지 상승과 진동도 그대로 보여줍니다. TDDFT의 여기 에너지·전이 세기와 교육용 S1→S0 모식도는 실제 들뜬 상태 이완 궤적이나 수명 계산과 구분합니다.
+
+## 목적에 맞는 화면 선택하기
+
+| 하고 싶은 일 | 시작할 곳 |
+| --- | --- |
+| 기본값으로 첫 계산 실행 | **학습 → 계산 작업 → H₂ 첫 계산 시작**. 계산 전에는 H–H 거리를 조절할 수 있습니다. 낯선 용어는 **용어 사전**에서 찾아보세요. |
+| 같은 분자로 계산 조건 비교 | **학습 실험**에서 한 조건씩 바꾸고 예측과 결과를 비교하세요. |
+| 내 입력으로 정밀 계산 | **전문가 → 예제 찾기**에서 물질명이나 `GW`, `Raman`, `DFT` 등으로 찾고 기저·스핀·수렴 조건을 지정하세요. |
+| 설치 전 가볍게 실험 | [브라우저 실험실](https://jmh-chem.github.io/Computer_science_quantum/intro/#try)에서 시작하세요. 설치판에서는 상단의 **빠른 체험**에서 같은 실험을 열 수 있습니다. |
 
 ## 새 계산 시작하기
 
@@ -45,7 +54,7 @@
 
 *물의 PBE0/6-31G 예제에서 G₀W₀ 준입자 갭은 16.7823 eV이고, 전자와 정공의 상호작용을 고려한 BSE 첫 단일항 여기는 7.7666 eV입니다.*
 
-## 기능과 지원 범위 — v0.9.0
+## 기능과 지원 범위 — v0.10.0
 
 | 대상 | 현재 계산과 탐색 |
 | --- | --- |
@@ -88,7 +97,9 @@ v0.3.1에서는 낮은 여기 상태가 누락될 수 있는 응답 계산을 �
 
 ## 설치와 실행
 
-Linux x86-64에서는 [v0.7.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.7.0/quantum-lab-0.7.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 해당 폴더에서 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
+최신 화면을 사용하려면 [소스에서 실행](#소스에서-실행)하세요. [이전 공개 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.7.0)에는 v0.7.0 화면과 당시의 수소 체험이 들어 있습니다.
+
+직접 [빌드한 Linux x86-64용 설치 ZIP](#화면을-포함한-설치-패키지)이 있다면 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 해당 폴더에서 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
 
 ```bash
 bash install-linux.sh
@@ -112,7 +123,7 @@ npm --prefix frontend run build
 uv run quantum-lab serve
 ```
 
-**DMRG를 사용하는 Linux x86-64 사용자**는 위의 두 uv 명령을 각각 `uv sync --frozen --group dmrg`와 `uv run --frozen --group dmrg quantum-lab serve`로 바꾸세요. v0.9.0 ZIP을 직접 빌드한 경우에는 `bash install-linux.sh --dmrg`로 설치합니다. [설치 조건과 예제](docs/advanced-methods.md#물의-활성-공간-dmrg)
+**DMRG를 사용하는 Linux x86-64 사용자**는 위의 두 uv 명령을 각각 `uv sync --frozen --group dmrg`와 `uv run --frozen --group dmrg quantum-lab serve`로 바꾸세요. v0.10.0 ZIP을 직접 빌드한 경우에는 `bash install-linux.sh --dmrg`로 설치합니다. [설치 조건과 예제](docs/advanced-methods.md#물의-활성-공간-dmrg)
 
 같은 절차를 묶은 `./scripts/setup.sh`와 실행용 `./scripts/start.sh`도 제공합니다. 예를 들어 `./scripts/start.sh --port 8001 --data-dir /path/to/data`로 포트와 저장 위치를 지정할 수 있습니다.
 
@@ -130,24 +141,14 @@ uv run quantum-lab serve
 ### Windows WSL2
 
 1. Windows PowerShell에서 `wsl -l -v`를 실행해 Ubuntu 행의 `VERSION`이 `2`인지 확인합니다. 처음 설치한다면 관리자 PowerShell에서 `wsl --install -d Ubuntu-24.04`를 실행하고 Windows의 안내에 따라 재시작한 뒤 Ubuntu 사용자 계정을 만듭니다. [Microsoft WSL 설치 안내](https://learn.microsoft.com/ko-kr/windows/wsl/install)
-2. **Ubuntu 터미널**에서 Linux용 uv를 설치하고, 아래 명령으로 배포본을 홈 폴더에 받아 실행합니다. `unzip` 명령이 없다면 Ubuntu에서 `sudo apt install unzip`으로 설치합니다. [uv 설치 안내](https://docs.astral.sh/uv/getting-started/installation/)
-
-   ```bash
-   cd ~
-   curl -fLO https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.7.0/quantum-lab-0.7.0-linux.zip
-   unzip quantum-lab-0.7.0-linux.zip -d quantum-lab-0.7.0
-   cd quantum-lab-0.7.0
-   bash install-linux.sh
-   .quantum-lab-venv/bin/quantum-lab serve
-   ```
-
-3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 첫 화면을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에 실행할 때는 Ubuntu에서 `cd ~/quantum-lab-0.7.0` 후 마지막 서버 명령만 실행하면 같은 계산 기록을 다시 열 수 있습니다. [내 컴퓨터의 Quantum Lab 열기](http://127.0.0.1:8000/)
+2. **Ubuntu 터미널**에서 홈 폴더로 이동한 뒤(`cd ~`) Linux용 [uv](https://docs.astral.sh/uv/getting-started/installation/), Git, Node.js 24와 npm을 준비하고 [소스에서 실행](#소스에서-실행)의 명령을 차례로 실행합니다. [복사할 수 있는 설치 명령 보기](https://jmh-chem.github.io/Computer_science_quantum/intro/#windows)
+3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 [내 컴퓨터의 Quantum Lab](http://127.0.0.1:8000/)을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에는 Ubuntu에서 `cd ~/Computer_science_quantum` 후 같은 서버 명령을 실행하면 기존 기록을 다시 열 수 있습니다.
 
 v0.9.0은 GitHub의 Windows Server 가상 머신에서 Ubuntu WSL2에 설치하고 Windows용 Chrome으로 [기본 설치와 DMRG 선택 설치](docs/validation.md#windows에서의-설치-범위)를 검사했습니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [v0.7.0 Windows 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939791224) · [같은 검사를 다시 실행하는 방법](docs/validation.md#wsl2-확인표)
 
 ## 첫 계산
 
-**수소 분자의 결합 거리**에서 실제로 미리 계산한 다섯 거리의 구조와 에너지를 살펴볼 수 있습니다. `guide.html`은 계산 서버 없이 정적 웹에서 실행되며, 앱 안에서는 같은 조건을 실제로 계산하는 학습 실험으로 연결됩니다. [정적 체험과 데이터 출처](docs/hydrogen-guide.md)
+**빠른 체험**은 브라우저에서 입력한 조건으로 계산합니다. 기본 H₂ 예제에서는 **RHF**를 고르면 설치판의 기본값과 비교할 수 있습니다. 설치판은 별도의 PySCF 엔진으로 계산하고 입력 조건과 결과를 기록합니다. [브라우저 계산기와 검산 데이터](docs/hydrogen-guide.md)
 
 1. 처음 화면에는 수소 분자가 준비되어 있습니다. **H₂ 첫 계산 시작**을 눌러 실행하고 **결과 보기**로 이동합니다. 다른 예제를 골랐거나 입력을 바꾸면 **계산 시작**으로 해당 조건을 실행합니다.
 2. 계산을 실행하고 에너지와 수렴 지표를 확인합니다. 반복 번호는 계산 알고리즘의 단계입니다.
@@ -160,7 +161,7 @@ v0.9.0은 GitHub의 Windows Server 가상 머신에서 Ubuntu WSL2에 설치하�
 
 파일에서 분자는 XYZ, 결정은 CIF를 가져올 수 있습니다. 좌표와 격자 길이의 단위는 Å입니다. 스핀 입력은 `Nα − Nβ`이며 다중도 자체가 아닙니다. 잘못된 전하·스핀이나 지원하지 않는 기저 조합은 오류 내용을 확인하고 수정해야 합니다.
 
-학습 보기는 의미와 해설을 함께 보여주고, 전문가 보기는 기저·함수형·수치 조건을 자세히 조정합니다. 두 보기에서 같은 작업의 계산 결과는 동일합니다.
+학습 보기와 전문가 보기 사이를 오가도 계산 입력과 결과는 유지됩니다. 마지막 보기 설정은 이 브라우저에 남습니다. 원자 모형은 방향키로 돌리고 Home 키로 초기화할 수 있습니다. 표시 방식과 확대율은 계산을 바꾸지 않습니다.
 
 ## 학습 실험
 
@@ -215,7 +216,7 @@ uv run python scripts/package_release.py
 ```bash
 uv venv --python 3.12 .venv
 uv pip sync --python .venv/bin/python --require-hashes requirements.lock.txt
-uv pip install --python .venv/bin/python --no-deps quantum_lab-0.9.0-py3-none-any.whl
+uv pip install --python .venv/bin/python --no-deps quantum_lab-0.10.0-py3-none-any.whl
 .venv/bin/quantum-lab serve
 ```
 

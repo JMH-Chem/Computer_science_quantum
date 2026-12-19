@@ -1,6 +1,6 @@
 # 현재 완성 범위와 다음 검증
 
-작업 브랜치 v0.9.0에서 분자의 다체 계산과 시간 전파, 형광 수율 추정, QE 7.6 검증을 추가했습니다. [소스 설치](../README.md#소스에서-실행) · [화면별 사용법](usage.md) · [이전 공개 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.7.0)
+작업 브랜치 v0.10.0에서 학습·전문가 화면을 정리하고 [브라우저에서 계산하는 체험 세 가지](hydrogen-guide.md)를 추가했습니다. [소스 설치](../README.md#소스에서-실행) · [화면별 사용법](usage.md) · [이전 공개 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.7.0)
 
 ## 처음 계획 대비
 
@@ -10,8 +10,8 @@
 | 공통 실행 기반 | 프로세스별 계산, 순차 큐, SQLite, 취소, 저장 이벤트 재접속, 실패 상태 보존 구현·검증 | 공유 서버·계정·HPC 운영은 범위 밖 |
 | 분자·결정 통합 화면 | 구조 입력, 실제 수렴 그래프, 최종 상태, 기록·내보내기 구현·브라우저 검증 | 실제 사용자 관찰을 통한 사용성 검증 |
 | 전문 결과 탐색 | 최적화, TDDFT·NTO, 밀도·오비탈, 결정 밴드·PDOS·광학 응답, 포논 분산, 조건 비교 구현 | 지원된 방법·작업 조합에 한함 |
-| 학습과 자체 계산기 | 설치 없이 여는 수소 결합 거리 체험, 7종 조건 비교 실험, 한국어 해설, NumPy RHF 구현·검증 | 첫 계산과 결과 해석을 실제 초보자가 마치는지 확인 |
-| 설치·재현 | v0.9.0 ZIP을 새 Linux 환경과 [Windows Server 가상 머신의 WSL2](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/49000662696)에 설치하고 [기본 설치와 DMRG 선택 설치](validation.md#windows에서의-설치-범위)에서 실제 계산·내보내기·재접속을 확인 | 16GB 실물 Windows 10·11 PC의 첫 설치와 체감 성능 |
+| 학습과 자체 계산기 | 브라우저에서 H₂ RHF·FCI, 소분자 RHF, 수소 방출선 계산. 설치판의 7종 조건 비교 실험과 NumPy RHF, 한국어 해설 | 첫 계산과 결과 해석을 실제 초보자가 마치는지 확인 |
+| 설치·재현 | v0.10.0 ZIP의 새 Linux 설치와 브라우저 검증을 완료했다. v0.9.0 ZIP을 새 Linux 환경과 [Windows Server 가상 머신의 WSL2](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/49000662696)에 설치하고 [기본 설치와 DMRG 선택 설치](validation.md#windows에서의-설치-범위)에서 실제 계산·내보내기·재접속을 확인 | 16GB 실물 Windows 10·11 PC의 첫 설치와 체감 성능 |
 
 추가로 MP2·CC·CI·CAS·NEVPT2, HF 응답·EOM-CCSD, 진동·IR·조건부 열화학을
 구현했다. 상관 계산은 주로 닫힌껍질 RHF 기준 단일점이며, EOM-CCSD는 여기
@@ -33,7 +33,7 @@ ECP 없는 닫힌껍질 분자의 HF·DFT 단일점과 구조 최적화에는 �
 검토 중 발견한 낮은 여기 상태 누락과 주기계 기저 제거 슬롯 처리를 수정했으며,
 [문헌 비교 기록](literature-validation.md)에 실제 수치와 한계를 보존했다.
 
-학습 모드의 첫 H₂ 계산은 브라우저로 실행해 확인했다. 공개 체험에서는 다섯 거리의 저장값을 비교하고 설치판에서는 새 계산을 실행할 수 있다. 처음 사용하는 사람이 에너지와 단위를 찾고 수렴의 의미를 설명할 수 있는지 관찰할 과제를 마련했다. 실제 참가자의 결과는 아직 없다. [첫 사용 관찰 과제](first-use-study.md) · [기존 화면 점검](layperson-review.md) · [체험 데이터 출처](hydrogen-guide.md)
+학습 모드의 첫 H₂ 계산은 브라우저로 실행해 확인했다. 공개 체험은 입력한 거리에서 H₂의 에너지를 계산한다. 설치판에서 얻은 다섯 점과 결과를 대조할 수 있다. 처음 사용하는 사람이 에너지와 단위를 찾고 수렴의 의미를 설명할 수 있는지 관찰할 과제를 마련했다. 실제 참가자의 결과는 아직 없다. [첫 사용 관찰 과제](first-use-study.md) · [기존 화면 점검](layperson-review.md) · [체험 데이터 출처](hydrogen-guide.md)
 
 ## 구현한 후속 계산과 검증 범위
 

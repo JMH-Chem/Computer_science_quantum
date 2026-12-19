@@ -20,10 +20,15 @@
 | React / TypeScript / Vite | 브라우저 화면·빌드 | [React](https://github.com/facebook/react), [TypeScript](https://github.com/microsoft/TypeScript), [Vite](https://github.com/vitejs/vite), 각 저장소 LICENSE 확인 |
 | 3Dmol.js | 분자·결정·CUBE 등가면 | [공식 저장소](https://github.com/3dmol/3Dmol.js), BSD-3-Clause와 포함 구성요소 고지 |
 | Plotly.js | 과학 차트 | [공식 저장소](https://github.com/plotly/plotly.js), MIT |
+| Lucide React | 설치판과 브라우저 실험의 기능 아이콘 | [Lucide](https://lucide.dev/license), ISC와 Feather 기반 부분의 MIT 고지 |
+| Pretendard Variable 1.3.9 | 필요한 글자를 추출해 LabIntroSans와 QuantumLabSans로 이름을 바꾼 로컬 글꼴 | [원본](https://github.com/orioncactus/pretendard), SIL OFL 1.1. [소개 페이지 고지](../intro/LICENSE.txt)와 [설치판 고지](../frontend/public/FONT-LICENSE.txt)를 유지한다. |
+| STO-3G | [브라우저 계산의 수소부터 네온까지의 지수와 수축 계수](../frontend/src/browserLab/integrals.ts) | Hehre, Stewart, Pople, J. Chem. Phys. 51, 2657 (1969). [PySCF 기저 데이터](https://github.com/pyscf/pyscf/blob/v2.15.0/pyscf/gto/basis/sto-3g.dat)의 자릿수를 사용했다. |
+
+독립 HTML은 [빌드 스크립트](../frontend/scripts/build-guide.mjs)가 React, React DOM, Scheduler, Lucide React와 글꼴의 고지를 문서에 넣는다.
 
 PySCF의 Apache 라이선스만 확인하고 Libxc, libcint, BLAS 등 실제 바이너리에 들어 있는 구성요소의 조건을 생략하지 않는다. Python·npm 잠금 파일은 버전 재현성 자료이며 모든 저작권 고지를 대신하지 않는다.
 
-DMRG 그룹은 기본 설치에서 제외합니다. v0.9.0 ZIP에는 선택용 의존성 잠금 파일이 들어 있습니다. block2와 Intel 바이너리는 설치할 때 별도로 가져옵니다. 선택 구성을 포함한 결합 프로그램이나 바이너리를 재배포하려면 GPL-3.0-only와 각 제공자의 조건을 검토해야 합니다.
+DMRG 그룹은 기본 설치에서 제외합니다. v0.9.0부터 설치 ZIP에는 선택용 의존성 잠금 파일이 들어 있습니다. block2와 Intel 바이너리는 설치할 때 별도로 가져옵니다. 선택 구성을 포함한 결합 프로그램이나 바이너리를 재배포하려면 GPL-3.0-only와 각 제공자의 조건을 검토해야 합니다.
 
 ## 조사 대상의 배포 경계
 
