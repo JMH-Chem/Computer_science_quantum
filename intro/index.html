@@ -76,28 +76,28 @@
         <section class="hero">
           <div class="wrap split">
             <div class="lead">
-              <span class="version"><i></i> Quantum Lab v0.10.0</span>
+              <span class="version"><i></i> Quantum Lab v0.11.0</span>
               <h1>브라우저에서 여는<br /><em>계산화학 실험실</em></h1>
               <p>
                 분자 구조부터 전자 상태, 결정의 물성까지.<br />내 컴퓨터에서
                 직접 계산하고 3D로 살펴보세요.
               </p>
               <div class="actions">
-                <a class="button primary" href="#try"
+                <a class="button primary" href="#try-hydrogen"
                   ><svg aria-hidden="true" viewBox="0 0 24 24">
                     <path d="M6 4v16l13-8Z" fill="none" /></svg
-                  >설치 없이 계산하기</a
+                  >설치 없이 수소 계산</a
                 >
                 <a
                   class="button"
-                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip"
                   download
                   ><svg aria-hidden="true"><use href="#download" /></svg>설치판
                   ZIP</a
                 >
               </div>
               <p class="download-info">
-                Linux x86-64 · Windows WSL2 · 2.6 MB &nbsp;
+                Linux x86-64 · Windows WSL2 · 2.75 MB &nbsp;
                 <a href="#start">설치 방법</a>
               </p>
             </div>
@@ -212,9 +212,10 @@
                 <p>
                   물 분자의 굽은 구조에서는 두 O–H 결합의 전하 치우침이
                   남습니다. 각도를 180°로 펴면 두 결합이 대칭을 이뤄 쌍극자
-                  모멘트가 사라집니다.
+                  모멘트가 사라집니다. 아래에서 물을 계산한 뒤 ‘각도 8개 비교
+                  계산’을 눌러 에너지와 쌍극자 그래프를 확인하세요.
                 </p>
-                <a class="button primary" href="#try-molecule"
+                <a class="button primary" href="#try-water"
                   >물 분자 직접 계산하기
                   <svg aria-hidden="true"><use href="#right" /></svg
                 ></a>
@@ -317,9 +318,10 @@
                 <details open>
                   <summary>결정과 밴드 구조</summary>
                   <p>
-                    CIF 파일이나 결정 예제로 시작합니다. 주기 경계 조건에서 전자
-                    밴드와 상태밀도를 계산하고, k점과 격자 설정에 따라 결과가
-                    얼마나 달라지는지 비교하세요.
+                    CIF 파일이나 결정 예제로 시작합니다. 다이아몬드의 Γ점
+                    하나로는 직접갭과 간접갭을 구별할 수 없습니다. ‘DOS·결정
+                    물성’에서 밴드 경로를 더해 전도대의 가장 낮은 지점을
+                    찾아보세요.
                   </p>
                 </details>
                 <details>
@@ -591,6 +593,12 @@
                 ></a>
               </li>
               <li>
+                <a href="#try-water"
+                  ><b>물 분자 실험</b><span>결합각 8개 비교 · 보고서 저장</span
+                  ><svg aria-hidden="true"><use href="#right" /></svg
+                ></a>
+              </li>
+              <li>
                 <a href="#try-molecule"
                   ><b>내 분자 계산</b><span>XYZ · 에너지와 쌍극자</span
                   ><svg aria-hidden="true"><use href="#right" /></svg
@@ -632,7 +640,7 @@
               <div class="actions">
                 <a
                   class="button"
-                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip"
                   download
                   ><svg aria-hidden="true"><use href="#download" /></svg>설치판
                   ZIP</a
@@ -676,13 +684,13 @@
               <div class="actions">
                 <a
                   class="button"
-                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip"
                   download
                   ><svg aria-hidden="true"><use href="#download" /></svg>설치판
                   ZIP</a
                 ><a
                   class="plain"
-                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.10.0"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.11.0"
                   >릴리즈 정보</a
                 >
               </div>
@@ -730,9 +738,9 @@
               <div>
                 <h3>같은 조건으로 두 번 계산했습니다.</h3>
                 <p>
-                  브라우저에서 구한 값을 설치판이 사용하는 PySCF와 비교했습니다.
-                  같은 기저 집합, 원자 좌표, 계산 방법으로 구한 수치가
-                  일치하는지 검사합니다.
+                  같은 원자 좌표와 계산 방법으로 브라우저 결과를 PySCF와
+                  비교했습니다. 물 분자는 설치판에서도 다시 계산해 두 기저
+                  데이터의 차이가 결과에 얼마나 영향을 주는지 확인했습니다.
                 </p>
                 <details>
                   <summary>검산 결과가 의미하는 것</summary>
@@ -761,6 +769,14 @@
                   <dd>
                     구조를 회전하거나 이동한 경우를 포함해 전체 에너지, 오비탈
                     에너지, 쌍극자 모멘트를 검산했습니다.
+                  </dd>
+                </div>
+                <div>
+                  <dt>물의 결합각 · 8개 구조</dt>
+                  <dd>
+                    두 O–H 길이를 0.9572 Å로 고정하고 에너지와 쌍극자를
+                    비교했습니다. 웹과 설치판은 STO-3G 기저의 출처가 달라 마지막
+                    몇 자리에 차이가 있습니다.
                   </dd>
                 </div>
                 <div>
@@ -795,6 +811,18 @@
                 y, z 좌표를 입력하거나 XYZ 파일을 여세요. 단위는 Å입니다. 더 큰
                 분자, 이온, 열린껍질, 결정은 설치판에서 계산하세요. 카페인처럼
                 큰 구조는 소개용 모형으로만 돌려 볼 수 있습니다.
+              </p>
+            </details>
+            <details>
+              <summary>
+                체험한 결과를 제출하거나 설치판에서 다시 계산하려면요?
+              </summary>
+              <p>
+                분자 계산을 마친 뒤 ‘실험 보고서 저장’을 누르면 다른 사람도
+                브라우저에서 표와 좌표를 열어 볼 수 있습니다. 물의 결합각 여덟
+                개를 비교했다면 ‘각도 8개 입력 JSON 저장’을 누르세요. 설치판의
+                ‘XYZ / CIF / JSON’에서 그 파일을 열고 ‘8개 조건 비교 시작’을
+                누르면 같은 구조를 다시 계산합니다.
               </p>
             </details>
             <details>
@@ -842,15 +870,15 @@
         </section>
       </div>
       <section id="try" aria-label="빠른 체험" hidden>
-        <span id="try-hydrogen"></span><span id="try-molecule"></span
-        ><span id="try-spectrum"></span>
+        <span id="try-water"></span><span id="try-hydrogen"></span
+        ><span id="try-molecule"></span><span id="try-spectrum"></span>
         <div class="lab-actions wrap">
           <a href="#main"
             ><svg aria-hidden="true"><use href="#right" /></svg>소개로
             돌아가기</a
           >
           <a id="separate" href="../index.html" target="_blank" rel="noopener"
-            >체험만 새 탭에서
+            >기본값으로 새 탭 열기
             <svg aria-hidden="true"><use href="#external" /></svg
           ></a>
         </div>
