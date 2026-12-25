@@ -53,7 +53,7 @@ Windows에서는 Ubuntu에 설치하고 Windows 브라우저에서 엽니다. �
 
 ### Linux에서 설치하고 열기
 
-1. [v0.10.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.10.0/quantum-lab-0.10.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 준비한 뒤 다음 단계를 따르세요.
+1. [v0.11.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 준비한 뒤 다음 단계를 따르세요.
 2. `install-linux.sh`가 있는 폴더에서 터미널을 열고 다음 두 명령을 차례로 실행합니다.
 
    ```bash
@@ -62,6 +62,18 @@ Windows에서는 Ubuntu에 설치하고 Windows 브라우저에서 엽니다. �
    ```
 
 3. 터미널을 켜 둔 채 같은 컴퓨터의 브라우저에서 [Quantum Lab 열기](http://127.0.0.1:8000/)를 누르세요. 상단에 **로컬 엔진 연결됨**이 표시되면 준비되었습니다. 다음에 다시 열 때는 같은 폴더에서 두 번째 명령만 실행하면 됩니다.
+
+### 이전 설치판의 계산 기록 옮기기
+
+1. 기존 계산을 마친 다음 서버를 종료하세요. 이전에 서버를 실행한 폴더에서 숨김 폴더 `.quantum-lab`을 찾습니다. `--data-dir` 또는 `QUANTUM_LAB_DATA`로 저장 경로를 바꿨다면 그 폴더를 사용하세요.
+2. 원본을 보관하고 **데이터 폴더 전체**를 새 설치 폴더 안의 빈 경로 `records-copy`로 복사하세요. `records-copy/jobs.sqlite3`과 `records-copy/jobs/`가 함께 있어야 합니다. 새 설치에서 이미 만든 기록이 있다면 별도 경로를 사용하세요.
+3. 새 설치판을 이미 실행했다면 서버를 종료하세요. 새 설치 폴더에서 아래 명령을 실행합니다. 다음에 같은 기록을 열 때도 이 명령을 사용하세요.
+
+   ```bash
+   .quantum-lab-venv/bin/quantum-lab serve --data-dir ./records-copy
+   ```
+
+4. **계산 기록**과 **학습 실험 → 저장된 실험**을 확인하세요. v0.10.0에서 만든 [네 가지 예시 기록](persona-review.md#화면을-다시-살피며-찾은-문제)에는 원래 계산값과 조건이 남습니다. 기저 중복 검사가 없었던 수렴 결과는 다시 검사하세요. Γ점만 계산한 결정은 밴드 경로까지 확인해야 합니다.
 
 ### 첫 계산을 실행하고 결과 읽기
 

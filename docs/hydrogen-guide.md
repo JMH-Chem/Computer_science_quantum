@@ -58,7 +58,23 @@ H 0 0.757 0.587
 
 ## 오프라인에서 열기
 
-[시작하기](https://jmh-chem.github.io/Computer_science_quantum/intro/#browser)에서 **오프라인 HTML**을 내려받아 최신 브라우저로 엽니다. 설치 ZIP의 `guide.html`도 같은 문서입니다. 글꼴과 계산 코드가 포함되어 있으며 소개 링크를 열 때는 인터넷이 필요합니다. 기기 정책이 로컬 HTML이나 작업 스레드 실행을 막으면 웹 체험을 사용하세요.
+[시작하기](https://jmh-chem.github.io/Computer_science_quantum/intro/#browser)에서 **오프라인 HTML**을 눌러 `Quantum-Lab.html`을 받아 브라우저로 여세요. [오프라인 체험 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/hydrogen-guide.zip)과 설치 ZIP에 들어 있는 `guide.html`도 같은 문서입니다. 글꼴과 계산 코드가 모두 들어 있어 인터넷 연결 없이 계산하고 보고서를 저장할 수 있습니다. 외부 소개 링크를 열 때는 인터넷이 필요합니다.
+
+### HTML 파일이 바로 열리지 않을 때
+
+브라우저에서 로컬 파일을 열 수 없는 경우 [웹 체험](https://jmh-chem.github.io/Computer_science_quantum/intro/#try-water)을 이용할 수 있습니다. 컴퓨터에 Python 3이 설치되어 있고 로컬 서버 실행이 허용된다면 다음 방법으로도 인터넷 없이 사용할 수 있습니다.
+
+1. 오프라인 체험 ZIP을 **새 빈 폴더**에 풀어 `guide.html`만 있는지 확인하세요. 이 폴더에서 터미널을 여세요.
+2. Linux·macOS·WSL에서는 아래 명령을 실행하세요. Windows PowerShell에서는 `python3` 대신 `py -3`을 사용하세요.
+
+   ```bash
+   python3 -m http.server 19957 --bind 127.0.0.1
+   ```
+
+3. 같은 컴퓨터의 브라우저에서 [물 분자 계산 열기](http://127.0.0.1:19957/guide.html#molecule)를 누르세요. **분자 에너지 계산하기**를 누르면 기본 구조의 쌍극자가 1.7259 D로 표시됩니다.
+4. 결과를 저장한 뒤 터미널에서 `Ctrl+C`로 서버를 종료하세요.
+
+### 소스에서 체험 파일 만들기
 
 소스에서 단일 파일을 만들려면 저장소 루트에서 실행합니다.
 

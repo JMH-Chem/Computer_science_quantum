@@ -16,6 +16,28 @@ v0.10.0의 공개 오프라인 ZIP을 풀어 로컬 HTTP에서 물의 기본 구
 
 **방향이 바뀌는 격자 비교**　물 분자의 PBE/def2-SVP 적분 격자 1 → 3 → 5에서 −76.271975132 → −76.272014473 → −76.272014373 Eh를 얻었다. 다이아몬드의 Γ점, PBE/GTH-SZV에서 FFT 15³ → 21³ → 27³의 에너지는 단위격자당 −10.167721304 → −10.167863493 → −10.167769672 Eh였다. 두 예제 모두 에너지가 낮아졌다가 높아진다. 이 방향만으로 가장 정확한 격자를 결정할 수 없다.
 
+### 공개 파일과 오프라인 체험
+
+2026년 12월 26일(한국 시간) [v0.11.0 공개 파일](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.11.0) 세 개를 다시 내려받았다. 두 ZIP과 `SHA256SUMS` 모두 [업로드](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51826093619) 전 파일과 바이트 단위로 일치했다. ZIP 안의 설치 정보가 가리키는 커밋도 릴리즈 태그와 일치했다.
+
+[GitHub Pages 배포](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51826222860)에서 생성한 파일 31개를 `gh-pages`의 [`6d88fe6`](https://github.com/JMH-Chem/Computer_science_quantum/commit/6d88fe6)과 대조했다. 배포 파일을 로컬에서 열어 소개 페이지의 탭, 체험 진입, 설치 링크 세 곳, 오프라인 계산을 검사했다. 이 환경의 프록시가 공개 사이트 연결을 차단해 실제 도메인에서의 응답은 확인하지 못했다.
+
+이 환경의 Chromium은 로컬 HTML 직접 열기도 제한했다. [오프라인 체험 ZIP을 로컬 서버에서 여는 절차](hydrogen-guide.md#html-파일이-바로-열리지-않을-때)로 375px 터치 화면을 모사하고 초기 로딩 뒤 네트워크를 차단했다. 물의 여덟 결합각을 계산하고 저장한 보고서에 그래프 두 개와 좌표 여덟 세트가 남았다. 외부 요청은 없었다. 공개 ZIP으로 새로 설치한 기본 환경에서도 배포본으로 만든 O–H 0.9600 Å 입력을 불러와 여덟 좌표 세트와 에너지를 대조했다. 104.5°에서 180°로 바꾸면 쌍극자는 1.7223 D에서 0.0000 D로 줄고 ΔE는 +296.142 kJ/mol이었다.
+
+### 설치판과 이전 기록 확인
+
+[공개 버전 v0.11.0](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.11.0)의 소스는 [`e927bd6`](https://github.com/JMH-Chem/Computer_science_quantum/commit/e927bd64b0727ba3188e43f283250e77d22ceac7)이다. Linux x86-64에서 같은 ZIP을 새 폴더 두 곳에 풀고 기본 설치와 DMRG 선택 설치를 비교했다. `uv pip check`에서 각각 48개와 55개 패키지의 의존성이 맞았다. 오프라인 ZIP과 설치 ZIP 안의 `guide.html`은 웹 체험의 `index.html`과 바이트 단위로 일치했다.
+
+| 검사 | 확인한 범위 |
+| --- | --- |
+| [GitHub Actions Linux](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/50539667246) | Python 테스트 710개와 Chromium 시나리오 87개가 통과했다. 외부 Quantum ESPRESSO가 필요한 두 시나리오는 이 환경에서 건너뛰었다. Chromium·Firefox·WebKit에서 브라우저 체험을 불러와 네트워크를 끈 뒤 계산했다. |
+| 별도 Linux 설치판 | 실제 Quantum ESPRESSO와 DMRG를 사용해 Chromium 시나리오 89개를 모두 실행했다. [Psi4와 비교한 분자 계산 8개](independent-validation.md)도 허용오차 안에 들었다. |
+| Windows Server 가상 머신 | Ubuntu 24.04의 WSL2와 Windows Chrome으로 [공개 ZIP 기본 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51826137613) 12개, [같은 소스의 DMRG 선택 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/50539666480) 17개 시나리오가 통과했다. 실물 16GB Windows 10·11 PC의 속도와 설치 경험은 확인하지 않았다. |
+
+[이전 설치판 기록 옮기기](usage.md#이전-설치판의-계산-기록-옮기기)에 따라 v0.10.0에서 생성한 기록 네 건을 별도 경로로 복사했다. H₂ 수렴 검사와 다이아몬드 Γ점 계산의 입력·결과, 물의 적분 격자와 함수형 실험의 정의·에너지가 원본과 일치했다. 새로 계산을 요청하지 않고 네 기록을 모두 열었다. 중복을 확인하지 않은 기저 검사에는 재검사 안내가, Γ점 단독 결과에는 판정 보류가 나타났다. 이전 함수형 실험의 에너지 예측이 맞았는지는 판정하지 않는다.
+
+[학습 실험 재검사](../frontend/e2e/experiments-extended.spec.ts)에서 적분 격자 Level 3과 Level 5의 점을 실제로 가리켜 표와 소수점 아래 아홉 자리까지 대조했다. 함수형 비교는 저장 시점의 질문을 따른다. 이전 기록은 에너지, 새 실험은 쌍극자 크기로 열렸고 새로고침 뒤에도 같은 물성이 보였다.
+
 ## v0.10.0 브라우저 계산과 화면 검증
 
 [실험별 방법과 한계](hydrogen-guide.md) · [설치판 안내](design-refresh.md) · [수치 대조 코드](../validation/browser_lab.py)

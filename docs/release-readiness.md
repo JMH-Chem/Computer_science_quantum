@@ -1,6 +1,6 @@
 # 현재 완성 범위와 다음 검증
 
-정식 릴리즈 v0.10.0에서 학습·전문가 화면을 정리하고 [브라우저에서 계산하는 체험 세 가지](hydrogen-guide.md)를 추가했습니다. [소스 설치](../README.md#소스에서-실행) · [화면별 사용법](usage.md) · [최신 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.10.0)
+v0.11.0에서는 [브라우저 실험](hydrogen-guide.md)의 측정 결과를 보고서로 저장하고, 사용한 입력을 설치판으로 옮겨 다시 계산할 수 있습니다. [설치 방법](../README.md#설치와-실행) · [화면별 사용법](usage.md) · [최신 설치본](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.11.0)
 
 [다섯 역할의 모의 평가와 개선 결과](persona-review.md)에서 처음 계획과 실제 수행 과제를 대조했습니다. 물의 결합각 여덟 개를 한 번에 계산하고 설치판으로 옮길 수 있습니다. 동일한 기저의 중복이나 단일 k점 때문에 판단 근거가 부족하면 결론을 보류합니다. [실제 참가자 관찰](first-use-study.md)은 아직 진행하지 않았습니다.
 
@@ -13,7 +13,7 @@
 | 분자·결정 통합 화면 | 구조 입력, 실제 수렴 그래프, 최종 상태, 기록·내보내기 구현·브라우저 검증 | 실제 사용자 관찰을 통한 사용성 검증 |
 | 전문 결과 탐색 | 최적화, TDDFT·NTO, 밀도·오비탈, 결정 밴드·PDOS·광학 응답, 포논 분산, 조건 비교 구현 | 지원된 방법·작업 조합에 한함 |
 | 학습과 자체 계산기 | 브라우저에서 H₂ RHF·FCI, 소분자 RHF, 수소 방출선 계산. 설치판의 8종 조건 비교 실험과 NumPy RHF, 한국어 해설 | 첫 계산과 결과 해석을 실제 초보자가 마치는지 확인 |
-| 설치·재현 | v0.10.0 ZIP을 새 Linux 환경과 [Windows Server 가상 머신의 WSL2](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/50520421283)에 설치해 DMRG 선택 설치와 브라우저 동작을 확인했다. [이전 기본 설치와 선택 설치 기록](validation.md#windows에서의-설치-범위) | 16GB 실물 Windows 10·11 PC의 첫 설치와 체감 성능 |
+| 설치·재현 | v0.11.0을 새 Linux 환경과 Windows Server 가상 머신의 WSL2에서 [기본 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51826137613)와 [DMRG 선택 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/50539666480)로 나누어 확인했습니다. [이전 기본 설치와 선택 설치 기록](validation.md#windows에서의-설치-범위) | 16GB 실물 Windows 10·11 PC의 첫 설치와 체감 성능 |
 
 추가로 MP2·CC·CI·CAS·NEVPT2, HF 응답·EOM-CCSD, 진동·IR·조건부 열화학을
 구현했다. 상관 계산은 주로 닫힌껍질 RHF 기준 단일점이며, EOM-CCSD는 여기
