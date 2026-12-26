@@ -375,6 +375,11 @@ export default function Viewer({
             viewer.render();
           }}
         />
+        {!ready && !error && (
+          <span className="viewer-loading" role="status">
+            3D 구조를 불러오고 있습니다.
+          </span>
+        )}
         {atomDistance !== null && (
           <div className="viewer-distance">
             <span>원자 간 거리</span>

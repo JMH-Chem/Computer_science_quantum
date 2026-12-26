@@ -17,6 +17,41 @@ async function fits(page: Page) {
     .toBeLessThanOrEqual(0);
 }
 
+test("the first structure needs no plotting library and a failed graph can recover without recomputing", async ({
+  page,
+}) => {
+  const plots = /\/plotly[^/]*\.js(?:\?.*)?$/i;
+  const failures: string[] = [];
+  let loads = 0;
+  let submissions = 0;
+  page.on("pageerror", (error) => failures.push(error.message));
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/jobs"))
+      submissions++;
+  });
+  await page.route(plots, (route) => {
+    loads++;
+    return route.abort("failed");
+  });
+  await loaded(page);
+  expect(loads).toBe(0);
+  await page.getByRole("button", { name: "H₂ 첫 계산 시작" }).click();
+  await expect(page.getByTestId("job-status")).toHaveText("수렴 완료", {
+    timeout: 120000,
+  });
+  await expect(page.getByText(/그래프를 불러오지 못했습니다/)).toBeVisible();
+  expect(loads).toBeGreaterThan(0);
+  const energy = await page.getByTestId("energy").innerText();
+  await page.unroute(plots);
+  await page.reload();
+  await expect(
+    page.locator(".convergence-panel .js-plotly-plot"),
+  ).toBeVisible();
+  await expect(page.getByTestId("energy")).toHaveText(energy);
+  expect(submissions).toBe(1);
+  expect(failures).toEqual([]);
+});
+
 test("the learner distance control changes actual coordinates and the energy sent to the engine", async ({
   page,
 }) => {

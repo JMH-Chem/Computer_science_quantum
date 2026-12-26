@@ -217,7 +217,8 @@ try {
 
     # Run the existing browser tests with Windows executables in an isolated checkout of the fixtures.
     $frontend = (New-Item -Path (Join-Path $hostWork 'frontend') -ItemType Directory).FullName
-    foreach ($entry in 'package.json', 'package-lock.json', 'playwright.config.ts', 'e2e') {
+    # Playwright resolves runtime imports (including the camera math) before filtering tests.
+    foreach ($entry in 'package.json', 'package-lock.json', 'playwright.config.ts', 'e2e', 'src') {
         Copy-Item -LiteralPath (Join-Path $repo "frontend/$entry") -Destination $frontend -Recurse
     }
     Copy-Item -LiteralPath (Join-Path $repo 'examples') -Destination $hostWork -Recurse
@@ -226,7 +227,7 @@ try {
     $env:npm_config_cache = Join-Path $hostWork 'npm-cache'
     & $npm --prefix $frontend ci --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) { throw 'Unable to install the locked Windows browser test dependencies.' }
-    $tests = 'actual H2 calculation|actual diamond bands|actual diamond DOS|real three-basis water run|group cancellation|uploads named SDF|downloads ranked SDF|measures molecular geometry|job recovery:'
+    $tests = 'actual H2 calculation|actual diamond bands|actual diamond DOS|real three-basis water run|group cancellation|uploads named SDF|downloads ranked SDF|triatomic camera|measures molecular geometry|job recovery:'
     if ($LocalZip) { $tests += "|molecular GW and BSE|molecular real-time|molecular Ehrenfest|molecular internal conversion" }
     if ($WithDmrg) { $tests += "|molecular DMRG" }
     & $npm --prefix $frontend run test:e2e -- e2e/workflows.spec.ts e2e/experiments.spec.ts e2e/advanced.spec.ts `

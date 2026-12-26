@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Data, Layout, PlotMouseEvent } from "plotly.js";
-import Plotly from "plotly.js-dist-min";
 
 const emptyLayout: Partial<Layout> = {};
+type PlotModule = typeof import("plotly.js-dist-min");
 
 // Keep paired series consistent across calculations and saved charts.
 export const plotColors = {
@@ -30,9 +30,28 @@ export default function Chart({
   onPoint?: (index: number) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Keep the plotting library off the path to the first molecular view.
+  const [engine, setEngine] = useState<PlotModule | "loading" | "error">(
+    "loading",
+  );
+  useEffect(() => {
+    let active = true;
+    import("plotly.js-dist-min").then(
+      (module) => {
+        if (active) setEngine(module);
+      },
+      () => {
+        if (active) setEngine("error");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || typeof engine === "string") return;
+    const Plotly = engine.default;
     const common: Partial<Layout> = {
       autosize: true,
       height,
@@ -108,7 +127,20 @@ export default function Chart({
       observer.disconnect();
       Plotly.purge(el);
     };
-  }, [data, title, xTitle, yTitle, height, layout, onPoint]);
+  }, [engine, data, title, xTitle, yTitle, height, layout, onPoint]);
+  if (typeof engine === "string") {
+    return (
+      <div
+        className="chart empty-chart"
+        style={{ height, minHeight: height }}
+        role="status"
+      >
+        {engine === "loading"
+          ? "그래프를 준비하고 있습니다."
+          : "그래프를 불러오지 못했습니다. 연결을 확인하고 새로고침하세요."}
+      </div>
+    );
+  }
   return (
     <div
       className="chart"
