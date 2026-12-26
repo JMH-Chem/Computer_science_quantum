@@ -57,7 +57,7 @@ Windows에서는 Ubuntu에 설치하고 Windows 브라우저에서 엽니다. �
 
 ### Linux에서 설치하고 열기
 
-1. [v0.11.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 준비한 뒤 다음 단계를 따르세요.
+1. [v0.11.1 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.1/quantum-lab-0.11.1-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 준비한 뒤 다음 단계를 따르세요.
 2. `install-linux.sh`가 있는 폴더에서 터미널을 열고 다음 두 명령을 차례로 실행합니다.
 
    ```bash

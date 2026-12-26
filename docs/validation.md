@@ -2,6 +2,40 @@
 
 이 파일은 실행한 검증과 앞으로 실행할 항목을 구분한다. 테스트 코드가 존재하거나 설치 명령이 성공했다는 사실만으로 수치 계산과 화면 동작을 검증했다고 표시하지 않는다.
 
+## v0.11.1 화면과 설치판 검증
+
+[소스 6b4e471](https://github.com/JMH-Chem/Computer_science_quantum/commit/6b4e47107fd62fac11161d604f917cc98637c303) · [공개 파일](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.11.1) · [실제 화면과 사용법](usage.md)
+
+### 첫 화면과 계산 결과
+
+- Linux에서 v0.11.0과 v0.11.1을 각각 설치 ZIP으로 준비했다. Chromium에서 기록과 캐시가 없는 새 브라우저 컨텍스트로 첫 수소 구조를 열고 자바스크립트 요청의 `decodedBodySize`를 더했다. 6,086,565바이트에서 1,245,544바이트로 약 79.5% 줄었다. 그래프를 그릴 때만 Plotly를 추가로 불러온다. 설치 ZIP에는 두 버전 모두 Plotly가 들어 있다.
+- 로컬 서버에서 1440×972px, Chromium 156 헤드리스 모드로 두 버전의 실행 순서를 번갈아 가며 각 5회 측정했다. 매번 새 브라우저 컨텍스트를 사용했다. 첫 콘텐츠 표시 시간(First Contentful Paint)의 중앙값은 2.140초에서 0.424초로 줄었다. 이는 이 환경의 시작 화면 측정치다. 수치 계산 시간과 실물 PC에서의 속도는 별도로 측정해야 한다.
+- [그래프 복구 검사](../frontend/e2e/workbench-design.spec.ts)에서 Plotly 요청만 차단하고 수소 계산을 끝냈다. 차단을 풀고 새로고침하자 같은 에너지와 수렴 그래프가 보였다. 계산 제출은 한 번이었다.
+- [구조 검사](../frontend/e2e/geometry-measurement.spec.ts)는 기울어진 세 원자와 직선 배치에서 정면 투영 전후의 원자 간 거리를 비교하고 입력 좌표가 변하지 않았는지 확인한다. [브라우저 검사](../frontend/e2e/browser-lab.spec.ts)에서는 물의 104.5°와 180° 표시, 회전과 시점 복구를 확인한다.
+- Chromium에서 320~1920px 사이 46가지 폭으로 소개·설치, 브라우저 계산, 설치판의 학습·전문가·결과 등 12가지 화면을 점검했다. 가로 넘침과 주요 버튼 겹침이 없었다. 별도로 12가지 화면에서 axe-core의 WCAG 2.0·2.1 A·AA와 권장 사항 검사를 실행했다. 자동 검사가 찾은 위반은 없었다. 실사용자 관찰과 보조기기 사용성은 이 검사의 범위 밖이다.
+
+### 계산과 배포
+
+브라우저에서 물의 결합각 여덟 개를 계산한 뒤 PySCF 내장 STO-3G와 비교했다. 최대 에너지 차이는 9.10×10⁻¹³ Eh 이내였다. 설치판의 Basis Set Exchange STO-3G와의 차이는 2.52×10⁻⁸ Eh 이내였다. 375px 터치 화면을 모사한 오프라인 체험에서 O–H 길이를 0.9600 Å로 바꿔 여덟 조건을 저장했다. 설치판에 옮긴 원자 좌표는 모두 일치했다. CSV 내보내기와 결과 복원, v0.10.0의 물 입력 불러오기도 확인했다.
+
+| 검사 | 결과 |
+| --- | --- |
+| [GitHub Actions Linux](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51886236814) | Python 검사 710개, Chromium 시나리오 89개 통과. Chromium·Firefox·WebKit에서 체험을 열어 네트워크를 끊고 계산했다. 외부 Quantum ESPRESSO가 필요한 두 시나리오는 별도로 검사했다. |
+| Linux x86-64 기본 설치 | 의존성 48개가 호환됐다. [별도 환경의 Psi4와 여덟 사례를 대조](independent-validation.md)해 모두 허용오차 이내였다. |
+| Linux x86-64 DMRG 선택 설치 | 의존성 55개가 호환됐고 설치 ZIP에서 Chromium 시나리오 91개를 모두 통과했다. Quantum ESPRESSO로 실리콘 포논과 철의 자기 상태를 계산하고 알루미늄 표면 계산의 복구와 내보내기를 확인했다. |
+| [Windows Server 2025의 WSL2 · 소스에서 만든 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51886235771) | DMRG 선택 설치와 Windows Chrome 검사 18개 통과. [첫 실행](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51885393052)에서 카메라 계산 코드를 임시 검사 폴더에 복사하지 않아 중단된 문제를 [검사 스크립트](../validation/wsl2-smoke.ps1)에서 수정했다. |
+| [Windows Server 2025의 WSL2 · 공개 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51889787893) | GitHub에서 설치 ZIP을 내려받아 SHA-256을 대조했다. 기본 설치 후 Windows Chrome 검사 13개가 통과했다. 서버 재접속과 CUBE 파일 내용도 확인했다. |
+
+실물 16GB Windows 10·11 PC에서의 설치와 사용성은 확인하지 못했다.
+
+### 공개 파일 확인
+
+2026년 12월 26일(한국 시간) [릴리즈 업로드](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51889731725) 후 공식 링크로 설치 ZIP, 오프라인 체험 ZIP, `SHA256SUMS`를 다시 받았다. 세 파일이 로컬에서 검사한 파일과 바이트 단위로 일치하고 설치 ZIP의 커밋 번호가 태그와 일치했다.
+
+[GitHub Pages 배포](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51889805476)가 성공했다. 이 검증 환경의 프록시가 Pages 도메인 연결 단계에서 403을 반환해 공개 주소의 직접 응답은 확인하지 못했다. GitHub가 배포한 파일 35개를 내려받아 [배포 커밋](https://github.com/JMH-Chem/Computer_science_quantum/commit/255794196582c25b3a9e5efbb37dc50abd18e657)과 대조한 뒤, 그 파일로 [소개 화면과 체험 검사](../frontend/scripts/check-intro.mjs)를 통과했다.
+
+웹 체험의 `index.html`과 두 ZIP에 들어 있는 `guide.html`은 같은 파일이었다. 공개 ZIP의 HTML을 오프라인 Chromium에 불러와 물의 104.5°와 180° 비교, 각도 8개 그래프, 수소 방출선 656.47 nm를 확인했다. 외부 HTTP 요청은 없었다. v0.11.0 공개 체험에서 저장한 물의 JSON도 새 설치판에 불러왔다. 파일을 열 때는 계산 요청이 없었으며 실행 후 원자 좌표가 일치했다.
+
 ## v0.11.0의 사용자 과제와 수치 검증
 
 [다섯 역할의 모의 평가](persona-review.md) · [사용법과 화면](usage.md) · [검증 코드](../validation/browser_lab.py)

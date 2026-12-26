@@ -1,30 +1,16 @@
-# Quantum Lab
+# <img src="intro/logo.svg" alt="" width="36" height="36" align="middle"> Quantum Lab
 
-분자와 작은 결정의 양자화학 계산을 실행하고, 수렴 과정과 전자구조를 브라우저에서 탐색하는 로컬 연구·학습 프로그램입니다. Python/PySCF 계산부와 React 화면을 사용합니다. 외부 AI 서비스나 GPU가 필요하지 않습니다.
+원자 사이의 거리를 바꾸면 분자의 에너지는 어떻게 달라질까요? Quantum Lab은 분자와 작은 결정의 전자구조를 계산하고, 입력한 구조와 계산 결과를 한 화면에서 비교하는 프로그램입니다.
 
-**[프로그램 소개와 사용법](https://jmh-chem.github.io/Computer_science_quantum/intro/)** · **[설치 없이 계산하기](https://jmh-chem.github.io/Computer_science_quantum/)** · [내 컴퓨터에 설치하기](#설치와-실행) · [실제 화면으로 따라 하기](docs/usage.md)
+**[웹에서 계산하기](https://jmh-chem.github.io/Computer_science_quantum/)** · [프로그램 소개](https://jmh-chem.github.io/Computer_science_quantum/intro/) · [화면으로 따라 하기](docs/usage.md) · **[v0.11.1 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.1/quantum-lab-0.11.1-linux.zip)**
 
-**[v0.11.0 설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip)** · [오프라인 체험 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/hydrogen-guide.zip) · [릴리즈와 체크섬](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.11.0)
+[![설치판에서 H₂ 계산을 마친 화면. 전체 에너지 −1.11675931 Eh와 수렴 상태, 분자 구조와 수렴 그래프가 보인다.](docs/images/usage/molecule-result.png)](docs/usage.md#수소-분자-계산하기)
 
-처음이라면 [수소 분자](https://jmh-chem.github.io/Computer_science_quantum/#hydrogen)의 거리를 **0.95 Å**로 바꿔 보세요. [분자 계산](https://jmh-chem.github.io/Computer_science_quantum/#molecule)에서는 XYZ 좌표를 입력해 전체 에너지와 쌍극자 모멘트를 구할 수 있습니다. [빛과 파장](https://jmh-chem.github.io/Computer_science_quantum/#spectrum)에서는 수소 원자가 방출하는 빛을 계산합니다. 세 체험은 모두 브라우저에서 실행됩니다. [계산 범위와 오프라인 사용법](docs/hydrogen-guide.md)
+*두 수소 원자를 0.74 Å 간격에 놓고 RHF/STO-3G로 계산한 결과입니다. [화면 읽는 법](docs/design-refresh.md) · [휴대폰 화면](docs/images/usage/mobile-start.png)*
 
-**물을 일자로 펴면 어떻게 될까요?** [물 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/intro/#try-water)에서 **분자 에너지 계산하기**를 누른 뒤 **180°로 펴서 비교 계산**을 선택하세요. 결합 길이를 그대로 두고 전하의 치우침이 어떻게 달라지는지 확인합니다. 여덟 각도의 표와 그래프를 보고서로 저장하거나 [설치판에서 다시 계산](docs/usage.md#물의-결합각-여덟-개를-한-번에-비교하기)할 수 있습니다.
+**브라우저에서 시작하려면** [수소 분자](https://jmh-chem.github.io/Computer_science_quantum/#hydrogen)의 거리를 **0.95 Å**로 바꿔 보세요. [내 분자의 좌표](https://jmh-chem.github.io/Computer_science_quantum/#molecule)로 에너지와 쌍극자 모멘트를 계산하거나 [수소 원자의 방출선](https://jmh-chem.github.io/Computer_science_quantum/#spectrum)을 살펴볼 수도 있습니다. [오프라인 체험 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.1/hydrogen-guide.zip) · [계산 범위와 사용법](docs/hydrogen-guide.md)
 
-[다섯 역할의 모의 평가와 개선 결과](docs/persona-review.md) · [수치와 회귀 검사](docs/validation.md) · [다이아몬드의 밴드 끝점 확인하기](docs/usage.md#다이아몬드의-밴드-끝점-확인하기)
-
-[![Quantum Lab에서 H₂ 계산을 마친 화면. 전체 에너지 −1.11675931 Eh와 수렴 완료 상태, 분자 구조와 수렴 그래프가 보인다.](docs/images/usage/molecule-result.png)](docs/usage.md#수소-분자-계산하기)
-
-*Linux v0.11.0 학습 모드에서 두 수소 원자를 0.74 Å 간격에 놓고 RHF/STO-3G로 계산한 결과입니다.*
-
-[물 이합체의 보정 전후 비교 화면](docs/images/usage/water-counterpoise.png) · [작업 화면을 읽는 법](docs/design-refresh.md) · [이전 화면의 흡수 스펙트럼과 NTO](docs/images/workspace.png)
-
-[현재 완성 범위와 다음 순서](docs/release-readiness.md) · [Psi4와 실제 8개 독립 비교](docs/independent-validation.md)
-
-[v0.3.1 논문값 비교·수치 수정](docs/literature-validation.md) · [일반 사용자 이해도 검토](docs/layperson-review.md) · [계산·브라우저 검증 기록](docs/validation.md)
-
-[이전 v0.3 전체 테스트: Python 315개·브라우저 18개·독립 비교 8개](docs/acceptance-2026-11-14.md)
-
-**SCF 반복은 실제 시간이 아닙니다.** 화면은 계산 중 에너지 상승과 진동도 그대로 보여줍니다. TDDFT의 여기 에너지·전이 세기와 교육용 S1→S0 모식도는 실제 들뜬 상태 이완 궤적이나 수명 계산과 구분합니다.
+**내 컴퓨터에 설치하려면** [Linux 또는 Windows WSL2 설치 안내](#설치와-실행)를 따라 하세요. 설치판은 Python과 PySCF로 계산하고 React 화면에서 결과를 보여 줍니다. 외부 AI 서비스나 GPU가 필요하지 않습니다. [릴리즈와 체크섬](https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.11.1)
 
 ## 목적에 맞는 화면 선택하기
 
@@ -34,6 +20,10 @@
 | 같은 분자로 계산 조건 비교 | **학습 실험**에서 한 조건씩 바꾸고 예측과 결과를 비교하세요. |
 | 내 입력으로 정밀 계산 | **전문가 → 예제 찾기**에서 물질명이나 `GW`, `Raman`, `DFT` 등으로 찾고 기저·스핀·수렴 조건을 지정하세요. |
 | 설치 전 가볍게 실험 | [브라우저 실험실](https://jmh-chem.github.io/Computer_science_quantum/intro/#try)에서 시작하세요. 설치판에서는 상단의 **빠른 체험**에서 같은 실험을 열 수 있습니다. |
+
+**물을 일자로 펴면 어떻게 될까요?** [물 분자 체험](https://jmh-chem.github.io/Computer_science_quantum/intro/#try-water)에서 **분자 에너지 계산하기**를 누른 뒤 **180°로 펴서 비교 계산**을 선택하세요. 결합 길이를 그대로 두고 전하의 치우침이 어떻게 달라지는지 확인합니다. 여덟 각도의 표와 그래프를 보고서로 저장하거나 [설치판에서 다시 계산](docs/usage.md#물의-결합각-여덟-개를-한-번에-비교하기)할 수 있습니다.
+
+[물 이합체 보정 결과](docs/images/usage/water-counterpoise.png) · [다이아몬드의 밴드 끝점](docs/usage.md#다이아몬드의-밴드-끝점-확인하기)
 
 ## 새 계산 시작하기
 
@@ -58,7 +48,9 @@
 
 *물의 PBE0/6-31G 예제에서 G₀W₀ 준입자 갭은 16.7823 eV이고, 전자와 정공의 상호작용을 고려한 BSE 첫 단일항 여기는 7.7666 eV입니다.*
 
-## 기능과 지원 범위 — v0.11.0
+SCF 그래프의 가로축은 계산을 반복한 순서입니다. 수렴하는 동안 에너지가 높아지거나 오르내릴 수 있습니다. TDDFT의 여기 에너지·전이 세기와 교육용 S1→S0 모식도는 실제 들뜬 상태 이완 궤적이나 수명 계산과 구분합니다.
+
+## 기능과 지원 범위 — v0.11.1
 
 | 대상 | 현재 계산과 탐색 |
 | --- | --- |
@@ -101,7 +93,7 @@ v0.3.1에서는 낮은 여기 상태가 누락될 수 있는 응답 계산을 �
 
 ## 설치와 실행
 
-Linux x86-64와 Windows WSL2 Ubuntu에서 [설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 해당 폴더에서 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
+Linux x86-64와 Windows WSL2 Ubuntu에서 [설치 ZIP](https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.1/quantum-lab-0.11.1-linux.zip)을 새 폴더에 풀고 [uv](https://docs.astral.sh/uv/getting-started/installation/)를 설치한 뒤 해당 폴더에서 아래 두 명령을 실행합니다. 첫 설치에는 Python 3.12와 잠금 파일에 기록된 의존성을 내려받을 인터넷 연결 또는 해당 파일의 로컬 캐시가 필요합니다.
 
 ```bash
 bash install-linux.sh
@@ -125,7 +117,7 @@ npm --prefix frontend run build
 uv run quantum-lab serve
 ```
 
-**DMRG를 사용하는 Linux x86-64 사용자**는 위의 두 uv 명령을 각각 `uv sync --frozen --group dmrg`와 `uv run --frozen --group dmrg quantum-lab serve`로 바꾸세요. v0.11.0 설치 ZIP을 사용하는 경우에는 `bash install-linux.sh --dmrg`로 설치합니다. [설치 조건과 예제](docs/advanced-methods.md#물의-활성-공간-dmrg)
+**DMRG를 사용하는 Linux x86-64 사용자**는 위의 두 uv 명령을 각각 `uv sync --frozen --group dmrg`와 `uv run --frozen --group dmrg quantum-lab serve`로 바꾸세요. v0.11.1 설치 ZIP을 사용하는 경우에는 `bash install-linux.sh --dmrg`로 설치합니다. [설치 조건과 예제](docs/advanced-methods.md#물의-활성-공간-dmrg)
 
 같은 절차를 묶은 `./scripts/setup.sh`와 실행용 `./scripts/start.sh`도 제공합니다. 예를 들어 `./scripts/start.sh --port 8001 --data-dir /path/to/data`로 포트와 저장 위치를 지정할 수 있습니다.
 
@@ -146,7 +138,7 @@ uv run quantum-lab serve
 2. Ubuntu 홈 폴더에 ZIP을 풀고 **Ubuntu 터미널**에서 [설치와 실행](#설치와-실행)을 따라 하세요.
 3. Ubuntu 터미널을 열어 둔 채 **Windows 브라우저**에서 [내 컴퓨터의 Quantum Lab](http://127.0.0.1:8000/)을 열고 **H₂ 첫 계산 시작**을 누릅니다. 다음에는 Ubuntu에서 설치 폴더로 이동한 후 같은 서버 명령을 실행하면 기존 기록을 다시 열 수 있습니다.
 
-GitHub의 Windows Server 가상 머신에서 Ubuntu WSL2와 Windows용 Chrome으로 [v0.11.0 DMRG 선택 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/50539666480)와 [공개 ZIP 기본 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51826137613)를 검사했습니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [v0.7.0 Windows 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939791224) · [같은 검사를 다시 실행하는 방법](docs/validation.md#wsl2-확인표)
+GitHub의 Windows Server 가상 머신에서 Ubuntu WSL2와 Windows용 Chrome으로 [v0.11.1 DMRG 선택 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51886235771)와 [공개 ZIP 기본 설치](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/51889787893)를 검사했습니다. 16GB 실물 Windows 10·11 PC에서의 설치와 체감 성능은 아직 확인하지 못했습니다. [v0.7.0 Windows 검증](https://github.com/JMH-Chem/Computer_science_quantum/actions/runs/46939791224) · [같은 검사를 다시 실행하는 방법](docs/validation.md#wsl2-확인표)
 
 ## 첫 계산
 
@@ -218,7 +210,7 @@ uv run python scripts/package_release.py
 ```bash
 uv venv --python 3.12 .venv
 uv pip sync --python .venv/bin/python --require-hashes requirements.lock.txt
-uv pip install --python .venv/bin/python --no-deps quantum_lab-0.11.0-py3-none-any.whl
+uv pip install --python .venv/bin/python --no-deps quantum_lab-0.11.1-py3-none-any.whl
 .venv/bin/quantum-lab serve
 ```
 
@@ -272,6 +264,9 @@ npm --prefix frontend run build
 
 ## 설계와 참고 자료
 
+- [현재 완성 범위와 다음 검증](docs/release-readiness.md) · [다섯 역할의 모의 평가](docs/persona-review.md) · [일반 사용자 이해도 검토](docs/layperson-review.md)
+- [Psi4로 분자 계산 8건 검산](docs/independent-validation.md) · [논문값 비교와 수치 수정](docs/literature-validation.md)
+- [이전 v0.3 검증 기록](docs/acceptance-2026-11-14.md) · [이전 화면의 흡수 스펙트럼과 NTO](docs/images/workspace.png)
 - [기존 계산 프로그램 비교·설계 조사](docs/research.md)
 - [방법론·기저·함수형 및 과학적 해석](docs/methods.md)
 - [구조·API·엔진 추가 방법](docs/architecture.md)

@@ -22,6 +22,7 @@
 | Plotly.js | 과학 차트 | [공식 저장소](https://github.com/plotly/plotly.js), MIT |
 | Lucide React | 설치판과 브라우저 실험의 기능 아이콘 | [Lucide](https://lucide.dev/license), ISC와 Feather 기반 부분의 MIT 고지 |
 | Pretendard Variable 1.3.9 | 필요한 글자를 추출해 LabIntroSans와 QuantumLabSans로 이름을 바꾼 로컬 글꼴 | [원본](https://github.com/orioncactus/pretendard), SIL OFL 1.1. [소개 페이지 고지](../intro/LICENSE.txt)와 [설치판 고지](../frontend/public/FONT-LICENSE.txt)를 유지한다. |
+| Noto Serif CJK KR Bold | 소개 페이지 제목과 프로그램 이름에 필요한 글자를 추출한 LabPlateSerif | [원본](https://github.com/notofonts/noto-cjk/tree/main/Serif), SIL OFL 1.1. [소개 페이지 고지](../intro/LICENSE.txt)와 [설치판 고지](../frontend/public/FONT-LICENSE.txt)를 유지한다. |
 | STO-3G | [브라우저 계산의 수소부터 네온까지의 지수와 수축 계수](../frontend/src/browserLab/integrals.ts) | Hehre, Stewart, Pople, J. Chem. Phys. 51, 2657 (1969). [PySCF 기저 데이터](https://github.com/pyscf/pyscf/blob/v2.15.0/pyscf/gto/basis/sto-3g.dat)의 자릿수를 사용했다. |
 
 독립 HTML은 [빌드 스크립트](../frontend/scripts/build-guide.mjs)가 React, React DOM, Scheduler, Lucide React와 글꼴의 고지를 문서에 넣는다.
