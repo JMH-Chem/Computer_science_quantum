@@ -4,7 +4,7 @@ import { EmissionResults } from "./Emission";
 import { PopulationResults } from "./Population";
 import { useMemo, useState } from "react";
 import type { Data } from "plotly.js";
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 import { PeriodicResults, ScanResults, TstResults } from "./ScienceResults";
 import Viewer from "./Viewer";
 import {
@@ -208,7 +208,12 @@ function IrcPaths({
           name: directionNames[path.direction],
           x: path.points.map((point) => point.step),
           y: path.points.map((point) => point.relative_energy_hartree),
-          line: { color: path.direction === "forward" ? "#285f8f" : "#ad6546" },
+          line: {
+            color:
+              path.direction === "forward"
+                ? plotColors.primary
+                : plotColors.secondary,
+          },
         })),
     [paths],
   );
@@ -481,7 +486,7 @@ function DynamicsResults({
         mode: "lines+markers",
         x: frames.map((frame) => frame.time_fs),
         y: frames.map((frame) => frame.energy_hartree),
-        line: { color: "#285f8f" },
+        line: { color: plotColors.primary },
       },
     ],
     [frames],

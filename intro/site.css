@@ -188,6 +188,7 @@ nav a[aria-current]::after {
   background: currentColor;
 }
 .github {
+  white-space: nowrap;
   gap: 7px;
   min-height: 44px;
 }
@@ -720,7 +721,9 @@ body:has(dialog[open]) {
 .commands pre {
   margin: 0;
   flex: 1;
-  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
   font: 14px/1.8 var(--mono);
 }
 .commands button {
@@ -789,7 +792,7 @@ p code {
 }
 .lab-actions,
 .lab-foot {
-  width: min(92%, 1136px);
+  width: min(90%, 1160px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1119,6 +1122,15 @@ footer .brand img {
   }
 }
 @media (max-width: 510px) {
+  .commands {
+    flex-direction: column;
+  }
+  .commands pre {
+    width: 100%;
+  }
+  .commands button {
+    align-self: flex-end;
+  }
   .bar {
     gap: 10px;
   }
@@ -1180,6 +1192,12 @@ footer .brand img {
   }
 }
 @media (max-width: 370px) {
+  .bar .brand {
+    font-size: 18px;
+  }
+  .bar {
+    gap: 7px;
+  }
   .lead .actions {
     gap: 14px;
   }

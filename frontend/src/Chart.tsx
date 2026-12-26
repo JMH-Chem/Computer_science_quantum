@@ -4,6 +4,14 @@ import Plotly from "plotly.js-dist-min";
 
 const emptyLayout: Partial<Layout> = {};
 
+// Keep paired series consistent across calculations and saved charts.
+export const plotColors = {
+  primary: "#23667a",
+  area: "rgba(35,102,122,.08)",
+  secondary: "#ac4926",
+  grid: "#deded5",
+};
+
 export default function Chart({
   data,
   title,
@@ -42,18 +50,26 @@ export default function Chart({
         : undefined,
       xaxis: {
         title: { text: xTitle },
-        gridcolor: "#deded5",
+        gridcolor: plotColors.grid,
         zerolinecolor: "#9a9e94",
         tickfont: { size: 11 },
         automargin: true,
       },
       yaxis: {
         title: { text: yTitle },
-        gridcolor: "#deded5",
+        gridcolor: plotColors.grid,
         zerolinecolor: "#9a9e94",
         tickfont: { size: 11 },
         automargin: true,
       },
+      colorway: [
+        plotColors.primary,
+        plotColors.secondary,
+        "#5a7441",
+        "#765777",
+        "#986916",
+        "#44545f",
+      ],
       showlegend: false,
       hovermode: "closest",
       hoverlabel: {

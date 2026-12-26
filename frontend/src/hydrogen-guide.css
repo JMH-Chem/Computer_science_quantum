@@ -264,6 +264,9 @@
   align-items: stretch;
   gap: 15px;
 }
+.trial-source {
+  display: contents;
+}
 .trial-card > * {
   flex: none;
 }
@@ -692,6 +695,35 @@
   .trial-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+  }
+  /* Keep the live diagram beside the controls in the narrow reading order. */
+  .trial-molecule {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    reading-flow: flex-visual;
+    padding-block: 16px;
+    border-top: 1px solid var(--guide-ink);
+  }
+  .trial-molecule > .trial-card {
+    display: contents;
+  }
+  .trial-source {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    order: -2;
+  }
+  .trial-molecule .trial-model {
+    order: -1;
+  }
+  .trial-molecule .trial-model > svg {
+    height: clamp(142px, 39vw, 196px);
+  }
+  .trial-molecule .trial-model > .trial-icon {
+    bottom: 6px;
+    right: 6px;
   }
   .trial-tabs {
     width: 100%;

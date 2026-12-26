@@ -2,11 +2,9 @@ import { basisSummary } from "./convergence";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
-  Atom,
   Check,
   ChevronRight,
   CircleHelp,
-  Layers3,
   Search,
   SlidersHorizontal,
   X,
@@ -247,11 +245,11 @@ export function ExampleFinder({
                   onChoose(ex.spec);
                 }}
               >
-                {ex.spec.domain === "molecule" ? <Atom /> : <Layers3 />}
                 <span>
                   <b>{ex.title}</b>
                   <small>{ex.description}</small>
                   <em>
+                    {ex.spec.domain === "molecule" ? "분자" : "결정"} ·{" "}
                     {taskLabels[ex.spec.task]} ·{" "}
                     {ex.spec.crystal_engine === "espresso"
                       ? "Quantum ESPRESSO"

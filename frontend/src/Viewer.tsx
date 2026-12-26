@@ -7,7 +7,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { measureGeometry } from "./measureGeometry";
+import { measureGeometry, molecularPlaneAngles } from "./measureGeometry";
 import { xyzText } from "./types";
 import type { Atom } from "./types";
 import GeometryMeasurement from "./GeometryMeasurement";
@@ -58,7 +58,7 @@ export default function Viewer({
   const host = useRef<HTMLDivElement>(null),
     view = useRef<ViewerInstance | null>(null),
     lastGeometry = useRef(""),
-    initialView = useRef<number[] | null>(null),
+    lastSpecies = useRef(""),
     lastReset = useRef(0);
   const [error, setError] = useState(""),
     [repeat, setRepeat] = useState(1),
@@ -113,7 +113,7 @@ export default function Viewer({
         });
         view.current = owned;
         lastGeometry.current = "";
-        initialView.current = null;
+        lastSpecies.current = "";
         observer = new ResizeObserver(() => {
           owned?.resize();
           owned?.render();
@@ -269,14 +269,28 @@ export default function Viewer({
       }
       if (sameGeometry) viewer.setView(saved);
       else {
-        if (parsed.reset !== lastReset.current && initialView.current)
-          viewer.setView(initialView.current);
+        const species =
+          (lattice ? "cell:" : "molecule:") +
+          parsed.atoms.map((atom) => atom.symbol).join(",");
+        // A scan or trajectory retains the user's camera. Only a different
+        // composition or an explicit reset needs a fresh orientation.
+        const orient =
+          lastSpecies.current !== species || parsed.reset !== lastReset.current;
+        if (orient) viewer.setView([0, 0, 0, 0, 0, 0, 0, 1]);
         viewer.zoomTo();
-        // zoomTo keeps the camera quaternion. Apply the initial angle once so
-        // stepping through a scan does not accumulate a new rotation each time.
-        if (!lastGeometry.current) {
-          viewer.rotate(60, "y");
-          viewer.rotate(18, "x");
+        if (orient) {
+          if (!lattice && points.length === 3) {
+            const [x, y, z] = molecularPlaneAngles(
+              points.map((atom) => atom.position),
+            );
+            viewer.rotate(x, "x");
+            viewer.rotate(y, "y");
+            viewer.rotate(z, "z");
+          } else {
+            viewer.rotate(60, "y");
+            viewer.rotate(18, "x");
+          }
+          lastSpecies.current = species;
         }
         // 3Dmol enforces a minimum scene extent, leaving small diatomics
         // barely visible. Keep the normal fit for long and periodic systems.
@@ -284,9 +298,15 @@ export default function Viewer({
           atomDistance === null
             ? null
             : Math.min(4.6, Math.max(1.8, 7.5 / (atomDistance + 0.9)));
-        viewer.zoom(pairZoom ?? (parsed.atoms.length <= 3 ? 1.8 : 1.3));
+        viewer.zoom(
+          pairZoom ??
+            (!lattice && points.length === 3
+              ? 2.1
+              : parsed.atoms.length <= 3
+                ? 1.8
+                : 1.3),
+        );
       }
-      if (!initialView.current) initialView.current = viewer.getView();
       lastReset.current = parsed.reset;
       viewer.render();
       if (animateMode && displacement && !lattice)

@@ -43,7 +43,7 @@ function WaterIcon({ angle }: { angle: number }) {
   return (
     <svg className="water-icon" viewBox="0 0 62 40" aria-hidden="true">
       <path
-        d={`M${31 - dx} ${24 - dy}L31 24L${31 + dx} ${24 - dy}`}
+        d={`M${31 - dx} ${16 + dy}L31 16L${31 + dx} ${16 + dy}`}
         stroke="#6d7069"
         strokeWidth="4"
         fill="none"
@@ -52,13 +52,13 @@ function WaterIcon({ angle }: { angle: number }) {
         <circle
           key={sign}
           cx={31 + sign * dx}
-          cy={24 - dy}
+          cy={16 + dy}
           r="6.5"
           fill="#fffefa"
           stroke="#6d7069"
         />
       ))}
-      <circle cx="31" cy="24" r="9" fill="#c04323" />
+      <circle cx="31" cy="16" r="9" fill="#c04323" />
     </svg>
   );
 }
@@ -479,21 +479,23 @@ export default function MoleculeLab({
           초기화
         </button>
       </div>
-      <div className="trial-grid">
+      <div className="trial-grid trial-molecule">
         <section className="trial-card">
-          <label htmlFor={id + "-preset"}>분자 예시</label>
-          <select
-            id={id + "-preset"}
-            value={index}
-            onChange={(e) => load(Number(e.target.value))}
-          >
-            {examples.map((ex, i) => (
-              <option value={i} key={i}>
-                {ex.title}
-              </option>
-            ))}
-            <option value={-1}>직접 입력</option>
-          </select>
+          <div className="trial-source">
+            <label htmlFor={id + "-preset"}>분자 예시</label>
+            <select
+              id={id + "-preset"}
+              value={index}
+              onChange={(e) => load(Number(e.target.value))}
+            >
+              {examples.map((ex, i) => (
+                <option value={i} key={i}>
+                  {ex.title}
+                </option>
+              ))}
+              <option value={-1}>직접 입력</option>
+            </select>
+          </div>
           {backup && (
             <button
               type="button"
@@ -520,7 +522,8 @@ export default function MoleculeLab({
                   >
                     <WaterIcon angle={a} />
                     <span>
-                      {a}°<small>{a === 180 ? "일자로 펴기" : "굽은 물"}</small>
+                      {a}°
+                      <small>{a === 180 ? "일자로 펴기" : "굽은 구조"}</small>
                     </span>
                   </button>
                 ))}
@@ -637,7 +640,11 @@ export default function MoleculeLab({
           </div>
           {parsed.ok ? (
             <>
-              <Model atoms={parsed.atoms} />
+              <Model
+                key={index}
+                atoms={parsed.atoms}
+                waterAngle={index === 0 ? water?.angle : undefined}
+              />
               <p className="trial-center">
                 원자 {parsed.atoms.length}개 · 전자 {parsed.electrons}개 · 기저
                 함수 {parsed.count}개

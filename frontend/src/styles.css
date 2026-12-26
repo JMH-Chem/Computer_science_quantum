@@ -20,11 +20,12 @@
   --accent: #ad391b;
   --accent-hover: #902d13;
   --border: #cfcec3;
-  --field-border: #a3a59b;
+  --field-border: #85897e;
   --surface: #fffefa;
   --paper: #f8f7f1;
   --soft: #f7ebe4;
   --deep: #ecebe3;
+  --plot-primary: #23667a;
   --plot-secondary: #ac4926;
   --warning: #85551d;
   --header: var(--paper);
@@ -572,10 +573,40 @@ h1 {
 }
 .heading-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px 20px;
   flex-wrap: wrap;
-  max-width: 62%;
+  max-width: 72%;
+}
+.job-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.app-shell .job-tools .secondary-button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 3px 0;
+  color: var(--ink);
+  font-weight: 570;
+}
+.app-shell .job-tools .secondary-button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.app-shell .job-files .secondary-button {
+  color: var(--accent);
+}
+@media (min-width: 1360px) {
+  .job-files {
+    border-inline-start: 1px solid var(--border);
+    padding-inline-start: 20px;
+  }
 }
 .secondary-button {
   display: inline-flex;
@@ -672,7 +703,7 @@ h1 {
 .running,
 .status-value.running,
 .queued {
-  color: #23667a;
+  color: var(--plot-primary);
 }
 .unconverged,
 .interrupted {
@@ -1283,7 +1314,7 @@ h2 {
   left: 45px;
   right: 50px;
   height: 2px;
-  background: var(--accent);
+  background: var(--plot-primary);
 }
 .state-line > span {
   position: absolute;
@@ -1302,7 +1333,7 @@ h2 {
 }
 .state-line.ground {
   bottom: 45px;
-  background: var(--accent);
+  background: var(--plot-primary);
 }
 .state-line.excited {
   background: var(--plot-secondary);
@@ -1703,14 +1734,23 @@ td:not(:first-child) {
   .volume-title > small {
     display: none;
   }
-  .heading-actions {
-    max-width: 56%;
-  }
+
   .iteration-readout {
     padding: 10px 14px;
   }
   .overview-steps {
     gap: 20px;
+  }
+}
+@media (min-width: 1001px) and (max-width: 1359px) {
+  .heading-actions {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    max-width: 60%;
+  }
+  .job-tools {
+    justify-content: flex-end;
   }
 }
 @media (max-width: 1060px) {
@@ -1758,6 +1798,7 @@ td:not(:first-child) {
   .heading-actions {
     max-width: none;
     justify-content: flex-start;
+    gap: 0 24px;
   }
   .molecule-viewer {
     height: 290px;
@@ -1902,6 +1943,27 @@ td:not(:first-child) {
   }
   .lesson-grid {
     padding: 3px 17px 20px;
+  }
+}
+@media (max-width: 640px) {
+  .heading-actions:has(.job-tools) {
+    width: 100%;
+    display: block;
+  }
+  .job-tools {
+    justify-content: space-between;
+    gap: 3px 10px;
+  }
+  .job-tools + .job-tools {
+    border-top: 1px solid var(--border);
+  }
+  .app-shell .job-tools .secondary-button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  .job-tools .secondary-button svg {
+    display: none;
   }
 }
 @media (max-width: 480px) {

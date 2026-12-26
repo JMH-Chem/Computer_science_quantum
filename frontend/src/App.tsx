@@ -18,7 +18,7 @@ import {
   Layers3,
   LoaderCircle,
   Maximize2,
-  Play,
+  Copy,
   Radio,
   Square,
   X,
@@ -51,7 +51,7 @@ import {
   Learn,
   Orbitals,
 } from "./Results";
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 import {
   CorrelationResults,
   EOMResults,
@@ -834,59 +834,73 @@ export default function App() {
                 </h1>
               </div>
               <div className="heading-actions">
-                {!expert && <Glossary />}
-                {job && (
+                {job ? (
                   <>
-                    <button
-                      className="secondary-button"
-                      onClick={() => {
-                        restoreSpec({ ...job.spec });
-                        detachSelectedJob();
-                      }}
+                    <div
+                      className="job-tools"
+                      role="group"
+                      aria-label="계산 도구"
                     >
-                      <Play size={13} />
-                      조건 복사
-                    </button>
-                    <a
-                      className="secondary-button"
-                      href={`/api/jobs/${job.id}/export?format=json`}
-                      title={`${job.spec.name} · ${job.id} 결과 저장`}
-                      download
-                    >
-                      <ArrowDownToLine size={14} />
-                      결과 저장 · JSON
-                    </a>
-                    {reusableStructure && (
+                      {!expert && <Glossary />}
                       <button
                         className="secondary-button"
-                        onClick={() =>
-                          prepareStoredStructure(
-                            reusableStructure.geometry,
-                            reusableStructure.name,
-                          )
-                        }
+                        onClick={() => {
+                          restoreSpec({ ...job.spec });
+                          detachSelectedJob();
+                        }}
                       >
-                        {reusableStructure.label}
+                        <Copy size={14} />
+                        조건 복사
                       </button>
-                    )}
-                    <a
-                      className="secondary-button"
-                      href={`/api/jobs/${job.id}/report`}
-                      target="_blank"
-                      rel="noreferrer"
+                      {reusableStructure && (
+                        <button
+                          className="secondary-button"
+                          onClick={() =>
+                            prepareStoredStructure(
+                              reusableStructure.geometry,
+                              reusableStructure.name,
+                            )
+                          }
+                        >
+                          {reusableStructure.label}
+                        </button>
+                      )}
+                    </div>
+                    <div
+                      className="job-tools job-files"
+                      role="group"
+                      aria-label="결과 파일"
                     >
-                      계산 보고서
-                    </a>
-                    {TERMINAL.has(job.status) && (
                       <a
                         className="secondary-button"
-                        href={`/api/jobs/${job.id}/bundle`}
+                        href={`/api/jobs/${job.id}/export?format=json`}
+                        title={`${job.spec.name} · ${job.id} 결과 저장`}
                         download
                       >
-                        재현 자료 ZIP
+                        <ArrowDownToLine size={14} />
+                        결과 저장 · JSON
                       </a>
-                    )}
+                      <a
+                        className="secondary-button"
+                        href={`/api/jobs/${job.id}/report`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        계산 보고서
+                      </a>
+                      {TERMINAL.has(job.status) && (
+                        <a
+                          className="secondary-button"
+                          href={`/api/jobs/${job.id}/bundle`}
+                          download
+                        >
+                          재현 자료 ZIP
+                        </a>
+                      )}
+                    </div>
                   </>
+                ) : (
+                  !expert && <Glossary />
                 )}
               </div>
             </div>
@@ -1486,7 +1500,7 @@ export default function App() {
                               y: optimization.map((s) => s.energy_hartree),
                               type: "scatter",
                               mode: "lines+markers",
-                              line: { color: "#285f8f" },
+                              line: { color: plotColors.primary },
                             },
                           ]}
                           xTitle="구조 최적화 단계 (시간 아님)"

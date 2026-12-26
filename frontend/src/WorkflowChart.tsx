@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Info } from "lucide-react";
 import type { Data } from "plotly.js";
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 import type { Result } from "./types";
 
 // These jobs have multiple electronic energies. Avoid presenting one of
@@ -270,8 +270,10 @@ export default function WorkflowChart({ result }: { result: Result }) {
       marker: {
         color:
           threshold == null
-            ? "#23667a"
-            : values.map((v) => (v > threshold ? "#995020" : "#23667a")),
+            ? plotColors.primary
+            : values.map((v) =>
+                v > threshold ? "#995020" : plotColors.primary,
+              ),
       },
       hovertemplate: "%{x} · %{y:.7g} " + unit + "<extra></extra>",
     },
@@ -300,7 +302,7 @@ export default function WorkflowChart({ result }: { result: Result }) {
                   title: { text: unit },
                   automargin: true,
                   range: [0, Math.max(threshold, ...values) * 1.12],
-                  gridcolor: "#deded5",
+                  gridcolor: plotColors.grid,
                 },
               }),
           bargap: 0.45,
@@ -315,7 +317,7 @@ export default function WorkflowChart({ result }: { result: Result }) {
                     x1: 1,
                     y0: threshold,
                     y1: threshold,
-                    line: { color: "#23667a", dash: "dot", width: 2 },
+                    line: { color: plotColors.primary, dash: "dot", width: 2 },
                   },
                 ],
         }}

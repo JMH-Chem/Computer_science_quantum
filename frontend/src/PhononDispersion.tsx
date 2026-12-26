@@ -1,4 +1,4 @@
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 import type { Spec } from "./types";
 
 export interface PhononDispersion {
@@ -132,7 +132,10 @@ export function PhononDispersionResults({
           type: "scatter",
           mode: "lines",
           connectgaps: false,
-          line: { color: j < 3 ? "#096a68" : "#9e501e", width: 1.6 },
+          line: {
+            color: j < 3 ? plotColors.primary : plotColors.secondary,
+            width: 1.6,
+          },
           text: dispersion.q_fractional.flatMap((q, i) => {
             const label = "q = (" + q.map((v) => v.toFixed(3)).join(", ") + ")";
             return breaks.includes(i) ? ["", label] : [label];
@@ -144,7 +147,7 @@ export function PhononDispersionResults({
             tickvals: labels.map((t) => t.distance),
             ticktext: labels.map((t) => t.label),
             automargin: true,
-            gridcolor: "#e4e7e7",
+            gridcolor: plotColors.grid,
           },
         }}
       />
@@ -181,7 +184,7 @@ export function PhononDispersionResults({
             type: "scatter",
             mode: "lines",
             fill: "tozeroy",
-            line: { color: "#096a68" },
+            line: { color: plotColors.primary },
           },
         ]}
       />

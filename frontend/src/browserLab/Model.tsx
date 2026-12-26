@@ -34,14 +34,21 @@ const highlights = [
 export function Model({
   atoms,
   bondLength,
+  waterAngle,
   onDistance,
 }: {
   onDistance?: (distance: number) => void;
   atoms: Center[];
   bondLength?: number;
+  waterAngle?: number;
 }) {
   const id = useId();
-  const [angle, setAngle] = useState([0.54, -0.32]);
+  // The water preset lies in XZ. Face its plane to keep the displayed
+  // H–O–H angle true until the user rotates the model.
+  const home = waterAngle !== undefined ? [0, Math.PI] : [0.54, -0.32];
+  const [angle, setAngle] = useState(home);
+  const showAngle =
+    waterAngle !== undefined && angle[0] === 0 && angle[1] === Math.PI;
   const drag = useRef<{
     x: number;
     y: number;
@@ -56,13 +63,28 @@ export function Model({
     ...atoms.map((a) => Math.hypot(...a.position.map((v, i) => v - center[i]))),
   );
   const fixed = bondLength !== undefined;
-  const points = atoms.map(({ position, symbol }, i) => {
+  const projection = atoms.map(({ position, symbol }, i) => {
     const [x, y, z] = position.map((v, k) => v - center[k]);
     const [a, b] = angle;
     const px = x * Math.cos(a) + y * Math.sin(a);
     const py = y * Math.cos(a) - x * Math.sin(a);
     const depth = py * Math.cos(b) - z * Math.sin(b);
-    const scale = 70 / radius;
+    return {
+      symbol,
+      i,
+      px,
+      depth,
+      vertical: z * Math.cos(b) + py * Math.sin(b),
+    };
+  });
+  const scale =
+    waterAngle === undefined
+      ? 70 / radius
+      : Math.min(
+          86,
+          76 / Math.max(...projection.map((p) => Math.abs(p.vertical)), 0.1),
+        );
+  const points = projection.map(({ i, symbol, px, depth, vertical }) => {
     return {
       i,
       symbol,
@@ -70,7 +92,7 @@ export function Model({
       x: fixed
         ? 220 + (i === 0 ? -1 : 1) * (12 + bondLength * 52)
         : 220 + px * scale,
-      y: fixed ? 91 : 105 - (z * Math.cos(b) + py * Math.sin(b)) * scale,
+      y: fixed ? 91 : 105 - vertical * scale,
       depth: fixed ? 0 : depth,
       r: fixed
         ? 30
@@ -78,6 +100,9 @@ export function Model({
     };
   });
   const turn = (x: number, y: number) => setAngle(([a, b]) => [a + x, b + y]);
+  const half = ((waterAngle ?? 0) * Math.PI) / 360;
+  const dx = 40 * Math.sin(half),
+    dy = 40 * Math.cos(half);
   const elements = Array.from(new Set(points.map((p) => p.key)));
   return (
     <div className={"trial-model" + (fixed ? " trial-fixed" : "")}>
@@ -89,7 +114,9 @@ export function Model({
             ? "두 수소 원자의 간격을 나타낸 모식도. 원자를 옆으로 끌거나 아래 거리 조절기를 사용하세요."
             : "입력한 원자 " +
               atoms.length +
-              "개의 모형. 드래그하거나 방향키로 회전합니다."
+              "개의 모형. " +
+              (showAngle ? "H–O–H 결합각 " + waterAngle + "°. " : "") +
+              "드래그하거나 방향키로 회전합니다."
         }
         tabIndex={fixed ? undefined : 0}
         onPointerDown={(e) => {
@@ -139,7 +166,7 @@ export function Model({
           )
             return;
           e.preventDefault();
-          if (e.key === "Home") setAngle([0.54, -0.32]);
+          if (e.key === "Home") setAngle(home);
           else
             turn(
               e.key === "ArrowLeft" ? -0.23 : e.key === "ArrowRight" ? 0.23 : 0,
@@ -165,6 +192,26 @@ export function Model({
             <circle cx="1.5" cy="1.5" r=".43" fill="#292a26" opacity=".26" />
           </pattern>
         </defs>
+        {showAngle && (
+          <g fill="#922d15">
+            <path
+              d={`M${220 - dx} ${points[0].y + dy}a40 40 0 0 0 ${dx * 2} 0`}
+              fill="none"
+              stroke="#ae391b"
+              strokeWidth="1.4"
+              strokeDasharray="4 3"
+            />
+            <text
+              x="220"
+              y="190"
+              textAnchor="middle"
+              fontSize="18"
+              fontWeight="660"
+            >
+              {waterAngle}°
+            </text>
+          </g>
+        )}
         {points.map((p) =>
           points
             .slice(0, p.i)
@@ -261,7 +308,7 @@ export function Model({
           className="trial-icon"
           type="button"
           aria-label="모형 회전 초기화"
-          onClick={() => setAngle([0.54, -0.32])}
+          onClick={() => setAngle(home)}
         >
           <RotateCcw size={17} />
         </button>

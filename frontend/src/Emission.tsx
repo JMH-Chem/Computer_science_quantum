@@ -1,4 +1,4 @@
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 import { Wavepacket, type WavepacketResult } from "./Wavepacket";
 import type { Spec } from "./types";
 
@@ -246,7 +246,7 @@ function VibronicLines({ spectrum }: { spectrum: Vibronic }) {
             name: "흡수",
             x: spectrum.lines.map((p) => p.absorption_ev),
             y: spectrum.lines.map((p) => p.weight),
-            marker: { color: "#2266a5" },
+            marker: { color: plotColors.primary },
             hovertemplate: "흡수 %{x:.4f} eV · %{y:.5f}<extra></extra>",
           },
           {
@@ -255,7 +255,7 @@ function VibronicLines({ spectrum }: { spectrum: Vibronic }) {
             x: emitted.map((p) => p.emission_ev),
             y: emitted.map((p) => -p.weight),
             customdata: emitted.map((p) => p.weight),
-            marker: { color: "#b04d28" },
+            marker: { color: plotColors.secondary },
             hovertemplate:
               "방출 %{x:.4f} eV · %{customdata:.5f}<extra></extra>",
           },

@@ -1,7 +1,7 @@
 import { QeRelativisticResults } from "./QeRelativistic";
 import { PhononDispersionResults } from "./PhononDispersion";
 import type { ReactNode } from "react";
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 import type { Result, ScanResult, TstResult, VibrationalResult } from "./types";
 
 const number = (n: number | null | undefined, places = 4) =>
@@ -48,7 +48,7 @@ export function ScanResults({
         <div>
           <h2>구속 최적화 · PES 스캔</h2>
           <p>
-            원자 {scan.atom_indices.join("–")}의 {label}를 고정한 결과입니다.
+            원자 {scan.atom_indices.join("–")}의 {label} 값을 고정한 결과입니다.
             상대 에너지의 기준은 수렴한 점 중 가장 낮은 에너지입니다.
           </p>
         </div>
@@ -261,7 +261,7 @@ export function RamanResults({
               width: modes.map(
                 () => Math.max(...modes.map((m) => m.frequency_cm1), 1) * 0.007,
               ),
-              marker: { color: "#226c71" },
+              marker: { color: plotColors.primary },
             },
           ]}
         />

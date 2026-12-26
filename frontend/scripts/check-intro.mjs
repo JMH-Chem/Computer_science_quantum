@@ -129,7 +129,9 @@ try {
   await page.goto(origin + prefix + "/intro/index.html");
   await page.evaluate(() => document.fonts.ready);
   await page.locator(".bar .brand img").evaluate((img) => img.decode());
-  for (const width of [1440, 1024, 810, 768, 390, 320]) {
+  for (const width of [
+    1440, 1101, 1024, 900, 810, 801, 768, 510, 390, 340, 320,
+  ]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -141,6 +143,9 @@ try {
           parseFloat(getComputedStyle(document.querySelector("h1")).lineHeight),
       ),
     ).toBeCloseTo(2, 1);
+    expect(
+      await page.locator(".bar .github").evaluate((link) => link.offsetHeight),
+    ).toBeLessThanOrEqual(44);
   }
   expect(
     await page.locator(".bar .brand").evaluate((el) => el.offsetHeight),
@@ -249,6 +254,10 @@ try {
       `${releases}/download/v${version}/quantum-lab-${version}-linux.zip`,
     );
   }
+  const command = page.locator("#linux .commands pre");
+  expect(
+    await command.evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+  ).toBe(true);
   await page.locator("#linux [data-copy]").click();
   await expect(page.locator("#copy-status")).toContainText("복사했습니다");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(

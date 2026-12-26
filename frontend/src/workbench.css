@@ -271,18 +271,32 @@
   grid-template-columns: minmax(0, 1.19fr) minmax(0, 1fr);
   gap: clamp(20px, 2.4vw, 36px);
 }
+.visual-grid .structure-panel {
+  display: flex;
+  flex-direction: column;
+}
 .is-preview .structure-panel {
   border-radius: 0;
   background: transparent;
   border: 0;
   border-top: 1px solid var(--ink);
-  display: flex;
-  flex-direction: column;
+}
+.structure-panel > .viewer-shell {
+  display: grid;
+  flex: 1 0 auto;
 }
 .is-preview .viewer-shell {
   flex: 1;
   min-height: 330px;
-  display: grid;
+}
+@media (min-width: 1001px) {
+  .workspace:not(.is-preview)
+    .structure-panel
+    > .viewer-shell:not(:fullscreen)
+    > .molecule-viewer {
+    height: auto;
+    min-height: 304px;
+  }
 }
 .is-preview .molecule-viewer {
   height: 100%;
@@ -622,9 +636,6 @@ body:has(.resource-dialog[open]) {
   color: var(--muted);
   word-break: keep-all;
   overflow-wrap: anywhere;
-}
-.resource-example svg:first-child {
-  color: var(--accent);
 }
 .resource-example svg:last-child {
   margin-left: auto;

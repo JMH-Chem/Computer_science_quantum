@@ -547,8 +547,18 @@ function route(initial = false) {
     if (selectedTab) {
       activate(selectedTab);
       const region = selectedTab.closest("section");
-      if (!initial) selectedTab.focus({ preventScroll: true });
-      region.scrollIntoView({ block: "start", behavior: "instant" });
+      const revealTab = () => {
+        if (location.hash !== "#" + id) return;
+        selectedTab.focus({ preventScroll: true });
+        region.scrollIntoView({ block: "start", behavior: "instant" });
+        updateNavigation();
+      };
+      // On a direct link, let native fragment navigation finish first.
+      if (initial && document.readyState !== "complete")
+        addEventListener("load", () => requestAnimationFrame(revealTab), {
+          once: true,
+        });
+      else revealTab();
     } else if ((changed || initial) && id && $(id))
       $(id).scrollIntoView({ block: "start", behavior: "instant" });
     else if (!id && changed) window.scrollTo({ top: 0, behavior: "instant" });

@@ -8,7 +8,7 @@ import {
   TrendingDown,
 } from "lucide-react";
 import type { Data } from "plotly.js";
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 import { downloadCrystalGapCsv } from "./crystalGapCsv";
 import {
   downloadEnergyCsv,
@@ -126,13 +126,16 @@ export function Convergence({
         type: "scatter",
         mode: "lines+markers",
         line: {
-          color: metric === "energy_hartree" ? "#23667a" : "#ac4926",
+          color:
+            metric === "energy_hartree"
+              ? plotColors.primary
+              : plotColors.secondary,
           width: 2,
         },
         marker: {
           size: iterations.map((e) => (e.seq === selected ? 11 : 7)),
           color: iterations.map((e) =>
-            e.seq === selected ? "#ac4926" : "#23667a",
+            e.seq === selected ? plotColors.secondary : plotColors.primary,
           ),
         },
         customdata: iterations.map((e) => [
@@ -185,12 +188,12 @@ export function Convergence({
                 title: { text: "SCF 기록 순서" },
                 tick0: 1,
                 dtick: Math.max(1, Math.ceil(iterations.length / 6)),
-                gridcolor: "#deded5",
+                gridcolor: plotColors.grid,
                 automargin: true,
               },
               yaxis: {
                 type: metric === "energy_hartree" ? "linear" : "log",
-                gridcolor: "#deded5",
+                gridcolor: plotColors.grid,
                 title: { text: yTitle },
                 automargin: true,
               },
@@ -277,7 +280,7 @@ export function Orbitals({ result }: { result: Result | null | undefined }) {
             type: "bar",
             marker: {
               color: values.map((_, i) =>
-                (occ?.[i] ?? 0) > 0 ? "#23667a" : "#ac4926",
+                (occ?.[i] ?? 0) > 0 ? plotColors.primary : plotColors.secondary,
               ),
             },
             customdata: values.map((_, i) => occ?.[i] ?? 0),
@@ -336,9 +339,9 @@ export function Excitations({ result }: { result: Result | null | undefined }) {
         type: "scatter",
         mode: "lines",
         name: broadening === "gaussian" ? "Gaussian" : "Lorentzian",
-        line: { color: "#23667a" },
+        line: { color: plotColors.primary },
         fill: "tozeroy",
-        fillcolor: "rgba(40,95,143,.08)",
+        fillcolor: plotColors.area,
         yaxis: "y2",
       },
       {
@@ -347,7 +350,7 @@ export function Excitations({ result }: { result: Result | null | undefined }) {
         type: "scatter",
         mode: "lines",
         name: "계산된 전이 세기",
-        line: { color: "#ac4926", width: 2 },
+        line: { color: plotColors.secondary, width: 2 },
         hovertemplate: "%{x:.4f} eV<br>f=%{y:.6f}<extra></extra>",
       },
     ];
@@ -542,8 +545,8 @@ export function Bands({ result }: { result: Result | null | undefined }) {
       line: {
         color:
           i < (Number(bands["n_occupied" as keyof typeof bands]) || 4)
-            ? "#23667a"
-            : "#ac4926",
+            ? plotColors.primary
+            : plotColors.secondary,
         width: 1.6,
       },
       hovertemplate: "k경로 %{x:.3f}<br>%{y:.5f} eV<extra></extra>",
@@ -569,13 +572,13 @@ export function Bands({ result }: { result: Result | null | undefined }) {
           xaxis: {
             tickvals: bands.labels.map((l) => l.distance),
             ticktext: bands.labels.map((l) => l.label),
-            gridcolor: "#deded5",
+            gridcolor: plotColors.grid,
             title: { text: "고대칭 k 경로" },
           },
           yaxis: {
             title: { text: "E − VBM / eV" },
-            gridcolor: "#deded5",
-            zerolinecolor: "#ac4926",
+            gridcolor: plotColors.grid,
+            zerolinecolor: plotColors.secondary,
             zerolinewidth: 1.5,
           },
         }}

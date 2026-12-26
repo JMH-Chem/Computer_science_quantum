@@ -13,6 +13,33 @@ function unit(vector: number[]) {
     : null;
 }
 
+// For a three-atom view, lay the longest side horizontally and the third
+// atom above it. This rotates the camera only, never the input geometry.
+// 3Dmol composes model rotations right to left, so return X, Y, Z in that order.
+export function molecularPlaneAngles(points: number[][]) {
+  const [i, j, k] = [
+    [0, 1, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+  ]
+    .map(([a, b, c]) => [
+      a,
+      b,
+      c,
+      Math.hypot(...subtract(points[b], points[a])),
+    ])
+    .sort((a, b) => b[3] - a[3])[0];
+  const [x, y, z] = subtract(points[j], points[i]);
+  const [u, v, w] = subtract(points[k], points[i]);
+  const azimuth = Math.atan2(y, x);
+  const elevation = Math.atan2(z, Math.hypot(x, y));
+  const along = u * Math.cos(azimuth) + v * Math.sin(azimuth);
+  const up = v * Math.cos(azimuth) - u * Math.sin(azimuth);
+  const depth = w * Math.cos(elevation) - along * Math.sin(elevation);
+  const tilt = Math.hypot(depth, up) < 1e-10 ? 0 : -Math.atan2(depth, up);
+  return [tilt, elevation, -azimuth].map((angle) => (angle * 180) / Math.PI);
+}
+
 // Positions are in Å. For A–B–C–D, rotate from the ABC to the BCD plane
 // about B→C, using the same signed torsion convention as RDKit.
 export function measureGeometry(points: number[][]): number | null {

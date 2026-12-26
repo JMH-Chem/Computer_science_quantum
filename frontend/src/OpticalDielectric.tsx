@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 
 export interface OpticalDielectric {
   energy_ev: number[];
@@ -76,7 +76,7 @@ export function OpticalDielectricResults({
             name: "ε₁ 실수부",
             mode: "lines",
             type: "scatter",
-            line: { color: "#235d85" },
+            line: { color: plotColors.primary },
           },
           {
             x: data.energy_ev,
@@ -84,7 +84,7 @@ export function OpticalDielectricResults({
             name: "ε₂ 허수부",
             mode: "lines",
             type: "scatter",
-            line: { color: "#a45d28" },
+            line: { color: plotColors.secondary },
           },
         ]}
         layout={{ showlegend: true, legend: { orientation: "h", y: 1.15 } }}

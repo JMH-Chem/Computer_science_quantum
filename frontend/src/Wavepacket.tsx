@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 
 export interface WavepacketResult {
   r_angstrom: number[];
@@ -70,7 +70,7 @@ export function Wavepacket({ packet }: { packet: WavepacketResult }) {
             x: packet.r_angstrom,
             y: packet.density_per_angstrom[frame],
             fill: "tozeroy",
-            line: { color: "#2266a5" },
+            line: { color: plotColors.primary },
             hovertemplate: "%{x:.3f} Å · %{y:.4f} Å⁻¹<extra></extra>",
           },
         ]}
@@ -85,7 +85,7 @@ export function Wavepacket({ packet }: { packet: WavepacketResult }) {
             name: "아래 상태",
             x: packet.time_fs,
             y: packet.lower_population.map((p) => p * 100),
-            line: { color: "#b04d28" },
+            line: { color: plotColors.secondary },
             hovertemplate: "%{x:.2f} fs · %{y:.6f}%<extra></extra>",
           },
           {
@@ -110,7 +110,9 @@ export function Wavepacket({ packet }: { packet: WavepacketResult }) {
             name: index === 0 ? "X ¹Σ⁺" : "A ¹Σ⁺",
             x: packet.r_angstrom,
             y: packet.potential_ev.map((p) => p[index]),
-            line: { color: index === 0 ? "#b04d28" : "#2266a5" },
+            line: {
+              color: index === 0 ? plotColors.secondary : plotColors.primary,
+            },
           }))}
         />
         <p>

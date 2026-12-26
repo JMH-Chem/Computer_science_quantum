@@ -20,7 +20,7 @@ import {
   Square,
 } from "lucide-react";
 import type { Data } from "plotly.js";
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 import Viewer from "./Viewer";
 import { api } from "./api";
 import { statusLabels, TERMINAL } from "./types";
@@ -576,7 +576,9 @@ export default function ExperimentLab({
         connectgaps: false,
         line: {
           color:
-            metric === "time" || metric === "memory" ? "#ac4926" : "#23667a",
+            metric === "time" || metric === "memory"
+              ? plotColors.secondary
+              : plotColors.primary,
           width: 2,
         },
         marker: {

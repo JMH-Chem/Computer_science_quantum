@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDownToLine, Pause, Play } from "lucide-react";
 import type { Data } from "plotly.js";
-import Chart from "./Chart";
+import Chart, { plotColors } from "./Chart";
 import { ProjectedDOSResults } from "./ProjectedDOS";
 import { OpticalDielectricResults } from "./OpticalDielectric";
 import { RamanResults } from "./ScienceResults";
@@ -117,7 +117,7 @@ export function CorrelationResults({
         y: iterations.map((entry) => entry.energy_hartree),
         type: "scatter",
         mode: "lines+markers",
-        line: { color: "#ad6546" },
+        line: { color: plotColors.secondary },
         connectgaps: false,
       },
     ],
@@ -270,14 +270,14 @@ export function MolecularPropertyResults({
               y: properties.mulliken_charges,
               name: "Mulliken",
               type: "bar",
-              marker: { color: "#285f8f" },
+              marker: { color: plotColors.primary },
             },
             {
               x: atoms.map((atom, index) => `${atom.symbol}${index + 1}`),
               y: properties.lowdin_charges,
               name: "Löwdin",
               type: "bar",
-              marker: { color: "#ad6546" },
+              marker: { color: plotColors.secondary },
             },
           ]
         : [],
@@ -412,8 +412,8 @@ export function VibrationalResults({
         type: "scatter",
         mode: "lines",
         fill: "tozeroy",
-        line: { color: "#285f8f" },
-        fillcolor: "rgba(40,95,143,0.08)",
+        line: { color: plotColors.primary },
+        fillcolor: plotColors.area,
       },
     ];
   }, [vibrations, width]);
@@ -761,7 +761,7 @@ export function MaterialResults({
         name: "전체 상태",
         type: "scatter",
         mode: "lines",
-        line: { color: "#ad6546" },
+        line: { color: plotColors.secondary },
       },
       {
         x: energy,
@@ -770,8 +770,8 @@ export function MaterialResults({
         type: "scatter",
         mode: "lines",
         fill: "tozeroy",
-        line: { color: "#285f8f" },
-        fillcolor: "rgba(40,95,143,0.08)",
+        line: { color: plotColors.primary },
+        fillcolor: plotColors.area,
       },
     ];
   }, [dos, focused, upperEdge]);
@@ -1045,7 +1045,7 @@ export function EOMResults({
                 y: [state.energy_ev, state.energy_ev],
                 type: "scatter",
                 mode: "lines",
-                line: { color: "#ad6546", width: 2 },
+                line: { color: plotColors.secondary, width: 2 },
                 text: [`S${state.state}`, `S${state.state}`],
                 hovertemplate: `S${state.state}: %{y:.6f} eV<extra></extra>`,
               })),

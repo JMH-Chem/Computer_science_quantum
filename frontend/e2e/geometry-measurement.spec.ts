@@ -1,4 +1,55 @@
 import { expect, test } from "@playwright/test";
+import { molecularPlaneAngles } from "../src/measureGeometry";
+
+test("triatomic camera shows true distances in tilted and linear geometries", () => {
+  for (const positions of [
+    [
+      [1, 2, 3],
+      [1, 3.2, 3.7],
+      [1, 0.8, 3.7],
+    ],
+    [
+      [0.25, 1, 0],
+      [0.5, 0, 1],
+      [2, 1, 3],
+    ],
+    [
+      [0, 0, -1.16],
+      [0, 0, 0],
+      [0, 0, 1.16],
+    ],
+    [
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+    ],
+  ]) {
+    const original = structuredClone(positions);
+    const [a, b, c] = molecularPlaneAngles(positions).map(
+      (deg) => (deg * Math.PI) / 180,
+    );
+    // Apply the camera rotations to test the 2D projection independently.
+    const xy = positions.map(([x, y, z]) => {
+      const u = x * Math.cos(c) - y * Math.sin(c);
+      const v = x * Math.sin(c) + y * Math.cos(c);
+      const w = z * Math.cos(b) - u * Math.sin(b);
+      return [
+        u * Math.cos(b) + z * Math.sin(b),
+        v * Math.cos(a) - w * Math.sin(a),
+      ];
+    });
+    for (const [i, j] of [
+      [0, 1],
+      [1, 2],
+      [2, 0],
+    ]) {
+      const distance = (points: number[][]) =>
+        Math.hypot(...points[i].map((n, k) => n - points[j][k]));
+      expect(distance(xy)).toBeCloseTo(distance(original), 10);
+    }
+    expect(positions).toEqual(original);
+  }
+});
 
 test("measures molecular geometry by picking atoms and by number as coordinates change", async ({
   page,

@@ -53,11 +53,22 @@ test("water measurements survive edits, compare only matching species and export
   const run = page.getByRole("button", { name: "분자 에너지 계산하기" });
   await run.click();
   await expect(page.getByTestId("molecule-dipole")).toHaveText("1.7259 D");
+  const drawing = page.getByRole("img", { name: /입력한 원자 3개의 모형/ });
+  await expect(drawing).toHaveAccessibleName(/결합각 104\.5°/);
+  const slider = page.getByRole("slider", { name: "물 분자 결합각" });
+  expect((await drawing.boundingBox())!.y).toBeLessThan(
+    (await slider.boundingBox())!.y,
+  );
+  await drawing.press("ArrowRight");
+  await expect(drawing).not.toHaveAccessibleName(/결합각/);
+  await drawing.press("Home");
+  await expect(drawing).toHaveAccessibleName(/결합각 104\.5°/);
   const bent = await save(page, "계산 결과 JSON 저장");
   await page.getByRole("button", { name: "180°로 펴서 비교 계산" }).click();
   const change = page.getByTestId("measurement-change");
   await expect(change).toContainText("1.7259 → 0.0000 D");
   await expect(change).toContainText("+294.161 kJ/mol");
+  await expect(drawing).toHaveAccessibleName(/결합각 180°/);
   const straight = await save(page, "계산 결과 JSON 저장");
   expect(straight.name).not.toBe(bent.name);
   expect(JSON.parse(straight.text)).toMatchObject({
