@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Quantum Lab · 브라우저에서 여는 계산화학 실험실</title>
+    <title>Quantum Lab · 분자와 결정으로 배우는 계산화학</title>
     <meta
       name="description"
       content="분자 구조부터 전자 상태, 결정의 물성까지 내 컴퓨터에서 계산하는 Quantum Lab. 설치 없이 수소 분자부터 탐구해 보세요."
@@ -15,6 +15,13 @@
       type="font/woff2"
       crossorigin
       href="lab.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="plate.woff2"
     />
     <link rel="stylesheet" href="site.css" />
     <script defer src="molecules.js"></script>
@@ -47,11 +54,11 @@
           ><img src="logo.svg" alt="" width="39" height="39" />Quantum Lab</a
         >
         <nav id="nav" aria-label="주 메뉴">
-          <a href="#features">주요 기능</a>
+          <a href="#features">계산 분야</a>
           <a href="#screens">사용법</a>
           <a href="#try">빠른 체험</a>
           <a href="#start">설치 안내</a>
-          <a href="#checks">검증과 질문</a>
+          <a href="#checks">검증과 FAQ</a>
         </nav>
         <a
           class="github"
@@ -76,47 +83,52 @@
         <section class="hero">
           <div class="wrap split">
             <div class="lead">
-              <span class="version"><i></i> Quantum Lab v0.11.0</span>
-              <h1>브라우저에서 여는<br /><em>계산화학 실험실</em></h1>
+              <h1>분자와 결정으로<br />배우는 계산화학</h1>
               <p>
-                분자 구조부터 전자 상태, 결정의 물성까지.<br />내 컴퓨터에서
-                직접 계산하고 3D로 살펴보세요.
+                두 원자 사이의 거리를 바꾸면 에너지는 어떻게 달라질까요?
+                브라우저에서 수소 분자로 첫 계산을 해 보세요.
               </p>
               <div class="actions">
                 <a class="button primary" href="#try-hydrogen"
-                  ><svg aria-hidden="true" viewBox="0 0 24 24">
-                    <path d="M6 4v16l13-8Z" fill="none" /></svg
-                  >설치 없이 수소 계산</a
-                >
+                  >수소 실험 시작<svg aria-hidden="true">
+                    <use href="#right" /></svg
+                ></a>
                 <a
                   class="button"
-                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.1/quantum-lab-0.11.1-linux.zip"
                   download
-                  ><svg aria-hidden="true"><use href="#download" /></svg>설치판
-                  ZIP</a
-                >
+                  >설치판 다운로드<svg aria-hidden="true">
+                    <use href="#download" /></svg
+                ></a>
               </div>
               <p class="download-info">
-                Linux x86-64 · Windows WSL2 · 2.75 MB &nbsp;
-                <a href="#start">설치 방법</a>
+                <span class="version">Quantum Lab v0.11.1</span>
+                <a href="#start">Linux · Windows WSL2 설치 방법</a>
               </p>
             </div>
             <div class="model">
-              <div class="orbit" aria-hidden="true"></div>
-              <canvas
-                id="molecule"
-                width="1080"
-                height="800"
-                tabindex="0"
-                aria-label="카페인 분자 모형. 드래그하거나 방향키로 회전하고 Home 키로 초기화하세요."
-              ></canvas>
+              <div class="plate">
+                <canvas
+                  id="molecule"
+                  width="1080"
+                  height="800"
+                  tabindex="0"
+                  aria-label="카페인 분자 모형. 드래그하거나 방향키로 회전하고 Home 키로 초기화하세요."
+                ></canvas>
+                <div
+                  id="legend"
+                  role="group"
+                  aria-label="원소별로 강조하기"
+                ></div>
+              </div>
               <div class="controls">
-                <button id="prev" aria-label="이전 분자">
-                  <svg aria-hidden="true"><use href="#next" /></svg>
-                </button>
+                <span id="figure" aria-hidden="true">01 / 03</span>
                 <span aria-live="polite" id="name"
                   >카페인 <b>C₈H₁₀N₄O₂</b></span
                 >
+                <button id="prev" aria-label="이전 분자">
+                  <svg aria-hidden="true"><use href="#next" /></svg>
+                </button>
                 <button id="nextModel" aria-label="다음 분자">
                   <svg aria-hidden="true"><use href="#next" /></svg>
                 </button>
@@ -132,19 +144,15 @@
                   </svg>
                 </button>
               </div>
-              <p id="model-tip" aria-live="polite"></p>
+              <p id="model-tip" aria-live="polite">
+                분자를 끌어 돌려 보세요. 원소를 선택하면 위치가 표시됩니다.
+              </p>
             </div>
           </div>
         </section>
         <section class="wrap block" id="features">
-          <div class="heading">
-            <h2>주요 기능</h2>
-            <a href="#methods"
-              >계산 방법 알아보기
-              <svg aria-hidden="true"><use href="#right" /></svg
-            ></a>
-          </div>
-          <div class="cards" role="tablist" aria-label="계산 분야">
+          <h2>계산 분야</h2>
+          <div class="subjects" role="tablist" aria-label="계산 분야">
             <button
               type="button"
               role="tab"
@@ -152,15 +160,7 @@
               aria-selected="true"
               aria-controls="molecules"
             >
-              <canvas width="760" height="310" aria-hidden="true"></canvas>
-              <strong
-                >분자 구조와 에너지<svg aria-hidden="true">
-                  <use href="#right" /></svg
-              ></strong>
-              <span
-                >원자 사이의 거리를 바꾸며 에너지가 가장 낮아지는 구조를
-                찾습니다.</span
-              >
+              분자 구조와 에너지
             </button>
             <button
               type="button"
@@ -170,15 +170,7 @@
               aria-controls="optics"
               tabindex="-1"
             >
-              <canvas width="760" height="310" aria-hidden="true"></canvas>
-              <strong
-                >빛의 흡수와 방출<svg aria-hidden="true">
-                  <use href="#right" /></svg
-              ></strong>
-              <span
-                >분자가 어떤 빛을 흡수하고 들뜬 뒤 어떤 파장의 빛을 내는지
-                비교합니다.</span
-              >
+              빛의 흡수와 방출
             </button>
             <button
               type="button"
@@ -188,15 +180,7 @@
               aria-controls="materials"
               tabindex="-1"
             >
-              <canvas width="760" height="310" aria-hidden="true"></canvas>
-              <strong
-                >결정과 재료 물성<svg aria-hidden="true">
-                  <use href="#right" /></svg
-              ></strong>
-              <span
-                >결정의 반복 구조와 전자 상태, 빛에 대한 반응과 원자의 진동을
-                살펴봅니다.</span
-              >
+              결정과 재료 물성
             </button>
           </div>
           <div id="methods">
@@ -207,6 +191,7 @@
               aria-labelledby="tab-molecules"
               tabindex="0"
             >
+              <canvas width="760" height="440" aria-hidden="true"></canvas>
               <div>
                 <h3>물이 일직선이라면 극성은 어떻게 될까요?</h3>
                 <p>
@@ -255,6 +240,7 @@
               tabindex="0"
               hidden
             >
+              <canvas width="760" height="440" aria-hidden="true"></canvas>
               <div>
                 <h3>수소 원자가 내는 빛은 왜 여러 색일까요?</h3>
                 <p>
@@ -302,6 +288,7 @@
               tabindex="0"
               hidden
             >
+              <canvas width="760" height="440" aria-hidden="true"></canvas>
               <div>
                 <h3>고체 안에서 전자는 어떤 에너지를 가질까요?</h3>
                 <p>
@@ -522,9 +509,6 @@
         <section id="start" class="wrap block">
           <div class="heading">
             <h2>시작하기</h2>
-            <a href="#questions"
-              >자주 묻는 질문 <svg aria-hidden="true"><use href="#right" /></svg
-            ></a>
           </div>
           <div class="section-tabs" role="tablist" aria-label="실행 환경">
             <button
@@ -640,7 +624,7 @@
               <div class="actions">
                 <a
                   class="button"
-                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.1/quantum-lab-0.11.1-linux.zip"
                   download
                   ><svg aria-hidden="true"><use href="#download" /></svg>설치판
                   ZIP</a
@@ -684,13 +668,13 @@
               <div class="actions">
                 <a
                   class="button"
-                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.0/quantum-lab-0.11.0-linux.zip"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/download/v0.11.1/quantum-lab-0.11.1-linux.zip"
                   download
                   ><svg aria-hidden="true"><use href="#download" /></svg>설치판
                   ZIP</a
                 ><a
                   class="plain"
-                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.11.0"
+                  href="https://github.com/JMH-Chem/Computer_science_quantum/releases/tag/v0.11.1"
                   >릴리즈 정보</a
                 >
               </div>
@@ -736,11 +720,11 @@
             </div>
             <div class="check-layout">
               <div>
-                <h3>같은 조건으로 두 번 계산했습니다.</h3>
+                <h3>브라우저와 PySCF의 계산값 비교</h3>
                 <p>
-                  같은 원자 좌표와 계산 방법으로 브라우저 결과를 PySCF와
-                  비교했습니다. 물 분자는 설치판에서도 다시 계산해 두 기저
-                  데이터의 차이가 결과에 얼마나 영향을 주는지 확인했습니다.
+                  분자의 좌표와 계산 방법을 같게 맞췄습니다. 물은 여덟 가지
+                  결합각으로 설치판에서도 계산하고, 기저 데이터의 출처에 따라
+                  에너지가 얼마나 달라지는지 확인했습니다.
                 </p>
                 <details>
                   <summary>검산 결과가 의미하는 것</summary>
