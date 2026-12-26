@@ -65,7 +65,7 @@ function Plot({
         <g key={e}>
           <path
             d={"M54 " + y(e) + "H479"}
-            stroke="#dce5f2"
+            stroke="#d4d2c6"
             strokeDasharray="4 4"
           />
           <text x="44" y={y(e) + 4} textAnchor="end">
@@ -73,7 +73,7 @@ function Plot({
           </text>
         </g>
       ))}
-      <path d="M54 27V214H479" stroke="#b0c2de" fill="none" />
+      <path d="M54 27V214H479" stroke="#9a9e94" fill="none" />
       {[0.3, 0.75, 1.2, 1.65, 2.1, 2.55, 3].map((d) => (
         <text key={d} x={x(d)} y="236" textAnchor="middle">
           {d}
@@ -86,7 +86,7 @@ function Plot({
         <polyline
           key={k}
           fill="none"
-          stroke={k === "rhf" ? "#2456e7" : "#008073"}
+          stroke={k === "rhf" ? "#b43b1b" : "#23667a"}
           strokeWidth={k === method ? 3.5 : 2}
           strokeDasharray={k === method ? undefined : "6 4"}
           points={curve.map((p) => x(p.distance) + "," + y(p[k])).join(" ")}
@@ -100,11 +100,11 @@ function Plot({
           height="10"
           stroke="#fff"
           strokeWidth="2"
-          fill="#192c4f"
+          fill="#202521"
         />
       )}
       {point && (
-        <g fill={method === "rhf" ? "#2350e0" : "#027c71"}>
+        <g fill={method === "rhf" ? "#b43b1b" : "#23667a"}>
           <path
             d={"M" + x(point.distance) + " 27V214"}
             stroke="currentColor"

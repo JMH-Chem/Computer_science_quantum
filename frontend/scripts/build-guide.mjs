@@ -43,7 +43,9 @@ const licenses = await Promise.all(
       name + "\n" + (await read("node_modules/" + name + "/LICENSE")),
   ),
 );
-licenses.push("QuantumLabSans\n" + (await read("public/FONT-LICENSE.txt")));
+licenses.push(
+  "QuantumLabSans & LabPlateSerif\n" + (await read("public/FONT-LICENSE.txt")),
+);
 const template = await read("guide.html");
 const icon = encodeURIComponent(await read("public/favicon.svg"));
 const html = template

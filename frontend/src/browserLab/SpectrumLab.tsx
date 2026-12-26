@@ -149,30 +149,30 @@ export default function SpectrumLab() {
                   refY="3"
                   orient="auto"
                 >
-                  <path d="M0 0L6 3L0 6Z" fill="#2451e4" />
+                  <path d="M0 0L6 3L0 6Z" fill="#b43b1b" />
                 </marker>
               </defs>
               {[upper, lower].map((n, i) => (
                 <g key={n} transform={"translate(0," + (i ? 170 : 46) + ")"}>
-                  <text x="27" y="6" fontSize="18" fill="#172a4c">
+                  <text x="27" y="6" fontSize="18" fill="#202521">
                     n = {n}
                   </text>
-                  <path d="M99 0H402" stroke="#91aae1" strokeWidth="2" />
+                  <path d="M99 0H402" stroke="#9a9e94" strokeWidth="2" />
                   <text
                     x="402"
                     y="-11"
                     textAnchor="end"
                     fontSize="16"
-                    fill="#284678"
+                    fill="#494e48"
                   >
                     {(-13.59829 / (n * n)).toFixed(3)} eV
                   </text>
                 </g>
               ))}
-              <circle cx="180" cy="46" r="11" fill="#2451e4" />
+              <circle cx="180" cy="46" r="11" fill="#b43b1b" />
               <path
                 d="M180 56V155"
-                stroke="#2451e4"
+                stroke="#b43b1b"
                 strokeWidth="4"
                 markerEnd={"url(#" + id + ")"}
               />
@@ -182,7 +182,7 @@ export default function SpectrumLab() {
                 width="204"
                 height="42"
                 rx="9"
-                fill="#142947"
+                fill="#202521"
               />
               <path
                 data-testid="photon-wave"
@@ -198,7 +198,7 @@ export default function SpectrumLab() {
                 x="296"
                 y="143"
                 textAnchor="middle"
-                fill="#145e6b"
+                fill="#23667a"
                 fontSize="17"
               >
                 {line.nm.toFixed(2)} nm · {colorName(line.nm)}

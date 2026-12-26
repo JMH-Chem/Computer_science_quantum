@@ -270,8 +270,8 @@ export default function WorkflowChart({ result }: { result: Result }) {
       marker: {
         color:
           threshold == null
-            ? "#006e60"
-            : values.map((v) => (v > threshold ? "#995020" : "#006e60")),
+            ? "#23667a"
+            : values.map((v) => (v > threshold ? "#995020" : "#23667a")),
       },
       hovertemplate: "%{x} · %{y:.7g} " + unit + "<extra></extra>",
     },
@@ -300,7 +300,7 @@ export default function WorkflowChart({ result }: { result: Result }) {
                   title: { text: unit },
                   automargin: true,
                   range: [0, Math.max(threshold, ...values) * 1.12],
-                  gridcolor: "#e4e7e7",
+                  gridcolor: "#deded5",
                 },
               }),
           bargap: 0.45,
@@ -315,7 +315,7 @@ export default function WorkflowChart({ result }: { result: Result }) {
                     x1: 1,
                     y0: threshold,
                     y1: threshold,
-                    line: { color: "#006e60", dash: "dot", width: 2 },
+                    line: { color: "#23667a", dash: "dot", width: 2 },
                   },
                 ],
         }}

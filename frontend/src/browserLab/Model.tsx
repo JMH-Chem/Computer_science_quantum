@@ -6,27 +6,27 @@ import { atomicNumber, axes, distance, type Center } from "./integrals.ts";
 const radii = [0, 0.31, 0.28, 1.28, 0.96, 0.84, 0.76, 0.71, 0.66, 0.57, 0.58];
 const colors = [
   "",
-  "#6794ef",
+  "#f7f6ee",
   "#a1d8ef",
   "#8861eb",
   "#75c324",
   "#cc835f",
-  "#475779",
-  "#2754e9",
-  "#e64253",
+  "#40433f",
+  "#317188",
+  "#c94021",
   "#3ab88b",
   "#48bdd5",
 ];
 const highlights = [
   "",
-  "#f6fcff",
+  "#fffefa",
   "#edffff",
   "#f5edff",
   "#eeffce",
   "#fff2cf",
-  "#c4d4ed",
-  "#8ab5ff",
-  "#ffac95",
+  "#8d9288",
+  "#6da4b5",
+  "#ff8c64",
   "#a2ffdf",
   "#d6feff",
 ];
@@ -150,24 +150,20 @@ export function Model({
         <defs>
           {elements.map((k) => (
             <radialGradient key={k} id={id + k} cx=".33" cy=".24" r=".8">
-              <stop stopColor="white" />
-              <stop offset=".21" stopColor={highlights[k]} />
-              <stop offset=".66" stopColor={colors[k]} />
-              <stop offset="1" stopColor={fixed ? "#214bdc" : "#162551"} />
+              <stop stopColor={highlights[k]} />
+              <stop offset=".59" stopColor={colors[k]} />
+              <stop offset="1" stopColor={k === 1 ? "#c9c6bb" : "#202521"} />
             </radialGradient>
           ))}
-          <linearGradient
-            id={id + "bond"}
-            gradientUnits="userSpaceOnUse"
-            x1="0"
-            y1="84"
-            x2="0"
-            y2="98"
+          <pattern
+            id={id + "grain"}
+            patternUnits="userSpaceOnUse"
+            width="3"
+            height="3"
+            patternTransform="rotate(-30)"
           >
-            <stop stopColor="#829bd7" />
-            <stop offset=".42" stopColor="#effaff" />
-            <stop offset="1" stopColor="#6184d3" />
-          </linearGradient>
+            <circle cx="1.5" cy="1.5" r=".43" fill="#292a26" opacity=".26" />
+          </pattern>
         </defs>
         {points.map((p) =>
           points
@@ -182,8 +178,8 @@ export function Model({
                   y1={p.y}
                   x2={q.x}
                   y2={q.y + (fixed ? 0.01 : 0)}
-                  stroke={fixed ? "url(#" + id + "bond)" : "#849bcb"}
-                  strokeWidth={fixed ? 14 : 9}
+                  stroke="#74786f"
+                  strokeWidth={fixed ? 8 : 6}
                   strokeLinecap="round"
                   strokeDasharray={
                     fixed && bondLength > 1.4 ? "7 17" : undefined
@@ -202,6 +198,15 @@ export function Model({
                 cy={p.y}
                 r={p.r}
                 fill={"url(#" + id + p.key + ")"}
+                stroke="#4a4d47"
+                strokeWidth=".9"
+              />
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={p.r}
+                fill={"url(#" + id + "grain)"}
+                pointerEvents="none"
               />
               <text
                 x={p.x}
@@ -209,14 +214,18 @@ export function Model({
                 textAnchor="middle"
                 fontSize={fixed ? 22 : 16}
                 fontWeight="750"
-                fill={p.symbol === "H" ? "#102866" : "white"}
+                fill={
+                  ["H", "He", "Be", "B", "F", "Ne"].includes(p.symbol)
+                    ? "#202521"
+                    : "white"
+                }
               >
                 {p.symbol}
               </text>
             </g>
           ))}
         {fixed && (
-          <g stroke="#4262ab" strokeWidth={1.3}>
+          <g stroke="#ae391b" strokeWidth={1.3}>
             {points.map((p) => (
               <path key={p.i} d={"M" + p.x + " 130v32"} strokeDasharray="3 3" />
             ))}
@@ -237,7 +246,7 @@ export function Model({
               x="220"
               y="187"
               textAnchor="middle"
-              fill="#1f4199"
+              fill="#922d15"
               stroke="none"
               fontSize={19}
               fontWeight="700"

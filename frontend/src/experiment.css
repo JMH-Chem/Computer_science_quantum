@@ -312,7 +312,7 @@
   height: 15px;
 }
 .lab-prediction-options button.selected {
-  background: #edf3f8;
+  background: var(--soft);
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -452,7 +452,7 @@
   font-variant-numeric: tabular-nums;
 }
 .lab-table-wrap .selected-row {
-  background: #edf3f8;
+  background: var(--soft);
 }
 .lab-table-wrap .text-button {
   font-size: 12px;

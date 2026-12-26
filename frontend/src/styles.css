@@ -15,20 +15,22 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --ink: #101d38;
-  --muted: #4c607b;
-  --accent: #2454e4;
-  --border: #d9e2f0;
-  --surface: #fff;
-  --deep: #e4edfc;
-  --paper: #f5f8fd;
-  --soft: #eaf1ff;
-  --purple: #ad6546;
+  --ink: #202521;
+  --muted: #555b51;
+  --accent: #ad391b;
+  --accent-hover: #902d13;
+  --border: #cfcec3;
+  --field-border: #a3a59b;
+  --surface: #fffefa;
+  --paper: #f8f7f1;
+  --soft: #f7ebe4;
+  --deep: #ecebe3;
+  --plot-secondary: #ac4926;
   --warning: #85551d;
-  --header: #ffffff;
-  --bar-height: 70px;
-  --panel-shadow: 0 3px 14px #17327004, 0 1px 3px #17327005;
-  --mint: #a1ecff;
+  --header: var(--paper);
+  --bar-height: 68px;
+  --viewer-highlight: #ffcca6;
+  --display: "Lab Plate", "Noto Serif KR", Batang, serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 * {
@@ -78,8 +80,8 @@ input,
 select,
 textarea {
   width: 100%;
-  border: 1px solid #a3b4ce;
-  border-radius: 9px;
+  border: 1px solid var(--field-border);
+  border-radius: 4px;
   color: var(--ink);
   background: var(--surface);
   padding: 6px 8px;
@@ -93,7 +95,7 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent);
-  outline: 2px solid #2454e422;
+  outline: 2px solid #ad391b25;
   outline-offset: 0;
 }
 input[readonly],
@@ -140,7 +142,7 @@ a svg {
   display: flex;
   align-items: center;
   padding: 0 24px;
-  gap: clamp(22px, 4vw, 68px);
+  gap: clamp(28px, 4.5vw, 82px);
 }
 .topbar button:focus-visible {
   outline-color: var(--accent);
@@ -150,15 +152,16 @@ a svg {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 22px;
-  font-weight: 790;
   letter-spacing: -0.045em;
   white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 24px;
 }
 .workspace-navigation {
   align-self: stretch;
   display: flex;
-  gap: clamp(12px, 1.7vw, 28px);
+  gap: clamp(18px, 2.2vw, 32px);
 }
 .workspace-navigation button {
   display: flex;
@@ -166,13 +169,13 @@ a svg {
   justify-content: center;
   gap: 7px;
   border: 0;
-  border-bottom: 3px solid transparent;
-  padding: 3px 3px 0;
   background: transparent;
   color: var(--muted);
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  padding: 2px 0 0;
 }
 .workspace-navigation button.active {
   border-color: var(--accent);
@@ -180,7 +183,7 @@ a svg {
   font-weight: 730;
 }
 .workspace-navigation button:hover,
-.topbar .mode-switch button:hover {
+.topbar .mode-switch button:not(.selected):hover {
   color: var(--accent);
 }
 .header-right {
@@ -203,11 +206,10 @@ a svg {
   height: 7px;
   border-radius: 50%;
   display: inline-block;
-  background: #8da5b1;
+  background: #73786f;
 }
 .connection.connected i {
-  background: #059570;
-  box-shadow: 0 0 0 4px #e5f8f2;
+  background: #367759;
 }
 .live-dot {
   background: var(--accent);
@@ -215,11 +217,12 @@ a svg {
 .mode-switch,
 .segmented {
   display: flex;
-  background: #ecf1fa;
-  border: 1px solid #e2e9f4;
-  padding: 4px;
-  border-radius: 11px;
-  gap: 3px;
+  border-radius: 4px;
+  background: transparent;
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--field-border);
+  overflow: hidden;
 }
 .mode-switch button,
 .segmented button {
@@ -230,20 +233,29 @@ a svg {
   justify-content: center;
   gap: 6px;
   color: var(--muted);
-  padding: 7px 12px;
   font-size: 14px;
   font-weight: 570;
-  border-radius: 8px;
-  min-height: 34px;
+  border-radius: 0;
+  padding: 7px 16px;
+  min-height: 35px;
 }
 .segmented button.active,
 .mode-switch button.selected {
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow:
-    0 2px 4px #0c2e4618,
-    0 0 1px #1d367428;
-  font-weight: 700;
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 620;
+}
+.app-shell .segmented button:focus-visible,
+.app-shell .mode-switch button:focus-visible {
+  outline-offset: -4px;
+}
+.app-shell .segmented button.active:focus-visible,
+.app-shell .mode-switch button.selected:focus-visible {
+  outline-color: var(--surface);
+}
+.segmented button:not(.active):hover,
+.mode-switch button:not(.selected):hover {
+  background: var(--soft);
 }
 .topbar .history-toggle {
   gap: 6px;
@@ -264,7 +276,7 @@ a svg {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  border-radius: 9px;
+  border-radius: 4px;
   padding: 6px;
   color: var(--muted);
 }
@@ -281,9 +293,9 @@ a svg {
 .settings-panel {
   width: clamp(300px, 23vw, 352px);
   flex-shrink: 0;
-  background: var(--surface);
   border-right: 1px solid var(--border);
   padding: 22px 21px 28px;
+  background: var(--surface);
 }
 .panel-label {
   display: flex;
@@ -386,7 +398,7 @@ a svg {
   font-size: 12px;
 }
 .text-button:hover {
-  color: #173cab;
+  color: var(--accent-hover);
   text-decoration: underline;
 }
 .coordinate-input {
@@ -451,20 +463,19 @@ a svg {
   width: 100%;
   border: 1px solid var(--accent);
   background: var(--accent);
-  border-radius: 9px;
+  border-radius: 4px;
   padding: 9px 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-weight: 600;
   font-size: 15px;
   color: #fff;
   min-height: 47px;
-  box-shadow: 0 4px 9px #2454e420;
+  font-weight: 670;
 }
 .run-button:hover {
-  background: #1742c1;
+  background: var(--accent-hover);
 }
 .run-button > span {
   display: none;
@@ -499,7 +510,7 @@ a svg {
   overflow: auto;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 4px;
   margin-bottom: 10px;
 }
 .search-results button {
@@ -541,10 +552,10 @@ a svg {
   display: flex;
   gap: 8px;
   align-items: center;
-  color: var(--accent);
   font-size: 12px;
   font-weight: 600;
   margin-bottom: 5px;
+  color: var(--muted);
 }
 .breadcrumb > span {
   color: var(--muted);
@@ -571,17 +582,17 @@ h1 {
   justify-content: center;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: #3e4c56;
   padding: 6px 9px;
-  border-radius: 9px;
+  border-radius: 4px;
   font-size: 12px;
   white-space: nowrap;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid #b9bbb0;
 }
 .secondary-button:hover {
   background: var(--soft);
-  border-color: #aab8c2;
+  border-color: var(--field-border);
   text-decoration: none;
 }
 /* Keep related measurements on one strip, with space for full energies. */
@@ -590,9 +601,11 @@ h1 {
   grid-template-columns: 1.1fr 1fr 1fr;
   margin-bottom: 18px;
   padding: 16px 0;
-  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-inline: 0;
+  border-top-color: var(--ink);
+  background: transparent;
+  border-radius: 0;
 }
 .metric {
   padding: 0 20px;
@@ -659,7 +672,7 @@ h1 {
 .running,
 .status-value.running,
 .queued {
-  color: #285f8f;
+  color: #23667a;
 }
 .unconverged,
 .interrupted {
@@ -670,12 +683,11 @@ h1 {
   color: #a23f3e;
 }
 .panel {
-  box-shadow: var(--panel-shadow);
   border: 1px solid var(--border);
-  border-radius: 14px;
   background: var(--surface);
   min-width: 0;
   overflow: hidden;
+  border-radius: 3px;
 }
 .panel-heading {
   padding: 14px 18px;
@@ -729,14 +741,8 @@ h2 {
   container-type: inline-size;
   position: relative;
   overflow: hidden;
-  background-color: #112650;
-  background-image:
-    radial-gradient(circle, #a8c8ff36 0.85px, transparent 1px),
-    radial-gradient(ellipse at 45% 30%, #284882, #11264d 66%, #101f3f);
-  background-size:
-    21px 21px,
-    100% 100%;
   color: #fff;
+  background-color: #242925;
 }
 .viewer-controls {
   position: absolute;
@@ -749,21 +755,21 @@ h2 {
 }
 .viewer-controls .icon-button,
 .viewer-controls select {
-  background: #203960;
-  border: 1px solid #607aa7;
-  color: #e2f2f9;
+  background: #353b36;
+  border: 1px solid #676f65;
+  color: #f9f9f2;
   padding: 7px;
   min-height: 32px;
 }
 .viewer-controls .icon-button:hover,
 .viewer-controls .measure-toggle[aria-expanded="true"] {
-  color: var(--mint);
-  background: #294d83;
-  border-color: var(--mint);
+  color: var(--viewer-highlight);
+  background: #494f46;
+  border-color: var(--viewer-highlight);
 }
 .viewer-controls button:focus-visible,
 .viewer-controls select:focus-visible {
-  outline-color: var(--mint);
+  outline-color: var(--viewer-highlight);
 }
 .viewer-controls select {
   width: auto;
@@ -772,7 +778,7 @@ h2 {
 }
 .viewer-caption {
   font-size: 12px;
-  color: #d9e6ff;
+  color: #e2e3db;
   pointer-events: none;
 }
 .viewer-bottom {
@@ -793,20 +799,20 @@ h2 {
   min-height: 36px;
   width: auto;
   pointer-events: auto;
-  border: 1px solid #607aa7;
-  background: #203960;
-  color: #e2f2f9;
+  border: 1px solid #676f65;
+  background: #353b36;
+  color: #f9f9f2;
 }
 .viewer-bottom button.icon-button {
   min-width: 36px;
 }
 .viewer-bottom button.icon-button:hover {
-  background: #294d83;
-  border-color: var(--mint);
+  background: #494f46;
+  border-color: var(--viewer-highlight);
 }
 .viewer-shell:fullscreen {
   display: grid;
-  background-color: #112650;
+  background-color: #242925;
   width: 100vw;
   height: 100dvh;
 }
@@ -814,7 +820,7 @@ h2 {
   height: 100dvh;
 }
 .viewer-shell .molecule-viewer:focus-visible {
-  outline: 3px solid var(--mint);
+  outline: 3px solid var(--viewer-highlight);
   outline-offset: -4px;
 }
 .screen-error {
@@ -857,22 +863,24 @@ h2 {
   position: absolute;
   left: 16px;
   top: 12px;
-  color: var(--mint);
+  color: var(--viewer-highlight);
   font: 600 14px var(--mono);
   pointer-events: none;
 }
 .viewer-distance span {
   display: block;
-  color: #d9e6ff;
-  font: 11px sans-serif;
+  color: #e2e3db;
   margin-bottom: 4px;
+  font:
+    12px "Quantum Lab Sans",
+    sans-serif;
 }
 .viewer-error {
   position: absolute;
   inset: 40px 20px;
   background: #fff4f1;
   border: 1px solid #dfb9b0;
-  border-radius: 9px;
+  border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1014,7 +1022,7 @@ h2 {
   display: flex;
   justify-content: space-between;
   padding: 11px 16px;
-  background: #f6f9fb;
+  background: var(--paper);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   gap: 9px;
@@ -1067,7 +1075,7 @@ h2 {
   background: #fff5f2;
   color: #9a4237;
   border: 1px solid #dab8b0;
-  border-radius: 9px;
+  border-radius: 4px;
   padding: 5px 8px;
   display: flex;
   align-items: center;
@@ -1297,10 +1305,10 @@ h2 {
   background: var(--accent);
 }
 .state-line.excited {
-  background: var(--purple);
+  background: var(--plot-secondary);
 }
 .state-line.excited span {
-  color: var(--purple);
+  color: var(--plot-secondary);
 }
 .transition-path {
   position: absolute;
@@ -1310,7 +1318,7 @@ h2 {
   color: var(--accent);
   display: flex;
   align-items: flex-end;
-  border-left: 1px dashed #82929e;
+  border-left: 1px dashed #73786f;
   opacity: 0.7;
 }
 .transition-path svg {
@@ -1355,23 +1363,23 @@ table {
   white-space: nowrap;
 }
 th {
-  color: #52616b;
+  color: var(--muted);
   font-weight: 550;
   font-size: 11px;
   padding: 9px 11px;
-  background: #f2f6fd;
-  border-bottom: 1px solid #d3dded;
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
 }
 td {
   padding: 10px 11px;
-  border-bottom: 1px solid #e2e9f4;
+  border-bottom: 1px solid var(--border);
   color: var(--ink);
 }
 td:not(:first-child) {
   font-variant-numeric: tabular-nums;
 }
 .selected-row {
-  background: #e9f0f5;
+  background: var(--deep);
 }
 .number-cell {
   font-family: monospace;
@@ -1431,7 +1439,7 @@ td:not(:first-child) {
 .education-result details {
   border: 1px solid var(--border);
   padding: 10px;
-  border-radius: 9px;
+  border-radius: 4px;
   margin-top: 7px;
 }
 .education-result summary {
@@ -1612,8 +1620,8 @@ td:not(:first-child) {
   height: 7px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #bdc4c7;
-  border-radius: 9px;
+  background: var(--border);
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-track {
   background: var(--paper);
@@ -1910,9 +1918,7 @@ td:not(:first-child) {
     padding: 7px 9px;
     font-size: 12px;
   }
-  .mode-switch svg {
-    display: none;
-  }
+
   .metrics-row {
     grid-template-columns: minmax(0, 1fr);
     padding: 0 14px;
@@ -1956,9 +1962,7 @@ td:not(:first-child) {
   .mode-switch button {
     padding-inline: 7px;
   }
-  .workspace-navigation svg {
-    display: none;
-  }
+
   .viewer-distance {
     left: 10px;
     font-size: 12px;

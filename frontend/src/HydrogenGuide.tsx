@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { ArrowLeft, Atom, ChartSpline, Waves } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import samples from "./hydrogen-guide-samples.json";
 import EnergyLab from "./browserLab/EnergyLab";
 import MoleculeLab from "./browserLab/MoleculeLab";
@@ -10,9 +10,9 @@ import "./hydrogen-guide.css";
 
 export const HYDROGEN_EXPERIMENT_ID = samples.template_id;
 const tabs = [
-  { slug: "hydrogen", label: "H₂ 에너지", icon: ChartSpline },
-  { slug: "molecule", label: "분자 계산", icon: Atom },
-  { slug: "spectrum", label: "빛과 파장", icon: Waves },
+  { slug: "hydrogen", label: "H₂ 에너지" },
+  { slug: "molecule", label: "분자 계산" },
+  { slug: "spectrum", label: "빛과 파장" },
 ];
 function fromHash() {
   return Math.max(
@@ -62,7 +62,15 @@ export default function HydrogenGuide({
         <header className="trial-bar">
           <div>
             <a href={intro} className="trial-brand">
-              <Atom size={36} />
+              <img
+                width={34}
+                height={34}
+                alt=""
+                src={
+                  document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+                    ?.href ?? "./favicon.svg"
+                }
+              />
               Quantum Lab
             </a>
             <span>브라우저 실험실</span>
@@ -79,7 +87,7 @@ export default function HydrogenGuide({
           role="tablist"
           aria-label="브라우저 계산 선택"
         >
-          {tabs.map(({ slug, label, icon: Icon }, i) => (
+          {tabs.map(({ slug, label }, i) => (
             <button
               key={slug}
               type="button"
@@ -102,7 +110,6 @@ export default function HydrogenGuide({
                 }
               }}
             >
-              <Icon />
               {label}
             </button>
           ))}

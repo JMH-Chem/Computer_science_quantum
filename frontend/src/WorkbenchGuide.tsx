@@ -3,12 +3,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Atom,
-  BookOpen,
-  ChartSpline,
   Check,
   ChevronRight,
   CircleHelp,
-  FlaskConical,
   Layers3,
   Search,
   SlidersHorizontal,
@@ -444,10 +441,7 @@ export function GuidePanel({
   return (
     <section className="panel start-guide" aria-label="계산 길잡이">
       <div className="start-guide-body">
-        <div className="start-eyebrow">
-          <BookOpen size={18} />
-          계산 길잡이
-        </div>
+        <div className="start-eyebrow">계산 길잡이</div>
         <h2>{pair ? "원자 사이 거리를 바꿔 보세요" : taskLabels[spec.task]}</h2>
         <p>{instruction(spec)}</p>
         {pair && (
@@ -502,11 +496,69 @@ export function GuidePanel({
         </dl>
       </div>
       <button type="button" className="guide-jump" onClick={onLearn}>
-        <ChartSpline size={18} />
         브라우저에서 빠르게 실험하기
         <ArrowRight size={17} />
       </button>
     </section>
+  );
+}
+
+// A small projection of each example, decorative next to the text label.
+function ExampleFigure({ id }: { id: string }) {
+  const water = id === "water";
+  const diamond = id === "diamond";
+  return (
+    <svg
+      width="60"
+      height="46"
+      viewBox="0 0 60 46"
+      aria-hidden="true"
+      fill="#fffefa"
+      stroke="#30352f"
+      strokeWidth="1.35"
+    >
+      {diamond ? (
+        <>
+          <path
+            d="M11 11L30 23 49 7M30 23L48 36M30 23L18 39"
+            fill="none"
+            strokeWidth="2.5"
+          />
+          <g fill="#454b44">
+            <circle cx="11" cy="11" r="6" />
+            <circle cx="49" cy="7" r="5" />
+            <circle cx="18" cy="39" r="5" />
+            <circle cx="48" cy="36" r="7" />
+          </g>
+          <circle cx="30" cy="23" r="7" fill="#787e76" />
+        </>
+      ) : water ? (
+        <>
+          <path d="M10 34L30 18 50 34" strokeWidth="3" fill="none" />
+          <circle cx="10" cy="34" r="7.5" />
+          <circle cx="50" cy="34" r="7.5" />
+          <circle cx="30" cy="18" r="12.5" fill="#cd4824" stroke="#913418" />
+          <path
+            d="M22 16q1 -5 6 -6"
+            stroke="#ffc4a1"
+            strokeWidth="2"
+            fill="none"
+          />
+        </>
+      ) : (
+        <>
+          <path d="M14 29L46 17" strokeWidth="3.5" />
+          <circle cx="14" cy="29" r="11.5" />
+          <circle cx="46" cy="17" r="11.5" />
+          <path
+            d="M14 37q7 -1 8 -8M46 25q7 -1 8 -8"
+            strokeWidth="2"
+            stroke="#b5b5ab"
+            fill="none"
+          />
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -522,19 +574,16 @@ export function StarterExamples({
       id: "h2",
       title: "수소의 결합 거리",
       detail: "H₂ · 단일점 에너지",
-      icon: Atom,
     },
     {
       id: "water",
       title: "물 분자의 전하 분포",
       detail: "H₂O · 전자밀도",
-      icon: FlaskConical,
     },
     {
       id: "diamond",
       title: "다이아몬드의 전자 상태",
       detail: "결정 · 밴드 구조",
-      icon: Layers3,
     },
   ]
     .map((item) => ({ ...item, ex: examples.find((ex) => ex.id === item.id) }))
@@ -547,10 +596,10 @@ export function StarterExamples({
         <span>예제를 선택하면 입력 조건이 바뀝니다.</span>
       </div>
       <div className="starter-row">
-        {choices.map(({ id, ex, title, detail, icon: Icon }) => (
+        {choices.map(({ id, ex, title, detail }) => (
           <button key={id} type="button" onClick={() => choose(ex!.spec)}>
-            <span className={"starter-icon " + id}>
-              <Icon size={22} />
+            <span className="starter-icon">
+              <ExampleFigure id={id} />
             </span>
             <span>
               <b>{title}</b>
@@ -581,7 +630,7 @@ export function Steps({
             aria-current={i === current ? "step" : undefined}
             className={i < current ? "done" : ""}
           >
-            <span>{i < current ? <Check size={13} /> : i + 1}</span>
+            <span>{i < current ? <Check size={13} /> : "0" + (i + 1)}</span>
             {item}
           </li>
         );

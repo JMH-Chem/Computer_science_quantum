@@ -237,7 +237,7 @@
   overflow: auto;
 }
 .mode-table tr.selected-row {
-  background: #edf3f8;
+  background: var(--soft);
 }
 .mode-table th,
 .mode-table td {

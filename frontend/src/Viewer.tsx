@@ -107,7 +107,7 @@ export default function Viewer({
           imported) as unknown as MolModule;
         host.current.replaceChildren();
         owned = mol.createViewer(host.current, {
-          backgroundColor: "#132d3b",
+          backgroundColor: "#242925",
           backgroundAlpha: 0,
           antialias: true,
         });
@@ -283,7 +283,7 @@ export default function Viewer({
         const pairZoom =
           atomDistance === null
             ? null
-            : Math.min(4, Math.max(1.8, 6.75 / (atomDistance + 0.9)));
+            : Math.min(4.6, Math.max(1.8, 7.5 / (atomDistance + 0.9)));
         viewer.zoom(pairZoom ?? (parsed.atoms.length <= 3 ? 1.8 : 1.3));
       }
       if (!initialView.current) initialView.current = viewer.getView();

@@ -126,13 +126,13 @@ export function Convergence({
         type: "scatter",
         mode: "lines+markers",
         line: {
-          color: metric === "energy_hartree" ? "#006e60" : "#93512d",
+          color: metric === "energy_hartree" ? "#23667a" : "#ac4926",
           width: 2,
         },
         marker: {
           size: iterations.map((e) => (e.seq === selected ? 11 : 7)),
           color: iterations.map((e) =>
-            e.seq === selected ? "#93512d" : "#006e60",
+            e.seq === selected ? "#ac4926" : "#23667a",
           ),
         },
         customdata: iterations.map((e) => [
@@ -185,12 +185,12 @@ export function Convergence({
                 title: { text: "SCF 기록 순서" },
                 tick0: 1,
                 dtick: Math.max(1, Math.ceil(iterations.length / 6)),
-                gridcolor: "#e3ebef",
+                gridcolor: "#deded5",
                 automargin: true,
               },
               yaxis: {
                 type: metric === "energy_hartree" ? "linear" : "log",
-                gridcolor: "#e3ebef",
+                gridcolor: "#deded5",
                 title: { text: yTitle },
                 automargin: true,
               },
@@ -277,7 +277,7 @@ export function Orbitals({ result }: { result: Result | null | undefined }) {
             type: "bar",
             marker: {
               color: values.map((_, i) =>
-                (occ?.[i] ?? 0) > 0 ? "#285f8f" : "#ad6546",
+                (occ?.[i] ?? 0) > 0 ? "#23667a" : "#ac4926",
               ),
             },
             customdata: values.map((_, i) => occ?.[i] ?? 0),
@@ -336,7 +336,7 @@ export function Excitations({ result }: { result: Result | null | undefined }) {
         type: "scatter",
         mode: "lines",
         name: broadening === "gaussian" ? "Gaussian" : "Lorentzian",
-        line: { color: "#285f8f" },
+        line: { color: "#23667a" },
         fill: "tozeroy",
         fillcolor: "rgba(40,95,143,.08)",
         yaxis: "y2",
@@ -347,7 +347,7 @@ export function Excitations({ result }: { result: Result | null | undefined }) {
         type: "scatter",
         mode: "lines",
         name: "계산된 전이 세기",
-        line: { color: "#ad6546", width: 2 },
+        line: { color: "#ac4926", width: 2 },
         hovertemplate: "%{x:.4f} eV<br>f=%{y:.6f}<extra></extra>",
       },
     ];
@@ -542,8 +542,8 @@ export function Bands({ result }: { result: Result | null | undefined }) {
       line: {
         color:
           i < (Number(bands["n_occupied" as keyof typeof bands]) || 4)
-            ? "#285f8f"
-            : "#ad6546",
+            ? "#23667a"
+            : "#ac4926",
         width: 1.6,
       },
       hovertemplate: "k경로 %{x:.3f}<br>%{y:.5f} eV<extra></extra>",
@@ -569,13 +569,13 @@ export function Bands({ result }: { result: Result | null | undefined }) {
           xaxis: {
             tickvals: bands.labels.map((l) => l.distance),
             ticktext: bands.labels.map((l) => l.label),
-            gridcolor: "#d2d8dc",
+            gridcolor: "#deded5",
             title: { text: "고대칭 k 경로" },
           },
           yaxis: {
             title: { text: "E − VBM / eV" },
-            gridcolor: "#e4e7e7",
-            zerolinecolor: "#ad6546",
+            gridcolor: "#deded5",
+            zerolinecolor: "#ac4926",
             zerolinewidth: 1.5,
           },
         }}

@@ -14,7 +14,6 @@ import {
   CircleHelp,
   Clock3,
   Cpu,
-  FlaskConical,
   History,
   Layers3,
   LoaderCircle,
@@ -668,7 +667,7 @@ export default function App() {
             aria-current={view === "workbench" ? "page" : undefined}
             onClick={() => openView("workbench")}
           >
-            <AtomIcon size={16} /> 계산 작업
+            계산 작업
           </button>
           <button
             className={view === "lab" ? "active" : ""}
@@ -678,14 +677,14 @@ export default function App() {
               openView("lab");
             }}
           >
-            <FlaskConical size={16} /> 학습 실험
+            학습 실험
           </button>
           <button
             className={view === "guide" ? "active" : ""}
             aria-current={view === "guide" ? "page" : undefined}
             onClick={() => openView("guide")}
           >
-            <BookOpen size={16} /> 빠른 체험
+            빠른 체험
           </button>
         </nav>
         <div className="header-right">
@@ -699,7 +698,6 @@ export default function App() {
               aria-pressed={!expert}
               onClick={() => setExpert(false)}
             >
-              <BookOpen size={13} />
               학습
             </button>
             <button
@@ -707,7 +705,6 @@ export default function App() {
               aria-pressed={expert}
               onClick={() => setExpert(true)}
             >
-              <FlaskConical size={13} />
               전문가
             </button>
           </div>

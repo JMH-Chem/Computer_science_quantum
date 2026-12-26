@@ -43,7 +43,7 @@ function MeasurementPlot({
     if (v !== 0 && Math.abs(v) < 0.5 * 10 ** -digits) return "≈0";
     return String(Number(v.toFixed(digits)));
   };
-  const color = energy ? "#2454d5" : "#006e63";
+  const color = energy ? "#b43b1b" : "#23667a";
   const ticks = [lo, (lo + hi) / 2, hi];
   return (
     <figure>
@@ -55,11 +55,11 @@ function MeasurementPlot({
           title + " 변화. 결합각별 계산값은 표에서 확인할 수 있습니다."
         }
         fontSize="14"
-        fill="#344e70"
+        fill="#494e48"
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1="85" x2="330" y1={y(t)} y2={y(t)} stroke="#cfdaea" />
+            <line x1="85" x2="330" y1={y(t)} y2={y(t)} stroke="#d4d2c6" />
             <text x="76" y={y(t) + 5} textAnchor="end">
               {display(t)}
             </text>
@@ -119,9 +119,9 @@ function downloadReport(
   viewport.content = "width=device-width,initial-scale=1";
   report.head.append(viewport);
   const style = report.createElement("style");
-  style.textContent = `body{font:15px/1.55 system-ui,sans-serif;max-width:940px;margin:24px auto;padding:0 14px;color:#162a4a;word-break:keep-all}
-    h1{font-size:23px;color:#1748bd}p{margin:8px 0}.trial-history-scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-    th,td{text-align:right;font-size:14px;padding:7px 9px;border-block:1px solid #cdd8e7;white-space:nowrap}th,tr[data-base=true]{background:#eff5ff}
+  style.textContent = `body{font:15px/1.55 system-ui,sans-serif;max-width:940px;margin:24px auto;padding:0 14px;color:#202521;word-break:keep-all}
+    h1{font-size:23px;color:#b43b1b}p{margin:8px 0}.trial-history-scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    th,td{text-align:right;font-size:14px;padding:7px 9px;border-block:1px solid #d4d2c6;white-space:nowrap}th,tr[data-base=true]{background:#f8ece6}
     .measurement-plots{display:flex;flex-wrap:wrap;gap:16px;margin:20px 0}figure{margin:0;flex:1 1 280px}figcaption{font-weight:700;text-align:center}
     svg{display:block;width:100%}pre{overflow:auto;font-size:12px}@media print{body{font-size:11pt;margin:0}th,td{font-size:9pt;padding:4px}figure{break-inside:avoid}.trial-history-scroll{overflow:visible}details{display:none}}`;
   report.head.append(style);

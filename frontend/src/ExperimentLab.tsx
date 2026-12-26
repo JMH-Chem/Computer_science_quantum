@@ -576,7 +576,7 @@ export default function ExperimentLab({
         connectgaps: false,
         line: {
           color:
-            metric === "time" || metric === "memory" ? "#ad6546" : "#285f8f",
+            metric === "time" || metric === "memory" ? "#ac4926" : "#23667a",
           width: 2,
         },
         marker: {

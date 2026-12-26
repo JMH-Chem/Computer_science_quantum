@@ -44,7 +44,7 @@ function WaterIcon({ angle }: { angle: number }) {
     <svg className="water-icon" viewBox="0 0 62 40" aria-hidden="true">
       <path
         d={`M${31 - dx} ${24 - dy}L31 24L${31 + dx} ${24 - dy}`}
-        stroke="#7689ab"
+        stroke="#6d7069"
         strokeWidth="4"
         fill="none"
       />
@@ -54,11 +54,11 @@ function WaterIcon({ angle }: { angle: number }) {
           cx={31 + sign * dx}
           cy={24 - dy}
           r="6.5"
-          fill="#f5f9ff"
-          stroke="#6883aa"
+          fill="#fffefa"
+          stroke="#6d7069"
         />
       ))}
-      <circle cx="31" cy="24" r="9" fill="#d64442" />
+      <circle cx="31" cy="24" r="9" fill="#c04323" />
     </svg>
   );
 }

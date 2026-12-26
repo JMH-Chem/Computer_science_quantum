@@ -1,20 +1,26 @@
-/* Renamed Pretendard Variable subset. SIL OFL 1.1 in FONT-LICENSE.txt. */
+/* Renamed subsets of Noto Serif CJK KR and Pretendard Variable. SIL OFL 1.1 in FONT-LICENSE.txt. */
 @font-face {
   font-family: "Quantum Lab Sans";
   src: url("./assets/lab.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
+@font-face {
+  font-family: "Lab Plate";
+  src: url("./assets/plate.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
 .standalone-guide {
   margin: 0;
-  background: #f5f8fd;
+  background: #f8f7f1;
 }
 .trial-bar,
 .hydrogen-guide {
-  --guide-ink: #101d38;
-  --guide-muted: #485d79;
-  --guide-blue: #2454e4;
-  --guide-line: #d9e2f0;
+  --guide-ink: #202521;
+  --guide-muted: #54594f;
+  --guide-accent: #ae391b;
+  --guide-line: #cfcec3;
   box-sizing: border-box;
   color: var(--guide-ink);
   font:
@@ -28,6 +34,9 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  --guide-title: "Lab Plate", "Noto Serif KR", Batang, serif;
+  --guide-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --guide-gap: clamp(20px, 3.2vw, 44px);
 }
 .hydrogen-guide *,
 .trial-bar * {
@@ -38,13 +47,13 @@
   display: none !important;
 }
 .trial-bar {
-  background: #fff;
   border-bottom: 1px solid var(--guide-line);
+  background: transparent;
 }
 .trial-bar > div,
 .hydrogen-guide {
-  width: min(1136px, 92%);
   margin: auto;
+  width: min(1160px, 90%);
 }
 .trial-bar > div {
   min-height: 72px;
@@ -54,7 +63,7 @@
 }
 .trial-bar a,
 .hydrogen-guide a {
-  color: var(--guide-blue);
+  color: var(--guide-accent);
   font-weight: 680;
   text-decoration: none;
   display: inline-flex;
@@ -69,15 +78,13 @@
 }
 .trial-bar .trial-brand {
   color: var(--guide-ink);
-  font-weight: 800;
-  font-size: 23px;
-  letter-spacing: -0.045em;
   gap: 10px;
+  font-family: var(--guide-title);
+  letter-spacing: -0.045em;
+  font-weight: 700;
+  font-size: 25px;
 }
-.trial-bar .trial-brand svg {
-  stroke: var(--guide-blue);
-  stroke-width: 1.7;
-}
+
 .trial-bar span {
   color: var(--guide-muted);
   border-left: 1px solid var(--guide-line);
@@ -89,7 +96,7 @@
   font-size: 15px;
 }
 .hydrogen-guide {
-  padding: 30px 0 64px;
+  padding: 8px 0 64px;
 }
 .hydrogen-guide :is(h1, h2, p, dl, dd, fieldset, legend) {
   margin: 0;
@@ -98,9 +105,10 @@
 }
 .hydrogen-guide h1 {
   font-size: clamp(26px, 3.2vw, 38px);
-  letter-spacing: -0.045em;
-  line-height: 1.23;
-  font-weight: 770;
+  font-family: var(--guide-title);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 1.32;
 }
 .hydrogen-guide h2 {
   font-size: 20px;
@@ -116,7 +124,7 @@
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
-  accent-color: var(--guide-blue);
+  accent-color: var(--guide-accent);
 }
 .hydrogen-guide
   :where(button, input:not([type="radio"], [type="range"]), select, textarea) {
@@ -126,8 +134,8 @@
   gap: 7px;
   min-height: 44px;
   padding: 9px 14px;
-  border-radius: 10px;
-  border: 1px solid #c7d4e8;
+  border-radius: 4px;
+  border: 1px solid #b8b9af;
   color: var(--guide-ink);
   font-weight: 620;
   font-size: 15px;
@@ -136,7 +144,7 @@
 }
 .hydrogen-guide
   :is(input:not([type="radio"], [type="range"]), select, textarea) {
-  border-color: #8195b3;
+  border-color: #888c82;
   width: 100%;
   font-size: 16px;
   font-weight: 510;
@@ -152,16 +160,16 @@
 }
 .hydrogen-guide button:hover:not(:disabled),
 .hydrogen-guide .trial-picks label:hover span {
-  background: #edf3ff;
-  border-color: #9eb6ff;
-  color: #1746c8;
+  background: #f8ece6;
+  border-color: #c4694d;
+  color: #8a2b12;
 }
 .hydrogen-guide button:disabled {
   opacity: 0.52;
   cursor: not-allowed;
 }
 .hydrogen-guide button:active:not(:disabled) {
-  box-shadow: inset 0 1px 5px #07133720;
+  transform: translateY(1px);
 }
 .hydrogen-guide button svg {
   width: 18px;
@@ -173,19 +181,18 @@
   :is(button, a, summary, input, select, textarea, svg):focus-visible,
 .trial-bar a:focus-visible,
 .trial-picks label:has(:focus-visible) span {
-  outline: 3px solid #214cd7;
+  outline: 3px solid #ae391b;
   outline-offset: 3px;
 }
 .hydrogen-guide .trial-primary {
   color: white;
-  background: var(--guide-blue);
-  border-color: var(--guide-blue);
-  box-shadow: 0 3px 6px #234ad323;
+  background: var(--guide-accent);
+  border-color: var(--guide-accent);
 }
 .hydrogen-guide .trial-primary:hover:not(:disabled) {
-  background: #1643c2;
+  background: #8a2b12;
   color: white;
-  border-color: #1643c2;
+  border-color: #8a2b12;
 }
 .hydrogen-guide .trial-wide {
   width: 100%;
@@ -195,29 +202,29 @@
 }
 .trial-tabs {
   display: flex;
-  gap: 6px;
-  padding: 5px;
-  background: #e6edf8;
-  border-radius: 15px;
-  width: max-content;
-  max-width: 100%;
+  gap: clamp(20px, 3.2vw, 40px);
+  border-bottom: 1px solid var(--guide-line);
 }
 .hydrogen-guide .trial-tabs button {
-  padding: 10px 21px;
-  min-height: 45px;
   background: none;
   border: none;
-  color: #455a7a;
+  color: #54594f;
   font-size: 16px;
   white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 12px 0;
+  min-height: 52px;
+  margin-bottom: -1px;
 }
 .hydrogen-guide .trial-tabs [aria-selected="true"] {
-  background: #fff;
-  color: #1b49d4;
-  box-shadow:
-    0 2px 6px #0f2a6312,
-    0 1px 2px #0f2a6312;
-  font-weight: 750;
+  color: var(--guide-accent);
+  border-color: currentColor;
+  font-weight: 720;
+}
+.hydrogen-guide .trial-tabs button:hover:not(:disabled) {
+  background: transparent;
+  border-bottom-color: currentColor;
 }
 .trial-heading,
 .trial-line,
@@ -230,11 +237,11 @@
   flex-wrap: wrap;
 }
 .trial-heading {
-  margin: 27px 0 24px;
+  margin: 34px 0 28px;
 }
 .trial-heading p {
-  font-size: 17px;
   margin-top: 8px;
+  font-size: 16px;
 }
 .trial-heading > button {
   background: transparent;
@@ -243,18 +250,13 @@
 .trial-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  gap: 22px;
   align-items: stretch;
+  gap: var(--guide-gap);
 }
 .trial-card,
 .trial-note {
-  background: #fff;
-  border: 1px solid var(--guide-line);
-  border-radius: 20px;
-  padding: clamp(20px, 2.2vw, 29px);
-  box-shadow:
-    0 4px 16px #203d7605,
-    0 1px 3px #203d7605;
+  border-top: 1px solid var(--guide-ink);
+  padding: 23px 0;
 }
 .trial-card {
   display: flex;
@@ -269,12 +271,9 @@
   align-self: flex-start;
 }
 .trial-tag {
-  font-size: 13px;
-  font-weight: 700;
-  color: #1946c5;
-  padding: 5px 11px;
-  background: #edf3ff;
-  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--guide-muted);
 }
 .trial-model {
   position: relative;
@@ -282,11 +281,8 @@
   place-items: center;
   min-height: 175px;
   overflow: hidden;
-  border-radius: 15px;
-  background:
-    radial-gradient(circle, #96add442 0.85px, transparent 1px) 0 0/19px 19px,
-    radial-gradient(ellipse at top left, #fcfdff, transparent 94%),
-    linear-gradient(130deg, #e6edff, #d2e0fd 59%, #e1eaff);
+  background: #efeee7;
+  border: 1px solid var(--guide-line);
 }
 .trial-model > svg {
   width: 100%;
@@ -297,14 +293,12 @@
 }
 .trial-model > svg:focus-visible {
   outline-offset: -4px;
-  border-radius: 14px;
+  border-radius: 4px;
 }
 .trial-model > svg:active {
   cursor: grabbing;
 }
-.trial-model circle {
-  filter: drop-shadow(1px 5px 5px #132f7f31);
-}
+
 .trial-model.trial-fixed > svg,
 .trial-model.trial-levels > svg {
   cursor: auto;
@@ -383,30 +377,31 @@
   align-items: center;
   min-height: 44px;
   font-size: 14px;
-  border-radius: 10px;
-  border: 1px solid #c7d4e8;
+  border-radius: 4px;
+  border: 1px solid #b8b9af;
   white-space: nowrap;
+  background: #fff;
 }
 .trial-picks :checked + span,
 .hydrogen-guide button[aria-pressed="true"] {
-  color: #1d46c3;
-  border-color: #4569e8;
-  background: #edf3ff;
+  color: #ae391b;
+  border-color: #ae391b;
+  background: #f8ece6;
 }
 .trial-choice {
   display: flex;
-  gap: 4px;
+  gap: 6px;
 }
 .trial-choice [data-method="rhf"] {
-  color: #204cdc;
+  color: #ae391b;
 }
 .trial-choice [data-method="fci"] {
-  color: #00695d;
+  color: #23667a;
 }
 .trial-choice [data-method="fci"][aria-pressed="true"] {
-  color: #026456;
-  border-color: #007b6d;
-  background: #e1f7f4;
+  color: #23667a;
+  border-color: #23667a;
+  background: #e3eef0;
 }
 .trial-reading {
   display: flex;
@@ -417,9 +412,10 @@
 }
 .trial-reading strong {
   font-size: clamp(27px, 2.6vw, 37px);
-  font-weight: 740;
-  letter-spacing: -0.046em;
   line-height: 1.25;
+  font-family: var(--guide-mono);
+  font-weight: 600;
+  letter-spacing: -0.055em;
 }
 .trial-reading span {
   font-size: 14px;
@@ -432,7 +428,7 @@
   align-self: center;
   max-width: 525px;
   font-size: 15px;
-  fill: #475f7d;
+  fill: #54594f;
 }
 .hydrogen-guide .trial-legend {
   font-size: 14px;
@@ -445,11 +441,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #1d4dcd;
+  color: #ae391b;
   font-weight: 650;
 }
 .trial-legend [data-method="fci"] {
-  color: #006c62;
+  color: #23667a;
 }
 .trial-legend [data-method]::before {
   content: "";
@@ -471,8 +467,8 @@
 }
 .trial-saved {
   padding: 12px 15px;
-  border-radius: 10px;
-  background: #f4f7fd;
+  border-radius: 4px;
+  background: #ebeae3;
   font-size: 15px;
   gap: 6px;
 }
@@ -480,21 +476,21 @@
   display: block;
 }
 .trial-note {
-  margin: 22px 0;
-  background: #eaf1ff;
-  border-color: #d1dffb;
-  box-shadow: none;
+  margin: 12px 0 30px;
+  padding: 23px 25px;
+  background: #ecebe3;
+  border-top: 1px solid var(--guide-line);
 }
 .trial-note h2,
 .trial-note b {
-  color: #1a42bf;
+  color: var(--guide-ink);
 }
 .trial-note p {
   margin-top: 8px;
-  color: #354c71;
+  color: #202521;
 }
 .hydrogen-guide summary {
-  color: #1947c7;
+  color: #ae391b;
   font-size: 15px;
   font-weight: 650;
   line-height: 1.5;
@@ -533,7 +529,7 @@
 }
 .trial-card thead {
   color: var(--guide-muted);
-  background: #f4f7fc;
+  background: #f8f7f1;
 }
 .trial-answers {
   display: grid;
@@ -546,7 +542,7 @@
   min-height: 48px;
 }
 .hydrogen-guide p.trial-feedback:not(:empty) {
-  color: #1b42c3;
+  color: #ae391b;
 }
 .trial-feedback:empty {
   display: none;
@@ -571,7 +567,7 @@
 }
 .trial-water b {
   font-weight: 650;
-  color: #1d4bd2;
+  color: #ae391b;
   float: right;
 }
 .trial-water label input[type="range"] {
@@ -590,9 +586,8 @@
   justify-self: start;
 }
 .trial-numbers > div {
-  border-radius: 12px;
-  background: #f0f5ff;
-  padding: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--guide-line);
 }
 .trial-numbers dt {
   font-size: 14px;
@@ -602,18 +597,19 @@
   font-size: 22px;
   font-weight: 720;
   letter-spacing: -0.03em;
+  font-family: var(--guide-mono);
 }
 .hydrogen-guide p.trial-error {
   color: #a43525;
   padding: 12px;
   background: #fff2ec;
-  border-radius: 10px;
+  border-radius: 4px;
 }
 .trial-spectrum {
-  background: #111f3b;
-  border-radius: 12px;
+  background: #202521;
+  border-radius: 4px;
   font-size: 14px;
-  fill: #e6f0ff;
+  fill: #f8f8f4;
 }
 .hydrogen-guide-after-run {
   margin-left: 8px;
@@ -658,7 +654,7 @@
     font-size: 13px;
   }
   .trial-card {
-    padding: 18px;
+    padding: 18px 0;
     gap: 14px;
   }
   .trial-heading > div {
@@ -675,7 +671,7 @@
 @media (max-width: 760px) {
   .trial-bar > div,
   .hydrogen-guide {
-    width: min(94%, 560px);
+    width: min(90%, 560px);
   }
   .trial-bar > div {
     min-height: 62px;
@@ -684,18 +680,18 @@
     font-size: 20px;
     gap: 6px;
   }
-  .trial-brand svg {
+  .trial-brand img {
     width: 31px;
   }
   .trial-bar span {
     display: none;
   }
   .hydrogen-guide {
-    padding: 18px 0 40px;
+    padding: 0 0 40px;
   }
   .trial-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
+    gap: 10px;
   }
   .trial-tabs {
     width: 100%;
@@ -708,14 +704,15 @@
     gap: 5px;
   }
   .trial-heading {
-    margin: 21px 4px 18px;
+    margin: 24px 0 20px;
     align-items: flex-start;
     position: relative;
     display: block;
   }
   .trial-heading h1 {
     padding-right: 48px;
-    font-size: clamp(23px, 5vw, 27px);
+    font-size: clamp(21px, 5.6vw, 28px);
+    text-wrap: balance;
   }
   .trial-heading p {
     font-size: 15px;
@@ -732,11 +729,12 @@
   .trial-model {
     min-height: 140px;
   }
-  .trial-card,
-  .trial-note {
-    border-radius: 16px;
-    padding: 17px;
+  .trial-card {
+    padding: 18px 0;
     gap: 14px;
+  }
+  .trial-note {
+    padding: 16px;
   }
   .trial-note {
     margin: 14px 0;
@@ -762,9 +760,8 @@
   }
 }
 @media (max-width: 410px) {
-  .trial-card,
-  .trial-note {
-    padding: 15px;
+  .trial-card {
+    padding: 15px 0;
   }
   .hydrogen-guide h2 {
     font-size: 18px;
@@ -805,9 +802,6 @@
   }
 }
 @media (max-width: 365px) {
-  .hydrogen-guide .trial-tabs button svg {
-    display: none;
-  }
   .trial-picks span {
     font-size: 12px;
   }
@@ -821,20 +815,20 @@
 
 .trial-live {
   display: none;
-  color: #1d48cc;
+  color: #ae391b;
   font-size: 15px;
 }
-.trial-difference {
+.hydrogen-guide .trial-difference {
+  padding: 10px 0;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   justify-content: space-between;
-  padding: 11px 13px;
-  background: #f5f8fd;
-  border-radius: 10px;
+  border-block: 1px solid var(--guide-line);
 }
 .trial-difference b {
-  color: #1b3255;
+  color: #202521;
+  font-family: var(--guide-mono);
 }
 @media (max-width: 760px) {
   .trial-live {
@@ -872,34 +866,34 @@
   font-size: 13px;
 }
 .trial-angle-presets [aria-pressed="true"] {
-  color: #163fb7;
-  background: #eef4ff;
-  border-color: var(--guide-blue);
+  color: #8a2b12;
+  background: #f8ece6;
+  border-color: var(--guide-accent);
 }
 .hydrogen-guide .trial-caution {
   background: #fff6e0;
   color: #753f11;
   border-inline-start: 3px solid #b36309;
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 10px 14px;
 }
 .hydrogen-guide .trial-everyday {
   line-height: 1.65;
 }
 .trial-everyday b {
-  color: #005f57;
+  color: #23667a;
   display: block;
 }
 .hydrogen-guide .trial-observation,
 .hydrogen-guide .trial-baseline {
   padding: 11px 14px;
-  color: #16467b;
-  background: #eff5ff;
-  border-radius: 10px;
+  color: #202521;
+  background: #efeee6;
+  border-radius: 4px;
 }
 .hydrogen-guide .trial-observation p {
   margin: 2px 0 0;
-  color: #173e72;
+  color: #202521;
   font-weight: 610;
 }
 .trial-series {
@@ -921,10 +915,10 @@
   width: 100%;
   overflow: auto;
   border: 1px solid var(--guide-line);
-  border-radius: 10px;
+  border-radius: 4px;
 }
 .trial-history-scroll:focus-visible {
-  outline: 3px solid var(--guide-blue);
+  outline: 3px solid var(--guide-accent);
   outline-offset: 3px;
 }
 .measurement-log table {
@@ -941,14 +935,14 @@
   cursor: pointer;
 }
 .measurement-log th input[type="radio"] {
-  accent-color: var(--guide-blue);
+  accent-color: var(--guide-accent);
   width: 18px;
   height: 18px;
   margin: 0;
 }
 .measurement-log tr[data-base="true"] {
-  background: #eef4ff;
-  color: #143fbd;
+  background: #f8ece6;
+  color: #ae391b;
 }
 .measurement-log td,
 .measurement-log tbody th {
@@ -963,8 +957,8 @@
 .measurement-plots figure {
   padding: 14px 0 0;
   margin: 0;
-  background: #f7f9fd;
-  border-radius: 12px;
+  background: #f8f7f1;
+  border-radius: 4px;
 }
 .measurement-plots figcaption {
   text-align: center;
@@ -1016,11 +1010,11 @@
   .measurement-log tr > th:first-child {
     position: sticky;
     left: 0;
-    background: #f6f9ff;
+    background: #f8f7f1;
     box-shadow: 1px 0 var(--guide-line);
   }
   .measurement-log [data-base="true"] th:first-child {
-    background: #e0ecff;
+    background: #f8ece6;
   }
 }
 .trial-fixed [data-atom] {
@@ -1032,10 +1026,10 @@
   font-size: 14px;
   line-height: 1.55;
   padding-left: 10px;
-  border-inline-start: 3px solid #5480e5;
+  border-inline-start: 3px solid #ae391b;
 }
 .trial-meaning b {
-  color: #1745b3;
+  color: #8a2b12;
 }
 .trial-saved small {
   display: block;
@@ -1055,5 +1049,5 @@
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
-  accent-color: #2454d5;
+  accent-color: #ae391b;
 }

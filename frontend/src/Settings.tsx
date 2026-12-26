@@ -6,7 +6,6 @@ import {
   Layers3,
   Play,
   Search,
-  Settings2,
 } from "lucide-react";
 import { ExampleFinder, SettingsLinks } from "./WorkbenchGuide";
 import { api, apiErrorText } from "./api";
@@ -472,7 +471,7 @@ export default function Settings({
     <aside className="settings-panel" aria-label="계산 설정">
       <div className="settings-start" id="settings-start" tabIndex={-1}>
         <div className="panel-label">
-          <Settings2 size={16} /> 계산 설정
+          계산 설정
           <a className="preview-link" href="#workbench-preview">
             구조와 결과 보기
           </a>
@@ -502,7 +501,7 @@ export default function Settings({
             </strong>
             <p>
               {firstHydrogenRun
-                ? "0.74 Å 간격으로 놓인 수소 원자 두 개의 에너지를 구합니다. 그대로 시작해도 좋아요."
+                ? "두 수소 원자 사이의 거리는 0.74 Å입니다. 이대로 계산하거나 거리를 바꿔 보세요."
                 : spec.name}
             </p>
             {runButton}

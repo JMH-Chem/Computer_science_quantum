@@ -33,24 +33,24 @@ export default function Chart({
       font: {
         family:
           "Quantum Lab Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Noto Sans KR, sans-serif",
-        color: "#465b7d",
+        color: "#555b51",
         size: 12,
       },
       margin: { l: 66, r: 24, t: title ? 40 : 20, b: 48 },
       title: title
-        ? { text: title, font: { size: 13, color: "#14223f" } }
+        ? { text: title, font: { size: 13, color: "#202521" } }
         : undefined,
       xaxis: {
         title: { text: xTitle },
-        gridcolor: "#e1e9f4",
-        zerolinecolor: "#aab9cf",
+        gridcolor: "#deded5",
+        zerolinecolor: "#9a9e94",
         tickfont: { size: 11 },
         automargin: true,
       },
       yaxis: {
         title: { text: yTitle },
-        gridcolor: "#e1e9f4",
-        zerolinecolor: "#aab9cf",
+        gridcolor: "#deded5",
+        zerolinecolor: "#9a9e94",
         tickfont: { size: 11 },
         automargin: true,
       },
@@ -58,8 +58,8 @@ export default function Chart({
       hovermode: "closest",
       hoverlabel: {
         bgcolor: "#fff",
-        bordercolor: "#d0dcee",
-        font: { color: "#14223f" },
+        bordercolor: "#cfcec3",
+        font: { color: "#202521" },
       },
       ...layout,
     };

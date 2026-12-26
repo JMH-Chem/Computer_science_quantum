@@ -1,74 +1,138 @@
 const $ = (id) => document.getElementById(id);
 const canvas = $("molecule"),
   ctx = canvas.getContext("2d");
-const palettes = {
-  C: ["#a1adbf", "#4c596d", "#232e43", "#10182b"],
-  H: ["#fff", "#fcfdff", "#d8e1f2", "#97a9c6"],
-  N: ["#8ebcff", "#3977ff", "#1741c6", "#081c7a"],
-  O: ["#ffa699", "#ff5147", "#d8232b", "#941221"],
-  Si: ["#b7fff6", "#4ccacd", "#1991a0", "#045469"],
+// Reuse the same stippled plates at every orientation, including during a drag.
+const inks = {
+  C: ["탄소", "#3c413c", "#979b8f", "#171b19"],
+  H: ["수소", "#fffefa", "#fffefa", "#c9c6bb"],
+  N: ["질소", "#387793", "#8ebbc7", "#143c52"],
+  O: ["산소", "#d84b28", "#ffa072", "#922814"],
 };
-function ball(c, { x, y, r, element }) {
-  const colors = palettes[element];
-  const g = c.createRadialGradient(x - r * 0.36, y - r * 0.46, 0, x, y, r);
-  [0, 0.36, 0.79, 1].forEach((p, i) => g.addColorStop(p, colors[i]));
-  c.fillStyle = g;
+const plates = new Map();
+function engrave(element) {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 240;
+  const c = tile.getContext("2d");
+  const [, mid, lit, dark] = inks[element];
+  c.translate(120, 120);
   c.beginPath();
-  c.arc(x, y, r, 0, Math.PI * 2);
+  c.arc(0, 0, 116, 0, 2 * Math.PI);
+  const wash = c.createRadialGradient(-54, -65, 3, -26, -24, 145);
+  wash.addColorStop(0, lit);
+  wash.addColorStop(0.5, mid);
+  wash.addColorStop(1, dark);
+  c.fillStyle = wash;
   c.fill();
-  const spec = c.createRadialGradient(
-    x - r * 0.35,
-    y - r * 0.51,
-    0,
-    x - r * 0.35,
-    y - r * 0.51,
-    r * 0.35,
-  );
-  spec.addColorStop(0, "#ffffffbf");
-  spec.addColorStop(0.45, "#ffffff38");
-  spec.addColorStop(1, "#ffffff00");
-  c.fillStyle = spec;
-  c.fill();
-  const rim = c.createRadialGradient(x, y, r * 0.82, x, y, r);
-  rim.addColorStop(0, "#ffffff00");
-  rim.addColorStop(1, "#d2e6ff44");
-  c.fillStyle = rim;
-  c.fill();
+  c.strokeStyle = element === "H" ? "#696b61" : dark;
+  c.lineWidth = element === "H" ? 5 : 3;
+  c.stroke();
+  c.clip();
+  // A halftone screen following the light on the sphere.
+  c.rotate(-0.43);
+  for (let row = -18; row <= 18; row++) {
+    for (let col = -16; col <= 16; col++) {
+      const x = (col + (row % 2) / 2) * 9,
+        y = row * 8;
+      const z = Math.sqrt(Math.max(0, 116 ** 2 - x * x - y * y));
+      const shade = 0.5 + (0.28 * x + 0.78 * y - 0.52 * z) / 232;
+      c.beginPath();
+      c.arc(
+        x,
+        y,
+        Math.max(0, element === "H" ? shade - 0.27 : Math.abs(shade - 0.52)) *
+          4.9,
+        0,
+        Math.PI * 2,
+      );
+      c.fillStyle = shade < 0.52 ? "#ffffee99" : "#111b19ad";
+      c.fill();
+    }
+  }
+  return tile;
 }
-function bond(c, a, b, r, light) {
-  const d = Math.hypot(a.x - b.x, a.y - b.y);
-  if (!d) return;
-  c.save();
-  c.translate(a.x, a.y);
-  c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
-  const g = c.createLinearGradient(0, -r, 0, r);
-  const colors = light
-    ? ["#589bac", "#cffdfa", "#a5d1d7", "#5f99a4"]
-    : ["#899ab4", "#f6fbff", "#bac7db", "#637590"];
-  [0, 0.28, 0.62, 1].forEach((p, i) => g.addColorStop(p, colors[i]));
-  c.fillStyle = g;
-  c.fillRect(0, -r, d, 2 * r);
-  const shadow = c.createLinearGradient(0, 0, d, 0);
-  [0, 0.5, 1].forEach((p, i) =>
-    shadow.addColorStop(p, i === 1 ? "#1e305100" : "#1e3051c0"),
-  );
-  c.fillStyle = shadow;
-  c.fillRect(0, -r, d, 2 * r);
-  c.restore();
+let highlighted;
+function ball(c, { x, y, r, element }) {
+  if (!plates.has(element)) plates.set(element, engrave(element));
+  c.drawImage(plates.get(element), x - r, y - r, r * 2, r * 2);
 }
-function render(c, atoms, bonds, width, light = false) {
+function bond(c, a, b, width) {
+  c.beginPath();
+  c.moveTo(a.x, a.y);
+  c.lineTo(b.x, b.y);
+  c.lineWidth = width * 2;
+  c.strokeStyle = "#373b37";
+  c.stroke();
+  c.lineWidth = width * 1.24;
+  c.strokeStyle = "#deded3";
+  c.stroke();
+}
+function render(c, atoms, bonds, width) {
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
-  // Hide rod ends beneath both atoms, retaining depth order at crossings.
   const shapes = atoms.map((a) => ({ depth: a.z, paint: () => ball(c, a) }));
   for (const [i, j] of bonds) {
     const a = atoms[i],
       b = atoms[j];
     shapes.push({
       depth: Math.min(a.z, b.z) - 0.01,
-      paint: () => bond(c, a, b, width, light),
+      paint: () => bond(c, a, b, width),
     });
   }
   shapes.sort((a, b) => a.depth - b.depth).forEach((s) => s.paint());
+  if (c === ctx && highlighted) {
+    c.fillStyle = "#f8f7f1c9";
+    c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    for (const atom of atoms.filter((a) => a.element === highlighted)) {
+      ball(c, atom);
+      c.beginPath();
+      c.arc(atom.x, atom.y, atom.r + 5, 0, Math.PI * 2);
+      c.strokeStyle = "#252821";
+      c.lineWidth = 2.5;
+      c.stroke();
+      c.fillStyle = highlighted === "H" ? "#242721" : "#fff";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = "bold " + atom.r + "px sans-serif";
+      c.fillText(highlighted, atom.x, atom.y + 2);
+    }
+  }
+}
+
+function legend(atoms) {
+  highlighted = undefined;
+  const list = $("legend");
+  const tip = $("model-tip");
+  const hint = "분자를 끌어 돌리거나 원소를 선택해 보세요.";
+  tip.textContent = hint;
+  list.replaceChildren();
+  for (const [symbol, [label, color]] of Object.entries(inks)) {
+    const count = atoms.filter(([key]) => key === symbol).length;
+    if (!count) continue;
+    const item = document.createElement("button");
+    item.textContent = label;
+    item.style.setProperty("--element", color);
+    item.setAttribute("aria-label", label + " " + symbol + " " + count + "개");
+    item.setAttribute("aria-pressed", "false");
+    item.onclick = () => {
+      highlighted = highlighted === symbol ? undefined : symbol;
+      for (const other of list.children)
+        other.setAttribute(
+          "aria-pressed",
+          String(other === item && !!highlighted),
+        );
+      tip.textContent = highlighted
+        ? molecules[selected].name +
+          " 분자에는 " +
+          label +
+          "(" +
+          symbol +
+          ") 원자가 " +
+          count +
+          "개 있습니다."
+        : hint;
+      draw();
+    };
+    list.append(item);
+  }
 }
 let selected = 0,
   pitch,
@@ -105,7 +169,7 @@ function draw() {
     a.y = 403 + fit * (a.y - (top + bottom) / 2);
     a.r *= fit;
   }
-  render(ctx, projected, bonds, zoom * 0.135 * fit);
+  render(ctx, projected, bonds, zoom * 0.061 * fit);
 }
 function stop() {
   cancelAnimationFrame(frame);
@@ -117,7 +181,11 @@ function show(index) {
   selected = (index + molecules.length) % molecules.length;
   pitch = 0.63;
   yaw = 0.16;
-  const { name, formula } = molecules[selected];
+  const { name, formula, atoms } = molecules[selected];
+  $("figure").textContent = [selected + 1, molecules.length]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(" / ");
+  legend(atoms);
   const b = document.createElement("b");
   b.textContent = formula;
   $("name").replaceChildren(name + " ", b);
@@ -174,72 +242,85 @@ canvas.onkeydown = (e) => {
   }
 };
 show(0);
+// The water drawing uses the same angle as the reference in the browser lab.
 const [water, spectrum, lattice] = Array.from(
-  document.querySelectorAll(".cards canvas"),
+  document.querySelectorAll(".topic canvas"),
   (a) => a.getContext("2d"),
 );
+const half = (104.5 * Math.PI) / 360;
+const arm = 245;
+const end = (side) => ({
+  element: "H",
+  x: 380 + side * arm * Math.sin(half),
+  y: 131 + arm * Math.cos(half),
+  r: 58,
+  z: 1,
+});
 render(
   water,
-  [
-    { element: "H", x: 238, y: 202, z: -1, r: 48 },
-    { element: "O", x: 381, y: 105, z: 0, r: 78 },
-    { element: "H", x: 503, y: 214, z: 1, r: 53 },
-  ],
+  [end(-1), { element: "O", x: 380, y: 131, r: 109, z: 0 }, end(1)],
   [
     [0, 1],
     [1, 2],
   ],
-  23,
+  12,
 );
 water.beginPath();
-water.arc(381, 105, 113, 0.75, 2.52);
-water.strokeStyle = "#5876a0";
+water.arc(380, 131, 150, Math.PI / 2 - half, Math.PI / 2 + half);
+water.strokeStyle = "#373b37";
 water.lineWidth = 2;
-water.setLineDash([6, 6]);
+water.setLineDash([9, 7]);
 water.stroke();
-water.font = "500 23px sans-serif";
-water.fillStyle = "#445c84";
-water.fillText("104.5°", 335, 252);
-for (let i = 0; i < 3; i++) {
+water.fillStyle = "#373b37";
+water.font = "34px monospace";
+water.textAlign = "center";
+water.fillText("104.5°", 380, 339);
+for (let i = 0; i < 2; i++) {
   spectrum.beginPath();
-  for (let x = 0; x <= 760; x++) {
+  for (let x = 60; x <= 700; x++) {
     const peak = (center, width) => Math.exp(-(((x - center) / width) ** 2));
     const y =
-      243 -
-      (150 * peak(215 + i * 69, 43 + i * 14) +
-        92 * peak(355 + i * 55, 42) +
-        188 * peak(495 + i * 34, 36 + i * 6) +
-        43 * peak(122, 21)) *
-        (1 - i * 0.13);
+      342 -
+      (131 * peak(199 + 116 * i, 48) +
+        245 * peak(317 + 131 * i, 30 + i * 24) +
+        77 * peak(444 + 140 * i, 52));
     spectrum.lineTo(x, y);
   }
-  const g = spectrum.createLinearGradient(0, 50, 0, 254);
-  g.addColorStop(0, ["#4d64ffad", "#9264ff85", "#cf63ed77"][i]);
-  g.addColorStop(1, "#876cff05");
-  spectrum.fillStyle = g;
-  spectrum.fill();
-  spectrum.lineWidth = 4;
-  spectrum.strokeStyle = ["#5265ed", "#8855f3", "#c06cde"][i];
+  spectrum.lineWidth = 5;
+  spectrum.strokeStyle = ["#286781", "#b53c19"][i];
   spectrum.stroke();
 }
-const points = [],
-  edges = [];
-for (let x = 0; x < 4; x++)
-  for (let y = 0; y < 3; y++)
-    for (let z = 0; z < 2; z++) {
-      const k = points.length;
-      points.push({
-        element: "Si",
-        x: 380 + 86 * (x - 1.5) - 76 * (y - 1),
-        y: 155 + 28 * (x - 1.5) + 36 * (y - 1) + 96 * (z - 0.5),
-        z: x + y + z,
-        r: 21,
-      });
-      if (x) edges.push([k - 6, k]);
-      if (y) edges.push([k - 2, k]);
-      if (z) edges.push([k - 1, k]);
-    }
-render(lattice, points, edges, 7, true);
+// A diamond fragment, projected from the first two tetrahedral shells.
+// Coordinates are in quarter-cell units. The second sublattice has reversed bonds.
+const directions = [
+  [1, 1, 1],
+  [1, -1, -1],
+  [-1, 1, -1],
+  [-1, -1, 1],
+];
+const sites = [[0, 0, 0], ...directions];
+const edges = [];
+directions.forEach((neighbor, i) => {
+  edges.push([0, i + 1]);
+  directions.forEach((offset, j) => {
+    if (i === j) return;
+    sites.push(neighbor.map((v, k) => v - offset[k]));
+    edges.push([i + 1, sites.length - 1]);
+  });
+});
+const carbons = sites.map(([x, y, z]) => {
+  const u = x * Math.cos(0.57) - y * Math.sin(0.57);
+  const v = x * Math.sin(0.57) + y * Math.cos(0.57);
+  const depth = v * Math.cos(0.32) + z * Math.sin(0.32);
+  return {
+    element: "C",
+    x: 380 + u * 79,
+    y: 220 + (v * Math.sin(0.32) - z * Math.cos(0.32)) * 72,
+    z: depth,
+    r: 24 + depth * 2,
+  };
+});
+render(lattice, carbons, edges, 7);
 const menu = $("menu");
 function toggle(open) {
   $("nav").classList.toggle("open", open);
@@ -290,7 +371,7 @@ function chooseTab(tab, keyboard = false) {
     shot.scrollIntoView({ block: "nearest" });
   if (
     !keyboard &&
-    tab.closest(".cards") &&
+    tab.closest(".subjects") &&
     panel.getBoundingClientRect().top > innerHeight * 0.73
   )
     panel.scrollIntoView({ block: "nearest" });
@@ -477,30 +558,9 @@ function route(initial = false) {
 addEventListener("hashchange", () => route());
 route(true);
 
-const tip = $("model-tip");
-const facts = [
-  "카페인의 파란 원자 네 개는 질소입니다.",
-  "아스피린의 빨간 원자 네 개는 산소입니다.",
-  "에탄올의 빨간 산소와 흰 수소가 –OH기를 이룹니다.",
-];
-function explain() {
-  tip.textContent = facts[selected];
-}
-explain();
-$("prev").addEventListener("click", explain);
-$("nextModel").addEventListener("click", explain);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stop();
 });
 new IntersectionObserver(([entry]) => {
   if (!entry.isIntersecting) stop();
 }).observe(canvas);
-if (!reduceMotion.matches) {
-  canvas.animate(
-    [
-      { opacity: 0.45, transform: "translateY(9px)" },
-      { opacity: 1, transform: "translateY(0)" },
-    ],
-    { duration: 550, easing: "ease-out" },
-  );
-}
